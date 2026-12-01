@@ -20,7 +20,11 @@ extends Node
 ##     de perto, que continua parada e nao anda por tras do menu; o Esc que
 ##     fecha a mochila ou o mapa nao abre a pausa; o volume fica entre 0 e 10;
 ##  6. **os cantos da HUD** nao passam para baixo da caixa de fala: quebram a
-##     linha dentro da coluna deles, e a caixa comeca depois.
+##     linha dentro da coluna deles, e a caixa comeca depois;
+##  7. **a seta de saida** (01/12/2026): na rua nao ha; dentro da Farmacia,
+##     longe da porta, a HUD aponta para o lado dela, fora dos cantos; com a
+##     porta na tela, some. O retorno fica por baixo da mochila aberta, e a
+##     mochila com as oito armas e todos os calibres cabe na tela.
 
 const CENA_DA_RUA := preload("res://rua/rua.tscn")
 const CENA_DO_TITULO := preload("res://titulo.tscn")
@@ -28,6 +32,7 @@ const CaixaDeFala := preload("res://rua/caixa_de_fala.gd")
 const TelaDaMochila := preload("res://rua/tela_da_mochila.gd")
 const TelaDoMapa := preload("res://rua/tela_do_mapa.gd")
 const Construcao := preload("res://rua/construcao.gd")
+const Mapa := preload("res://rua/mapa.gd")
 
 const SONS := ["retorno/achou", "retorno/missao", "retorno/radio"]
 ## A musica (01/12/2026): uma faixa por momento do jogo, todas em loop.
@@ -144,6 +149,7 @@ func _conferir() -> void:
 	await _o_radio(caixa)
 	await _a_pausa(caixa)
 	await _a_hud(caixa, mochila)
+	await _a_saida(retorno, mochila)
 	_fim()
 
 func _fim() -> void:
@@ -461,3 +467,82 @@ func _a_hud(caixa: Node, mochila: Node) -> void:
 	Travessia.campanha = "entrega"
 	print("  cantos da HUD: ate %d e a partir de %d; caixa de fala de %d a %d"
 		% [roundi(esquerdo.end.x), roundi(direito.position.x), roundi(painel.offset_left), roundi(largura_da_tela + painel.offset_right)])
+
+# --- 7. a seta de saida e a mochila cheia --------------------------------------
+
+func _a_saida(retorno: Node, mochila: Node) -> void:
+	print("7. a seta de saida e a mochila cheia")
+	var hud := _rua.get_node("Hud")
+	var jogador := _rua.get_node("Jogador") as Node2D
+	var de_volta := jogador.global_position
+	await _quadros(4)
+	if hud.ponta_da_saida() != Vector2.INF:
+		_erro("na rua, a HUD aponta uma saida")
+	var farmacia := {}
+	for construcao in Mapa.mundo()["construcoes"]:
+		if Mapa.lugar_em((construcao["rect"] as Rect2).get_center()) == "Farmácia":
+			farmacia = construcao
+	if farmacia.is_empty():
+		_erro("nao achei a Farmacia no mapa")
+		return
+	var r: Rect2 = farmacia["rect"]
+	var porta := Construcao.porta_de(farmacia)
+	# O canto de dentro mais longe da porta, um passo para o meio.
+	var longe := r.get_center()
+	for canto in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
+		if (canto as Vector2).distance_to(porta) > longe.distance_to(porta):
+			longe = canto
+	jogador.global_position = longe.lerp(r.get_center(), 0.2)
+	await _quadros(40)
+	var tela: Vector2 = hud._tamanho()
+	var ponta: Vector2 = hud.ponta_da_saida()
+	if ponta == Vector2.INF:
+		_erro("dentro da Farmacia, a %d px da porta, a HUD nao aponta a saida" % roundi(jogador.global_position.distance_to(porta)))
+	else:
+		if (ponta - tela / 2.0).dot(porta - jogador.global_position) <= 0.0:
+			_erro("a seta de saida (%s) aponta para o lado contrario da porta" % ponta)
+		if not Rect2(Vector2.ZERO, tela).has_point(ponta):
+			_erro("a seta de saida (%s) esta fora da tela" % ponta)
+		if (hud.canto_esquerdo() as Rect2).has_point(ponta) or (hud.canto_direito() as Rect2).has_point(ponta):
+			_erro("a seta de saida (%s) cai em cima de um canto da HUD" % ponta)
+		print("  dentro da Farmacia, a %d px da porta: seta em %s" % [roundi(jogador.global_position.distance_to(porta)), ponta.round()])
+	# Na frente da porta, por dentro: ela esta na tela e a seta some.
+	jogador.global_position = porta + (r.get_center() - porta).normalized() * 70.0
+	await _quadros(40)
+	if hud.ponta_da_saida() != Vector2.INF:
+		_erro("com a porta na tela, a seta de saida continua (%s)" % [hud.ponta_da_saida()])
+	else:
+		print("  na frente da porta ela some")
+	jogador.global_position = de_volta
+	await _quadros(6)
+	if hud.ponta_da_saida() != Vector2.INF:
+		_erro("de volta a rua, a HUD ainda aponta uma saida")
+
+	# O "+ item" e a faixa do retorno ficam por baixo da mochila aberta.
+	var tela_da_mochila := _rua.get_node("TelaDaMochila") as CanvasLayer
+	if (retorno as CanvasLayer).layer >= tela_da_mochila.layer:
+		_erro("o retorno (camada %d) desenha por cima da mochila aberta (camada %d)" % [(retorno as CanvasLayer).layer, tela_da_mochila.layer])
+
+	# A mochila da campanha tem o tamanho de sempre; com tudo o que o jogo tem
+	# (as oito armas, todos os calibres), o cinto quebra em linhas e ela cresce
+	# sem passar da tela.
+	var de_sempre: Vector2 = tela_da_mochila.tamanho_do_painel(tela_da_mochila._entradas())
+	if not de_sempre.is_equal_approx(TelaDaMochila.TAMANHO):
+		_erro("a mochila da campanha mudou de tamanho: %s" % de_sempre)
+	var armas_de_antes := Travessia.armas.duplicate()
+	var balas_de_antes := Travessia.balas.duplicate()
+	Travessia.armas.clear()
+	for nome in Travessia.Arma.ARMAS:
+		Travessia.armas.append(nome)
+	for calibre in Construcao.MUNICOES:
+		Travessia.balas[calibre] = 12
+	var cheia: Vector2 = tela_da_mochila.tamanho_do_painel(tela_da_mochila._entradas())
+	if cheia.y <= TelaDaMochila.TAMANHO.y:
+		_erro("com as oito armas a mochila nao cresceu (%s)" % cheia)
+	if cheia.y > tela.y or cheia.x > tela.x:
+		_erro("a mochila cheia (%s) nao cabe na tela (%s)" % [cheia, tela])
+	print("  mochila da campanha %s; com tudo, %s" % [de_sempre, cheia])
+	Travessia.armas.clear()
+	for nome in armas_de_antes:
+		Travessia.armas.append(nome)
+	Travessia.balas = balas_de_antes

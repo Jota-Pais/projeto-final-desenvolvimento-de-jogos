@@ -700,6 +700,8 @@ func _desenhar_o_corpo(tela: Vector2, jogador: Node) -> void:
 	var x := MARGEM
 	var y := tela.y - MARGEM - ALTURA_DO_SLOT
 	_desenhar_a_mao(Vector2(x, y))
+	if _maos_ocupadas(jogador):
+		_desenhar_as_maos_ocupadas(Rect2(x, y, LARGURA_DO_CANTO, ALTURA_DO_SLOT))
 	if jogador != null and "vida" in jogador and _vida_vista >= 0.0:
 		_desenhar_a_vida(Vector2(x, y - 30.0))
 	_desenhar_as_dicas(Vector2(x, y - 56.0), jogador)
@@ -833,6 +835,22 @@ func _desenhar_o_arremessavel(r: Rect2, qual: String, aceso: bool) -> void:
 	Interface.texto(t, Vector2(r.position.x, r.end.y - 21.0), "×%d" % quantos, 14,
 		Interface.CREME if aceso else Interface.APAGADO, 3, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 6.0)
 
+## Com a melancia nos bracos (rua/jogador.gd, `carregando_peso`) nao ha arma,
+## pedra nem garrafa na mao. Ate 01/12/2026 a HUD so apagava os tres slots, e
+## parecia defeito; agora um veu cobre os tres e diz o que houve e como sair.
+func _maos_ocupadas(jogador: Node) -> bool:
+	return jogador != null and jogador.has_method("carregando_peso") and bool(jogador.carregando_peso())
+
+func _desenhar_as_maos_ocupadas(r: Rect2) -> void:
+	var t := _tela
+	Interface.painel(t, r, Color(0.05, 0.04, 0.035, 0.82), Color(Interface.AMBAR, 0.75), 2, 6, 4)
+	var mochila := get_tree().get_first_node_in_group("mochila")
+	var peso := "melancia" if mochila != null and mochila.tem("melancia") else "caixa"
+	Interface.icone_do_item(t, peso, r.position + Vector2(10.0, 14.0), 2.0)
+	Interface.texto(t, r.position + Vector2(52.0, 9.0), "mãos ocupadas", 15, Interface.AMBAR_CLARO, 0)
+	var fim := r.position.x + 52.0 + Interface.tecla(t, r.position + Vector2(52.0, 32.0), "Tab", 10)
+	Interface.texto(t, Vector2(fim + 6.0, r.position.y + 34.0), "para largar no chão", 11, Interface.APAGADO, 0)
+
 ## A linha de cima do canto: o que as maos fazem agora. Agachado, a dica do
 ## arremesso, e a roda do mouse que troca o que esta na mao.
 func _desenhar_as_dicas(onde: Vector2, jogador: Node) -> void:
@@ -855,8 +873,8 @@ func _desenhar_as_dicas(onde: Vector2, jogador: Node) -> void:
 		Interface.texto(t, Vector2(onde.x, onde.y + 4.0 - sobe), "segure e solte para jogar", 12, Interface.AMBAR_CLARO, 3)
 		if not agachado:
 			return
-	# A roda do mouse, a direita, se ha o que trocar.
-	if Travessia.opcoes_na_mao().size() > 1:
+	# A roda do mouse, a direita, se ha o que trocar (e maos para trocar).
+	if Travessia.opcoes_na_mao().size() > 1 and not _maos_ocupadas(jogador):
 		var fim := onde.x + LARGURA_DO_CANTO
 		var texto := "troca"
 		var largura_do_texto := Interface.largura_do_texto(texto, 11)
