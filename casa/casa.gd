@@ -63,11 +63,28 @@ const Ela := preload("res://casa/ela.gd")
 const Desenho := preload("res://casa/desenho.gd")
 const Falas := preload("res://casa/falas_da_casa.gd")
 const PainelDoRadio := preload("res://casa/painel_do_radio.gd")
+const Interface := preload("res://rua/interface.gd")
 
-const COR_TEXTO := Color("e3ebe7")
-const COR_APAGADA := Color("5f6b67")
-const COR_ESCOLHA := Color("4fd8c4")
-const COR_CAIXA := Color(0.0, 0.0, 0.0, 0.9)
+## **A interface da casa fala a lingua da rua (01/12/2026, rodada 2).** A rua
+## ganhou HUD desenhada (rua/hud.gd, rua/interface.gd) e a casa continuava com
+## "noite do dia 1 · faltam 9 dias" em texto solto no canto, caixa preta e
+## escolha verde-agua. Agora o marcador da noite e o mesmo painel do dia da
+## rua (o numero, quanto falta, um marcador por dia do prazo e, com a receita
+## conhecida, os ingredientes em slots), a caixa de fala e as escolhas tem o
+## painel e o ambar da rua, o nome do que esta sob o mouse vem numa placa, e
+## o vao de voltar e uma aba desenhada. A letra de maquina da fala fica: e a
+## cara da casa. As cores vem todas de rua/interface.gd.
+const COR_TEXTO := Interface.CREME
+const COR_APAGADA := Interface.ESCURO
+const COR_ESCOLHA := Interface.AMBAR
+const COR_CAIXA := Interface.FUNDO_FORTE
+## O marcador da noite, no canto de cima a direita: as medidas sao as do topo
+## da HUD da rua (rua/hud.gd), com a lua no lugar do relogio.
+const MARGEM := 16.0
+const TOPO_Y := 10.0
+const ALTURA_DO_TOPO := 56.0
+const LARGURA_DA_NOITE := 204.0
+const SLOT_DA_CURA := 34.0
 ## Onde a caixa de fala comeca (px da janela de 1280 x 720), e quanto ela
 ## fica longe do pe da tela quando precisa subir para caber.
 const TOPO_DA_CAIXA := 414.0
@@ -82,7 +99,11 @@ var _caixa: PanelContainer
 var _fala: Label
 var _escolhas: VBoxContainer
 var _legenda: Label
-var _topo: Label
+## Onde a interface e desenhada por cima da foto: o marcador da noite, a placa
+## do nome e a aba de voltar (`_desenhar_a_interface`).
+var _camada: Control
+var _dica: Label
+var _tempo := 0.0
 var _radio: Control
 var _fonte: SystemFont
 ## O que acontece quando uma fala SEM escolhas e fechada com um clique.
@@ -181,30 +202,35 @@ func _montar() -> void:
 	_escuro.modulate.a = 0.0
 	add_child(_escuro)
 
-	_topo = _rotulo(14, Color(COR_TEXTO, 0.7))
-	_topo.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_topo.position = Vector2(-340, 18)
-	_topo.size = Vector2(320, 20)
-	_topo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	add_child(_topo)
-
+	# O nome do que esta sob o mouse: o Label guarda o texto (quem confere le
+	# daqui) e nao aparece; quem desenha a placa e a camada.
 	_legenda = _rotulo(17, COR_TEXTO)
-	_legenda.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_legenda.position = Vector2(-300, -54)
-	_legenda.size = Vector2(600, 24)
-	_legenda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_legenda.add_theme_color_override("font_shadow_color", Color.BLACK)
-	_legenda.add_theme_constant_override("shadow_offset_x", 2)
-	_legenda.add_theme_constant_override("shadow_offset_y", 2)
+	_legenda.visible = false
 	add_child(_legenda)
 
+	_camada = Control.new()
+	_camada.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_camada.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_camada.draw.connect(_desenhar_a_interface)
+	add_child(_camada)
+
+	# A caixa de fala: o painel escuro da rua, de canto arredondado, com a
+	# barra ambar do lado - e ela que diz "isto e a casa falando com voce".
 	_caixa = PanelContainer.new()
 	_caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_caixa.position = Vector2(756, TOPO_DA_CAIXA)
 	_caixa.custom_minimum_size = Vector2(484, 0)
 	var fundo := StyleBoxFlat.new()
 	fundo.bg_color = COR_CAIXA
+	fundo.border_color = Color(Interface.AMBAR, 0.75)
+	fundo.set_border_width_all(1)
+	fundo.border_width_left = 4
+	fundo.set_corner_radius_all(6)
+	fundo.shadow_size = 10
+	fundo.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	fundo.anti_aliasing = true
 	fundo.set_content_margin_all(16)
+	fundo.content_margin_left = 20
 	_caixa.add_theme_stylebox_override("panel", fundo)
 	add_child(_caixa)
 	var coluna := VBoxContainer.new()
@@ -213,12 +239,17 @@ func _montar() -> void:
 	_caixa.add_child(coluna)
 	_fala = _rotulo(17, COR_TEXTO)
 	_fala.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_fala.custom_minimum_size = Vector2(452, 0)
+	_fala.custom_minimum_size = Vector2(448, 0)
 	coluna.add_child(_fala)
 	_escolhas = VBoxContainer.new()
 	_escolhas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_escolhas.add_theme_constant_override("separation", 6)
 	coluna.add_child(_escolhas)
+	# Sem escolha, a fala fecha num clique: a caixa diz isso, apagado.
+	_dica = _rotulo(12, Interface.APAGADO)
+	_dica.text = "clique para continuar"
+	_dica.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	coluna.add_child(_dica)
 
 	# O radio, por cima de tudo.
 	_radio = PainelDoRadio.new(_fonte)
@@ -235,11 +266,134 @@ func _rotulo(tamanho: int, cor: Color) -> Label:
 func _atualizar() -> void:
 	_desenho.comodo = comodo
 	_desenho.ingredientes = Travessia.ingredientes.duplicate()
+
+func _process(delta: float) -> void:
+	_tempo += delta
+	# As pistas do que se clica somem enquanto a casa fala.
+	_desenho.pistas = not (_caixa.visible or _radio.aberto)
+	_camada.queue_redraw()
+
+# ------------------------------------------- a interface por cima da foto
+
+## O marcador da noite, a placa do nome e a aba de voltar. Desenhado na
+## camada, no sinal `draw` dela.
+func _desenhar_a_interface() -> void:
+	_desenhar_o_marcador()
+	if _caixa.visible or _radio.aberto:
+		return
+	_desenhar_o_voltar()
+	_desenhar_a_legenda()
+
+## Os ingredientes como o marcador os mostra: [item, em casa?]. Vazio antes
+## de ele conhecer o doutor; com a cura em casa, so ela.
+func slots_da_cura() -> Array:
+	if Travessia.tem_a_cura:
+		return [[Travessia.CURA, true]]
+	if not Travessia.em_campanha() or not conhece_o_doutor():
+		return []
+	var slots := []
+	for ingrediente in Travessia.INGREDIENTES:
+		slots.append([ingrediente, ingrediente in Travessia.ingredientes])
+	return slots
+
+## O mesmo painel do dia da HUD da rua (rua/hud.gd, `_desenhar_o_topo`), no
+## canto de cima a direita: a lua, "NOITE" e o numero, quanto falta, um
+## marcador por dia do prazo - e os ingredientes que ja estao em casa.
+func _desenhar_o_marcador() -> void:
+	var t := _camada
+	var cura := slots_da_cura()
+	var largura_da_cura := 0.0
+	if not cura.is_empty():
+		largura_da_cura = 12.0 + cura.size() * SLOT_DA_CURA + (cura.size() - 1) * 4.0 + 12.0
+	var largura := LARGURA_DA_NOITE + largura_da_cura
+	var x := roundf(size.x - MARGEM - largura)
+	var y := TOPO_Y
+	Interface.painel(t, Rect2(x, y, largura, ALTURA_DO_TOPO), Interface.FUNDO, Interface.BORDA, 1, 8, 6)
+	Interface.icone(t, "lua", Vector2(x + 10.0, y + 12.0), 2.0)
+
 	var faltam := Travessia.dias_restantes()
-	_topo.text = "noite do dia %d   ·   %s" % [
-		Travessia.dia,
-		"último dia" if faltam == 0 else ("falta 1 dia" if faltam == 1 else "faltam %d dias" % faltam),
-	]
+	var cor_do_prazo := Interface.APAGADO
+	if faltam <= 1:
+		cor_do_prazo = Interface.VERMELHO_CLARO
+	elif faltam <= 3:
+		cor_do_prazo = Interface.AMBAR
+	var x0 := x + 50.0
+	Interface.texto(t, Vector2(x0, y + 11.0), "NOITE", 11, Interface.APAGADO, 0)
+	var fim_do_numero := x0 + 44.0 + Interface.texto(t, Vector2(x0 + 44.0, y + 1.0), str(Travessia.dia), 24, Interface.CREME, 3)
+	var quanto_falta := "último dia"
+	if faltam == 1:
+		quanto_falta = "falta 1 dia"
+	elif faltam > 1:
+		quanto_falta = "faltam %d dias" % faltam
+	Interface.texto(t, Vector2(fim_do_numero + 8.0, y + 11.0), quanto_falta, 12, cor_do_prazo, 0)
+	var prazo := Travessia.PRAZO_DA_CURA
+	var passo := (LARGURA_DA_NOITE - 50.0 - 14.0 + 3.0) / float(prazo)
+	for dia in range(1, prazo + 1):
+		var marca := Rect2(x0 + (dia - 1) * passo, y + 39.0, passo - 3.0, 7.0)
+		if dia < Travessia.dia:
+			t.draw_rect(marca, Color(Interface.AMBAR, 0.38))
+		elif dia == Travessia.dia:
+			var pulso := 0.75 + 0.25 * sin(_tempo * 3.0)
+			t.draw_rect(marca.grow(1.0), Color(0.0, 0.0, 0.0, 0.5))
+			t.draw_rect(marca, Color(Interface.AMBAR_CLARO, pulso))
+		else:
+			# Os que faltam: vazios, e os dois ultimos do prazo em vermelho.
+			var cor := Interface.VERMELHO_CLARO if dia > prazo - 2 else Interface.APAGADO
+			t.draw_rect(marca, Color(cor, 0.22))
+			t.draw_rect(marca, Color(cor, 0.7), false, 1.0)
+	if cura.is_empty():
+		return
+	# Os ingredientes: aceso e com o visto verde o que ja esta em casa.
+	var onde := Vector2(x + LARGURA_DA_NOITE, y)
+	t.draw_line(onde + Vector2(0.0, 9.0), onde + Vector2(0.0, ALTURA_DO_TOPO - 9.0), Interface.BORDA, 1.0)
+	var sx := onde.x + 12.0
+	var sy := onde.y + (ALTURA_DO_TOPO - SLOT_DA_CURA) / 2.0
+	for slot in cura:
+		var r := Rect2(sx, sy, SLOT_DA_CURA, SLOT_DA_CURA)
+		if slot[1]:
+			Interface.painel(t, r, Color(0.12, 0.2, 0.13, 0.95), Interface.VERDE, 2, 6)
+			Interface.icone_do_item(t, slot[0], r.position + Vector2.ONE, 2.0)
+			var v := r.end - Vector2(9.0, 9.0)
+			t.draw_circle(v, 7.0, Color(0.05, 0.1, 0.05, 0.95))
+			t.draw_polyline([v + Vector2(-3.5, 0.0), v + Vector2(-1.0, 2.5), v + Vector2(3.5, -2.5)], Interface.VERDE, 2.0)
+		else:
+			Interface.painel(t, r, Color(0.0, 0.0, 0.0, 0.4), Color(Interface.APAGADO, 0.35), 1, 6)
+			Interface.icone_do_item(t, slot[0], r.position + Vector2.ONE, 2.0, Color(0.5, 0.47, 0.44, 0.8))
+		sx += SLOT_DA_CURA + 4.0
+
+## O vao de voltar (ou de virar): uma aba no pe da tela com a seta para baixo,
+## que acende com o mouse em cima. Antes era um risco claro quase invisivel.
+func _desenhar_o_voltar() -> void:
+	var ponto := {}
+	for p in Comodos.COMODOS[comodo]["pontos"]:
+		if p["rect"] == Comodos.VOLTAR:
+			ponto = p
+	if ponto.is_empty():
+		return
+	var t := _camada
+	var aceso: bool = _desenho.destaque == ponto["id"]
+	var meio := Vector2(size.x / 2.0, size.y - 22.0)
+	var r := Rect2(meio - Vector2(58.0, 14.0), Vector2(116.0, 26.0))
+	var cor := Interface.AMBAR_CLARO if aceso else Color(Interface.CREME, 0.6 + 0.15 * sin(_tempo * 2.0))
+	Interface.painel(t, r, Interface.FUNDO_FORTE if aceso else Color(Interface.FUNDO, 0.6),
+		Color(Interface.AMBAR, 0.9) if aceso else Interface.BORDA, 2 if aceso else 1, 13, 4)
+	for k in 2:
+		var c := meio + Vector2(0.0, -6.0 + k * 7.0)
+		t.draw_polyline([c + Vector2(-9.0, -2.0), c + Vector2(0.0, 3.0), c + Vector2(9.0, -2.0)],
+			Color(cor, cor.a * (0.55 if k == 0 else 1.0)), 2.0, true)
+
+## O nome do que esta sob o mouse, numa placa acima da aba de voltar: a mao
+## (isto se usa) ou a seta (isto leva a outro comodo) e o nome.
+func _desenhar_a_legenda() -> void:
+	if _legenda.text == "":
+		return
+	var t := _camada
+	var nome := _legenda.text.substr(0, 1).to_upper() + _legenda.text.substr(1)
+	var largura := 14.0 + 20.0 + 8.0 + Interface.largura_do_texto(nome, 15) + 16.0
+	var r := Rect2(roundf((size.x - largura) / 2.0), size.y - 84.0, largura, 32.0)
+	Interface.painel(t, r, Interface.FUNDO_FORTE, Color(Interface.AMBAR, 0.8), 1, 8, 6)
+	Interface.icone(t, "mao", r.position + Vector2(12.0, 8.0), 1.0, Interface.AMBAR_CLARO)
+	Interface.texto(t, r.position + Vector2(40.0, 6.0), nome, 15, Interface.CREME, 0)
 
 # ------------------------------------------------------------------ a fala
 
@@ -252,6 +406,8 @@ func _falar(texto: String, opcoes: Array = [], ao_fechar := Callable()) -> void:
 		velho.queue_free()
 	for opcao in opcoes:
 		_escolhas.add_child(_botao(opcao))
+	_escolhas.visible = not opcoes.is_empty()
+	_dica.visible = opcoes.is_empty()
 	_ao_fechar = ao_fechar
 	_caixa.visible = true
 	_caixa.reset_size()
@@ -269,23 +425,34 @@ func _botao(opcao: Dictionary) -> Button:
 	botao.focus_mode = Control.FOCUS_NONE
 	botao.add_theme_font_override("font", _fonte)
 	botao.add_theme_font_size_override("font_size", 16)
+	# O slot da rua em forma de botao: apagado no repouso, moldura ambar e
+	# fundo claro sob o mouse, ambar cheio no clique.
 	botao.add_theme_color_override("font_color", COR_TEXTO)
-	botao.add_theme_color_override("font_hover_color", Color.BLACK)
-	botao.add_theme_color_override("font_pressed_color", Color.BLACK)
+	botao.add_theme_color_override("font_hover_color", Interface.AMBAR_CLARO)
+	botao.add_theme_color_override("font_pressed_color", Color("1c1612"))
 	botao.add_theme_color_override("font_disabled_color", COR_APAGADA)
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.05, 0.07, 0.06, 1.0)
-	normal.border_color = Color(COR_TEXTO, 0.35)
+	normal.bg_color = Interface.FUNDO_CLARO
+	normal.border_color = Interface.BORDA
 	normal.set_border_width_all(1)
-	normal.set_content_margin_all(8)
+	normal.set_corner_radius_all(5)
+	normal.anti_aliasing = true
+	normal.set_content_margin_all(9)
+	normal.content_margin_left = 14
 	var aceso := normal.duplicate() as StyleBoxFlat
-	aceso.bg_color = COR_ESCOLHA
+	aceso.bg_color = Color(0.27, 0.215, 0.15, 0.96)
 	aceso.border_color = COR_ESCOLHA
+	aceso.set_border_width_all(2)
+	aceso.set_content_margin_all(8)
+	aceso.content_margin_left = 13
+	var apertado := aceso.duplicate() as StyleBoxFlat
+	apertado.bg_color = COR_ESCOLHA
 	var apagado := normal.duplicate() as StyleBoxFlat
+	apagado.bg_color = Color(Interface.FUNDO, 0.5)
 	apagado.border_color = Color(COR_APAGADA, 0.4)
 	botao.add_theme_stylebox_override("normal", normal)
 	botao.add_theme_stylebox_override("hover", aceso)
-	botao.add_theme_stylebox_override("pressed", aceso)
+	botao.add_theme_stylebox_override("pressed", apertado)
 	botao.add_theme_stylebox_override("disabled", apagado)
 	botao.mouse_entered.connect(func() -> void:
 		if not botao.disabled:

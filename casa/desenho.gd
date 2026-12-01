@@ -413,27 +413,62 @@ func _contorno_dela(im: Image, origem: Vector2, pixel: float) -> Array:
 ## contorno claro, tremido como o resto do desenho - na silhueta do objeto
 ## (Comodos.contorno_de), um pouco para fora dela, para o traco nao cobrir a
 ## borda que a foto ja tem.
+##
+## **Em ambar, e com pista (01/12/2026, rodada 2).** O contorno era branco
+## esverdeado; passou ao ambar que a rua usa para "isto e seu para usar". O
+## vao de voltar saiu daqui: e uma aba que a casa desenha por cima
+## (casa/casa.gd). E o que se clica ganhou uma pista quando o mouse esta
+## longe - um anel pequeno que pulsa devagar no meio do objeto (um losango, se
+## e passagem para outro comodo) -, porque sem ela so se descobria o que
+## acende passando o mouse pela foto inteira. Ela nao tem pista: no quarto,
+## ela e a tela.
+const COR_DO_DESTAQUE := Color("f6d79a")
+## A casa desliga as pistas enquanto fala.
+var pistas := true
+
 func _destaque() -> void:
 	for ponto in Comodos.COMODOS[comodo]["pontos"]:
 		var r: Rect2 = ponto["rect"]
 		var aceso: bool = ponto["id"] == destaque
 		if r == Comodos.VOLTAR:
-			var c := r.get_center() + Vector2(0, 2)
-			var cor := Color(0.92, 1.0, 0.96, 0.9 if aceso else 0.28)
-			draw_polyline(PackedVector2Array([c + Vector2(-9, -3), c + Vector2(0, 2), c + Vector2(9, -3)]), cor, 1.5)
 			continue
 		if not aceso:
+			if pistas and ponto["id"] != "ela":
+				_pista(ponto)
 			continue
 		var partes := Comodos.contorno_de(ponto)
 		if partes.is_empty():
-			draw_rect(r.grow(1), Color(0.9, 1.0, 0.95, 0.07))
-			_contorno(r.grow(1.5), Color(0.92, 1.0, 0.96, 0.85), 1.0, 99)
+			draw_rect(r.grow(1), Color(COR_DO_DESTAQUE, 0.09))
+			_contorno(r.grow(1.5), Color(COR_DO_DESTAQUE, 0.9), 1.0, 99)
 			continue
 		for parte in partes:
 			var fora := Geometry2D.offset_polygon(parte, 1.0, Geometry2D.JOIN_ROUND)
 			var borda: PackedVector2Array = fora[0] if not fora.is_empty() else parte
-			draw_colored_polygon(borda, Color(0.9, 1.0, 0.95, 0.07))
-			_contorno_de(Array(borda), Color(0.92, 1.0, 0.96, 0.85), 1.0, 99, 0.35)
+			draw_colored_polygon(borda, Color(COR_DO_DESTAQUE, 0.09))
+			_contorno_de(Array(borda), Color(COR_DO_DESTAQUE, 0.9), 1.0, 99, 0.35)
+
+## A pista de um ponto: no meio da primeira parte do contorno dele (ou do
+## retangulo), cada uma pulsando fora de passo com as outras.
+func _pista(ponto: Dictionary) -> void:
+	var caixa: Rect2 = ponto["rect"]
+	if ponto.has("partes"):
+		var parte := PackedVector2Array(ponto["partes"][0])
+		caixa = Rect2(parte[0], Vector2.ZERO)
+		for p in parte:
+			caixa = caixa.expand(p)
+	var c := caixa.get_center()
+	var pulso := 0.5 + 0.5 * sin(_t * 2.2 + c.x * 0.13)
+	var cor := Color(COR_DO_DESTAQUE, 0.3 + 0.4 * pulso)
+	var sombra := Color(0.0, 0.0, 0.0, 0.35)
+	if ponto.has("vai"):
+		var d := 2.6 + 0.5 * pulso
+		var losango := PackedVector2Array([c + Vector2(0, -d), c + Vector2(d, 0), c + Vector2(0, d), c + Vector2(-d, 0), c + Vector2(0, -d)])
+		draw_polyline(losango, sombra, 1.6)
+		draw_polyline(losango, cor, 0.8)
+	else:
+		draw_arc(c, 2.4 + 0.6 * pulso, 0.0, TAU, 16, sombra, 1.6)
+		draw_arc(c, 2.4 + 0.6 * pulso, 0.0, TAU, 16, cor, 0.8)
+		draw_circle(c, 0.7, cor)
 
 # ------------------------------------------------------------- olho magico
 
