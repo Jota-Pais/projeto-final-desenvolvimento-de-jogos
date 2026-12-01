@@ -31,6 +31,7 @@ extends CanvasLayer
 
 const Construcao := preload("res://rua/construcao.gd")
 const Arma := preload("res://rua/arma.gd")
+const Interface := preload("res://rua/interface.gd")
 
 const SOM_DE_ACHAR := "retorno/achou"
 const SOM_DE_FECHO := "retorno/missao"
@@ -120,9 +121,12 @@ func _ao_guardar(achado: String) -> void:
 		return
 	itens_anunciados += 1
 	Som.tocar(SOM_DE_ACHAR, 1.0, 1)
-	_subir("+ " + achado)
+	_subir("+ " + achado, achado)
 
-func _subir(texto: String) -> void:
+## `item`, quando vem, poe o icone dele (rua/interface.gd, 01/12/2026) a
+## esquerda do nome: o que entrou na mochila se reconhece pela figura, a mesma
+## que aparece no canto da HUD e na mochila aberta.
+func _subir(texto: String, item := "") -> void:
 	var no := Label.new()
 	no.text = texto
 	no.add_theme_font_size_override("font_size", 20)
@@ -130,6 +134,19 @@ func _subir(texto: String) -> void:
 	no.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
 	no.add_theme_constant_override("outline_size", 5)
 	no.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if item != "":
+		var figura := TextureRect.new()
+		var recorte := AtlasTexture.new()
+		recorte.atlas = Interface.ATLAS
+		var celula := float(Interface.CELULA)
+		var qual: int = Interface.ICONE[Interface.ICONE_DO_ITEM.get(item, "caixa")]
+		recorte.region = Rect2(qual * celula, 0.0, celula, celula)
+		figura.texture = recorte
+		figura.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		figura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		figura.size = Vector2.ONE * celula * 2.0
+		figura.position = Vector2(-celula * 2.0 - 6.0, -2.0)
+		no.add_child(figura)
 	add_child(no)
 	_textos.append({ "no": no, "tempo": 0.0 })
 	_subir_os_textos(0.0)

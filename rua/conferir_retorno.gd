@@ -417,30 +417,47 @@ func _a_pausa(caixa: Node) -> void:
 func _a_hud(caixa: Node, mochila: Node) -> void:
 	print("6. os cantos da HUD e a caixa de fala")
 	var hud := _rua.get_node("Hud")
-	var esquerda := hud.get_node("Esquerda") as Label
-	var direita := hud.get_node("Direita") as Label
 	var painel := caixa.get_node("Caixa") as Control
-	# As linhas mais compridas que a HUD escreve: a pedra na mao, com a arma e
-	# a garrafa no scroll, e a mochila com os tres ingredientes.
+	# O estado mais cheio que a HUD desenha: a pedra na mao, com a arma e a
+	# garrafa nos outros slots, e a mochila com os tres ingredientes.
 	Travessia.arremessaveis = { "pedra": 3, "garrafa": 1 }
 	Travessia.na_mao = "pedra"
 	for ingrediente in Travessia.INGREDIENTES:
 		mochila.guardar(ingrediente)
 	Travessia.campanha = "entrega"
 	await _quadros(4)
-	if esquerda.autowrap_mode == TextServer.AUTOWRAP_OFF or direita.autowrap_mode == TextServer.AUTOWRAP_OFF:
-		_erro("os cantos da HUD nao quebram a linha")
-	var coluna_esquerda := esquerda.offset_right - esquerda.offset_left
-	var coluna_direita := direita.offset_right - direita.offset_left
-	if esquerda.size.x > coluna_esquerda + 1.0:
-		_erro("o canto esquerdo da HUD cresceu para %d px (a coluna tem %d)" % [roundi(esquerda.size.x), roundi(coluna_esquerda)])
-	if direita.size.x > coluna_direita + 1.0:
-		_erro("o canto direito da HUD cresceu para %d px (a coluna tem %d)" % [roundi(direita.size.x), roundi(coluna_direita)])
-	if esquerda.offset_right >= painel.offset_left:
-		_erro("a caixa de fala comeca (%d) antes do fim do canto esquerdo da HUD (%d)" % [roundi(painel.offset_left), roundi(esquerda.offset_right)])
-	if -direita.offset_left >= -painel.offset_right:
-		_erro("a caixa de fala acaba depois do comeco do canto direito da HUD")
-	if esquerda.get_line_count() <= esquerda.text.count("\n") + 1:
-		_erro("a linha comprida do canto esquerdo nao quebrou (%d linhas)" % esquerda.get_line_count())
-	print("  canto esquerdo: %d px de coluna, %d linhas; caixa de fala de %d a %d da borda"
-		% [roundi(coluna_esquerda), esquerda.get_line_count(), roundi(painel.offset_left), roundi(painel.offset_right)])
+	# Desde 01/12/2026 a HUD e desenhada: os cantos de baixo tem largura fixa
+	# (a vida e os slots a esquerda, a mochila e o mapa a direita) e a caixa de
+	# fala, que fica entre eles, nao pode passar por cima.
+	var largura_da_tela: float = hud._tamanho().x
+	var esquerdo: Rect2 = hud.canto_esquerdo()
+	var direito: Rect2 = hud.canto_direito()
+	if esquerdo.end.x >= painel.offset_left:
+		_erro("a caixa de fala comeca (%d) antes do fim do canto esquerdo da HUD (%d)" % [roundi(painel.offset_left), roundi(esquerdo.end.x)])
+	if direito.position.x <= largura_da_tela + painel.offset_right:
+		_erro("a caixa de fala acaba (%d) depois do comeco do canto direito da HUD (%d)"
+			% [roundi(largura_da_tela + painel.offset_right), roundi(direito.position.x)])
+	# Os Labels de antes continuam com o texto (as ferramentas leem) e nao
+	# aparecem por cima do desenho.
+	for nome in ["Topo", "Esquerda", "Direita"]:
+		var dado := hud.get_node(nome) as Label
+		if dado.text.is_empty():
+			_erro("o Label %s da HUD ficou sem texto" % nome)
+		if dado.self_modulate.a > 0.0:
+			_erro("o Label %s da HUD aparece por cima do desenho" % nome)
+	if hud.get_node_or_null("Desenho") == null:
+		_erro("a HUD nao tem o Control do desenho")
+	# A receita na HUD: com os tres na mochila no dia da entrega, o topo mostra
+	# os tres slots, e nenhum deles como "em casa".
+	var slots: Array = hud._slots_da_cura(mochila)
+	if not slots.is_empty():
+		_erro("no dia da entrega, sem os ingredientes em casa, a HUD ainda mostra a receita (%s)" % [slots])
+	Travessia.campanha = "melancia"
+	Travessia.ingredientes = [Travessia.INGREDIENTES[0]]
+	slots = hud._slots_da_cura(mochila)
+	if slots.size() != Travessia.INGREDIENTES.size() or slots[0][1] != "casa" or slots[1][1] != "mochila":
+		_erro("a receita da HUD devia dizer casa, mochila, mochila e diz %s" % [slots])
+	Travessia.ingredientes = []
+	Travessia.campanha = "entrega"
+	print("  cantos da HUD: ate %d e a partir de %d; caixa de fala de %d a %d"
+		% [roundi(esquerdo.end.x), roundi(direito.position.x), roundi(painel.offset_left), roundi(largura_da_tela + painel.offset_right)])
