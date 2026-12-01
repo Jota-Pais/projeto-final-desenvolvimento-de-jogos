@@ -48,6 +48,9 @@ const TEXTO_DE_LEVAR := "leve para casa"
 const ACIMA_DO_JOGADOR := 74.0
 const SUBIDA := 40.0
 const SEGUNDOS_DO_TEXTO := 1.7
+## O nome nasce maior e assenta: e o que da peso a "peguei" (01/12/2026).
+const SEGUNDOS_DO_PULO := 0.18
+const PULO := 0.4
 const ENTRE_TEXTOS := 24.0
 const COR_DO_ITEM := Color("e8b061")
 
@@ -78,7 +81,11 @@ var _missao_vista := false
 var _armas_vistas := 0
 
 func _ready() -> void:
-	layer = 2
+	# Na camada da HUD, por cima dela (vem depois na cena) e **por baixo da
+	# mochila aberta** (camada 2): ate 01/12/2026 era a 2, e o "+ item" e a
+	# faixa "Missao cumprida" saiam por cima da mochila de quem a abria logo
+	# depois de pegar o item, tapando os slots.
+	layer = 1
 	_missao_vista = Travessia.missao_feita
 	_armas_vistas = Travessia.armas.size()
 	_montar_a_faixa()
@@ -169,7 +176,11 @@ func _subir_os_textos(delta: float) -> void:
 			continue
 		# Os mais novos nascem embaixo; os de antes ja subiram.
 		var acima := ACIMA_DO_JOGADOR + SUBIDA * f + ENTRE_TEXTOS * float(_textos.size() - 1 - i)
-		no.position = onde + Vector2(-no.get_minimum_size().x / 2.0, -acima)
+		var tamanho := no.get_minimum_size()
+		no.position = onde + Vector2(-tamanho.x / 2.0, -acima)
+		no.pivot_offset = tamanho / 2.0
+		var novo := clampf(float(texto["tempo"]) / SEGUNDOS_DO_PULO, 0.0, 1.0)
+		no.scale = Vector2.ONE * (1.0 + PULO * (1.0 - novo) * (1.0 - novo))
 		no.modulate.a = 1.0 if f < 0.6 else 1.0 - (f - 0.6) / 0.4
 		i += 1
 

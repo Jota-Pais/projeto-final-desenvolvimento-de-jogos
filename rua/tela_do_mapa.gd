@@ -16,12 +16,25 @@ extends CanvasLayer
 ## ja se viu (o bairro do tutorial nao fica um ponto no meio do mapa
 ## inteiro); o scroll aproxima e afasta - com o mapa aberto ele e do mapa, nao
 ## da mao. Fecha no M, no Esc, ao abrir a mochila e na cena de roteiro.
+##
+## **Na lingua da HUD nova desde 01/12/2026** (rodada 2 da interface: era uma
+## janela de borda fina com um rodape de texto, "[scroll] aproximar  [M]
+## fechar", ao lado de uma HUD e de uma mochila desenhadas). O quadro e o
+## painel de rua/interface.gd, com a faixa ambar e o cabecalho da mochila; o
+## objetivo do dia vai escrito no cabecalho; o rodape e a legenda com os
+## icones (voce, a sua casa, o objetivo) e as teclas desenhadas. **O lugar da
+## missao do dia aparece sempre**: o enquadramento ao abrir inclui o objetivo,
+## que ganha o alfinete ambar e o nome do lugar mesmo debaixo da neblina (a
+## seta da rua ja aponta para la; o mapa so diz o mesmo de cima); se o scroll
+## o tirar da janela, uma seta na borda diz o rumo e quantos metros faltam.
+## Voce e a seta amarela, com "voce" escrito embaixo.
 
 const Mapa := preload("res://rua/mapa.gd")
 const Chao := preload("res://rua/chao_da_cidade.gd")
 const Construcao := preload("res://rua/construcao.gd")
 const MapaVisto := preload("res://rua/mapa_visto.gd")
 const TelaDaMochila := preload("res://rua/tela_da_mochila.gd")
+const Interface := preload("res://rua/interface.gd")
 
 const COR_DO_FUNDO := Color(0.0, 0.0, 0.0, 0.62)
 const COR_DA_GRAMA := Color("3e4a2f")
@@ -45,9 +58,10 @@ const COR_DO_TEXTO := Color("e8e2d0")
 const COR_DA_SETA := Color("f2d16b")
 const COR_DO_OBJETIVO := Color(0.91, 0.69, 0.38, 0.95)
 
-## A distancia da borda da tela ate o mapa, e o espaco do rodape.
+## A distancia da borda da tela ate o mapa, o cabecalho e o rodape (a legenda).
 const MARGEM := 36.0
-const RODAPE := 26.0
+const CABECALHO := 50.0
+const RODAPE := 38.0
 ## O menor pedaco de mundo que o mapa mostra (px de mundo de largura): mais
 ## perto que isto o bairro vira borrao.
 const MENOR_VISTA := 3600.0
@@ -249,30 +263,101 @@ func _montar() -> void:
 ## A janela do mapa na tela (o quadro inteiro menos a margem e o rodape).
 func _retangulo_da_janela() -> Rect2:
 	var tela := _quadro.get_viewport_rect().size
-	return Rect2(Vector2.ONE * MARGEM, tela - Vector2.ONE * MARGEM * 2.0 - Vector2(0.0, RODAPE))
+	return Rect2(Vector2(MARGEM, MARGEM + CABECALHO), tela - Vector2.ONE * MARGEM * 2.0 - Vector2(0.0, CABECALHO + RODAPE))
 
 ## O pedaco de mundo que a janela mostra: o que ja se viu com folga, na
 ## proporcao da janela, vezes o zoom do scroll, sem passar do mapa inteiro.
 func _vista(janela: Vector2) -> Rect2:
 	var caixa := _caixa_vista.grow(FOLGA) if _caixa_vista.size != Vector2.ZERO else Mapa.MUNDO
+	# O lugar da missao entra no enquadramento: abrir o mapa responde "onde e".
+	var objetivo := _objetivo()
+	if not is_nan(objetivo.x):
+		caixa = caixa.merge(Rect2(objetivo, Vector2.ZERO).grow(FOLGA * 0.6))
 	var largura := maxf(caixa.size.x, caixa.size.y * janela.x / janela.y)
 	largura = clampf(largura / _zoom, MENOR_VISTA, Mapa.MUNDO.size.x * 1.1)
 	var tamanho := Vector2(largura, largura * janela.y / janela.x)
-	return Rect2(caixa.get_center() - tamanho / 2.0, tamanho)
+	# Aproximar e aproximar de voce: o meio da vista vai do meio do que se viu
+	# para o jogador conforme o scroll fecha (com o objetivo no enquadramento,
+	# o meio da caixa pode ser neblina pura).
+	var centro := caixa.get_center()
+	var jogador := _jogador()
+	if jogador != null and _zoom > 1.0:
+		centro = centro.lerp(jogador.global_position, clampf(_zoom - 1.0, 0.0, 1.0))
+	return Rect2(centro - tamanho / 2.0, tamanho)
 
 func _desenhar_o_quadro() -> void:
-	var tela := _quadro.get_viewport_rect().size
-	_quadro.draw_rect(Rect2(Vector2.ZERO, tela), COR_DO_FUNDO)
+	var q := _quadro
+	var tela := q.get_viewport_rect().size
+	q.draw_rect(Rect2(Vector2.ZERO, tela), COR_DO_FUNDO)
 	var janela := _retangulo_da_janela()
 	_janela.position = janela.position
 	_janela.size = janela.size
-	_quadro.draw_rect(janela.grow(3.0), COR_DA_MOLDURA, false, 2.0)
-	var fonte := ThemeDB.fallback_font
-	var rodape := "MAPA  —  o que você já viu          [scroll] aproximar          [M] fechar"
-	# O rodape numa faixa escura propria: por baixo dele passa a HUD.
-	_quadro.draw_rect(Rect2(Vector2(janela.position.x - 3.0, janela.end.y + 3.0), Vector2(janela.size.x + 6.0, RODAPE)), Color(0.05, 0.05, 0.06, 0.95))
-	_quadro.draw_string(fonte, Vector2(janela.position.x + 6.0, janela.end.y + 21.0), rodape,
-		HORIZONTAL_ALIGNMENT_LEFT, janela.size.x, 14, COR_DO_TEXTO)
+	# O painel: o mesmo da mochila aberta, com a faixa ambar em cima.
+	var p := Rect2(janela.position.x - 10.0, janela.position.y - CABECALHO - 4.0, janela.size.x + 20.0, janela.size.y + CABECALHO + RODAPE + 10.0)
+	Interface.painel(q, p, Interface.FUNDO_FORTE, Color(Interface.CREME, 0.28), 1, 10, 14)
+	Interface.painel(q, Rect2(p.position, Vector2(p.size.x, 5.0)), Color(Interface.AMBAR, 0.85), Color(0, 0, 0, 0), 0, 3)
+	q.draw_rect(janela.grow(2.0), Color(Interface.CREME, 0.3), false, 1.0)
+
+	# O cabecalho: o titulo e, do outro lado, o objetivo de hoje.
+	Interface.icone(q, "mapa", p.position + Vector2(14.0, 11.0), 2.0)
+	var fim := p.position.x + 56.0 + Interface.texto(q, p.position + Vector2(56.0, 11.0), "MAPA", 22, Interface.AMBAR, 0)
+	Interface.texto(q, Vector2(fim + 12.0, p.position.y + 21.0), "o que você já viu", 12, Interface.APAGADO, 0)
+	var hoje := _texto_do_objetivo()
+	if hoje != "":
+		var largura := Interface.largura_do_texto(hoje, 14)
+		var caixa := Rect2(p.end.x - 16.0 - largura - 44.0, p.position.y + 12.0, largura + 44.0, 28.0)
+		Interface.painel(q, caixa, Interface.FUNDO, Color(Interface.AMBAR, 0.6), 1, 14)
+		Interface.icone(q, "alvo", caixa.position + Vector2(5.0, -2.0), 2.0)
+		Interface.texto(q, caixa.position + Vector2(38.0, 4.0), hoje, 14, Interface.AMBAR_CLARO, 0)
+
+	# O rodape: a legenda a esquerda, as teclas a direita.
+	var y := janela.end.y + 9.0
+	var x := janela.position.x + 4.0
+	var seta := PackedVector2Array([Vector2(9, 0), Vector2(-6, -6), Vector2(-3, 0), Vector2(-6, 6)])
+	var girada := PackedVector2Array()
+	for ponto in seta:
+		girada.append(Vector2(x + 9.0, y + 11.0) + ponto.rotated(-PI / 2.0))
+	q.draw_colored_polygon(girada, COR_DA_SETA)
+	x += 24.0
+	x += Interface.texto(q, Vector2(x, y + 3.0), "você", 13, Interface.CREME, 0) + 22.0
+	Interface.icone(q, "casa", Vector2(x, y + 3.0), 1.0)
+	x += 22.0
+	x += Interface.texto(q, Vector2(x, y + 3.0), "sua casa", 13, Interface.CREME, 0) + 22.0
+	if hoje != "":
+		Interface.icone(q, "alvo", Vector2(x, y + 3.0), 1.0)
+		x += 22.0
+		x += Interface.texto(q, Vector2(x, y + 3.0), "o objetivo de hoje", 13, Interface.AMBAR_CLARO, 0) + 22.0
+	q.draw_rect(Rect2(x, y + 5.0, 14.0, 12.0), COR_DA_NEBLINA)
+	q.draw_rect(Rect2(x, y + 5.0, 14.0, 12.0), Color(Interface.CREME, 0.35), false, 1.0)
+	x += 22.0
+	Interface.texto(q, Vector2(x, y + 3.0), "o que você ainda não viu", 13, Interface.APAGADO, 0)
+	# As teclas, da direita para a esquerda.
+	var d := janela.end.x - 4.0
+	for par in [["M", "fechar"], ["", "aproximar e afastar"]]:
+		d -= Interface.largura_do_texto(String(par[1]), 13)
+		Interface.texto(q, Vector2(d, y + 3.0), String(par[1]), 13, Interface.APAGADO, 0)
+		if par[0] != "":
+			d -= Interface.largura_da_tecla(String(par[0]), 12) + 8.0
+			Interface.tecla(q, Vector2(d, y + 1.0), String(par[0]), 12)
+		else:
+			# A roda do mouse, como na HUD.
+			d -= 20.0
+			var rato := Rect2(d, y + 1.0, 12.0, 18.0)
+			Interface.painel(q, rato, Color(0.0, 0.0, 0.0, 0.6), Color(Interface.CREME, 0.7), 1, 6)
+			q.draw_line(rato.position + Vector2(6.0, 4.0), rato.position + Vector2(6.0, 8.0), Interface.AMBAR, 2.0)
+		d -= 22.0
+
+## O objetivo do dia em palavras: o texto do Label `_objetivo` do tutorial ou
+## da campanha (o mesmo que a HUD mostra na placa).
+func _texto_do_objetivo() -> String:
+	for nome in ["Campanha", "Tutorial"]:
+		var guia := get_parent().get_node_or_null(nome)
+		if guia == null or not is_instance_valid(guia) or guia.is_queued_for_deletion():
+			continue
+		var escrito: Variant = guia.get("_objetivo")
+		if escrito is Label and is_instance_valid(escrito) and (escrito as Label).visible and (escrito as Label).text != "":
+			return (escrito as Label).text
+	return ""
 
 func _desenhar_o_mapa() -> void:
 	var tamanho := _janela.size
@@ -348,23 +433,63 @@ func _desenhar_as_marcas() -> void:
 		if nome == "sua casa":
 			nome = "Sua casa"
 		_nome(fonte, para_a_tela * centro, nome, COR_DA_SUA_CASA.lightened(0.4) if nome == "Sua casa" else COR_DO_TEXTO)
-	var objetivo := _objetivo()
-	if not is_nan(objetivo.x):
-		var p := para_a_tela * objetivo
-		var pulso := 6.0 + 2.0 * sin(Time.get_ticks_msec() / 200.0)
-		_marcas_no.draw_arc(p, pulso, 0.0, TAU, 20, COR_DO_OBJETIVO, 2.0)
-		_marcas_no.draw_circle(p, 2.5, COR_DO_OBJETIVO)
+		if nome == "Sua casa":
+			# A casinha a esquerda do nome (em cima dele fica a seta de voce,
+			# que nasce na porta de casa).
+			var largura := fonte.get_string_size(nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			Interface.icone(_marcas_no, "casa", para_a_tela * centro + Vector2(-largura / 2.0 - 20.0, -9.0), 1.0)
+	_desenhar_o_objetivo(para_a_tela)
 	var jogador := _jogador()
 	if jogador != null:
 		var p := para_a_tela * jogador.global_position
 		var olhando: Vector2 = jogador.call("para_onde_olha") if jogador.has_method("para_onde_olha") else Vector2.DOWN
-		var seta := PackedVector2Array([Vector2(9, 0), Vector2(-6, -6), Vector2(-3, 0), Vector2(-6, 6)])
+		var seta := PackedVector2Array([Vector2(11, 0), Vector2(-7, -7), Vector2(-3, 0), Vector2(-7, 7)])
 		var girada := PackedVector2Array()
 		for q in seta:
 			girada.append(p + q.rotated(olhando.angle()))
+		# O halo que pulsa: "voce esta aqui".
+		var pulso := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
+		_marcas_no.draw_arc(p, 13.0 + 4.0 * pulso, 0.0, TAU, 24, Color(COR_DA_SETA, 0.55 - 0.35 * pulso), 2.0)
 		_marcas_no.draw_colored_polygon(girada, COR_DA_SETA)
 		girada.append(girada[0])
-		_marcas_no.draw_polyline(girada, Color(0, 0, 0, 0.8), 1.5)
+		_marcas_no.draw_polyline(girada, Color(0, 0, 0, 0.85), 1.5)
+		_nome(fonte, p + Vector2(0.0, -26.0), "você", COR_DA_SETA)
+
+## O objetivo de hoje: o alfinete ambar e o nome do lugar, por cima da
+## neblina; fora da janela, uma seta na borda com os metros que faltam.
+func _desenhar_o_objetivo(para_a_tela: Transform2D) -> void:
+	var objetivo := _objetivo()
+	if is_nan(objetivo.x):
+		return
+	var m := _marcas_no
+	var p := para_a_tela * objetivo
+	var janela := Rect2(Vector2.ZERO, _janela.size)
+	var pulso := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
+	if janela.grow(-18.0).has_point(p):
+		m.draw_arc(p, 9.0 + 5.0 * pulso, 0.0, TAU, 24, Color(COR_DO_OBJETIVO, 0.9 - 0.5 * pulso), 2.0)
+		m.draw_circle(p, 3.0, COR_DO_OBJETIVO)
+		Interface.icone(m, "alvo", p + Vector2(-16.0, -38.0 - 3.0 * pulso), 2.0)
+		var lugar := Mapa.lugar_em(objetivo)
+		if lugar != "" and lugar != "sua casa":
+			_nome(ThemeDB.fallback_font, p + Vector2(0.0, 16.0), lugar, Interface.AMBAR_CLARO)
+		return
+	# Fora da janela: a seta na borda, no rumo dele, e a distancia.
+	var centro := janela.get_center()
+	var rumo := (p - centro).normalized()
+	var dentro := janela.grow(-26.0)
+	var alcance := INF
+	if absf(rumo.x) > 0.001:
+		alcance = minf(alcance, (dentro.size.x / 2.0) / absf(rumo.x))
+	if absf(rumo.y) > 0.001:
+		alcance = minf(alcance, (dentro.size.y / 2.0) / absf(rumo.y))
+	var ponta := centro + rumo * alcance
+	var lado := Vector2(-rumo.y, rumo.x)
+	m.draw_colored_polygon(PackedVector2Array([ponta + rumo * 5.0, ponta - rumo * 20.0 + lado * 14.0, ponta - rumo * 20.0 - lado * 14.0]), Color(0.0, 0.0, 0.0, 0.8))
+	m.draw_colored_polygon(PackedVector2Array([ponta, ponta - rumo * 17.0 + lado * 10.0, ponta - rumo * 17.0 - lado * 10.0]), COR_DO_OBJETIVO)
+	var jogador := _jogador()
+	if jogador != null:
+		var metros := "%d m" % roundi(jogador.global_position.distance_to(objetivo) / 40.0)
+		_nome(ThemeDB.fallback_font, ponta - rumo * 40.0, metros, Interface.AMBAR_CLARO)
 
 func _nome(fonte: Font, p: Vector2, texto: String, cor: Color) -> void:
 	var largura := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x

@@ -278,6 +278,10 @@ func _proxima_fala() -> void:
 		_brilho = 1.0
 	_vestida_de_radio = radio
 	_caixa.visible = true
+	# Ja na pose de entrada: sem isto o primeiro quadro saia com a caixa cheia e
+	# no lugar, e so no seguinte ela descia e ficava transparente - um pisco
+	# (visto na sequencia de quadros, 01/12/2026).
+	_animar(0.0)
 	_mostrar_linha()
 
 func _mostrar_linha() -> void:
@@ -300,6 +304,11 @@ func _parar_o_jogo(sim: bool) -> void:
 ## embaixo dela: rua/tela_da_mochila.gd).
 func na_tela() -> bool:
 	return _caixa.visible and not _atual.is_empty() and bool(_atual["radio"])
+
+## Se a caixa esta na tela, com qualquer fala (a seta de saida da HUD sobe
+## para cima dela: rua/hud.gd).
+func aberta_na_tela() -> bool:
+	return _caixa.visible
 
 func _montar_o_desenho() -> void:
 	_moldura = Control.new()
