@@ -53,6 +53,36 @@ extends Node2D
 ## espelhada no eixo y para o cabo continuar para baixo; apontada para longe da
 ## camera, o jogador a poe atras do corpo. Trocar de arma e trocar a ficha; o
 ## boneco nao muda e nao custa geracao.
+##
+## ## Segurar com logica e peso (01/12/2026)
+##
+## O Joao, jogando: "o personagem nao tem animacao correta de segurar a arma,
+## ela so ta grudada na mao dele sem nenhuma fisica ou logica". Ate aqui a
+## arma ia na mao desenhada do boneco, no quadril, virada para onde ele
+## andava, e era um risco de 12 px. Agora o desenho e maior
+## (design/desenhar_armas.js) e ela tem **duas posturas**, como em Project
+## Zomboid, e o caminho entre elas:
+##
+##  - **baixa** (andando, correndo, parado sem mirar): o cano para o chao,
+##    abaixo de para onde ele olha (INCLINACAO_BAIXA) - a curta na mao que o
+##    desenho ja tem, balancando com o braco; a longa atravessada na frente do
+##    corpo, nas duas maos;
+##  - **erguida** (`erguer`, que o jogador liga enquanto mira: o botao direito
+##    segurado, ou o tiro e meio segundo depois dele): sobe para a altura do
+##    peito e **segue o mouse de forma continua**, com o angulo suavizado
+##    (PRESSA_DA_MIRA), e nao mais nos oito setores do corpo.
+##
+## O tiro tem **mola**: a arma recua pelo cano e o cano sobe (`_recuo`,
+## `_subida`) na hora, e volta amortecida, passando um nada do ponto. O quanto
+## vem do `coice` da ficha: a Doze chuta o dobro da Beretta, e a rajada
+## acumula ate um teto. Trocar de arma (`Q`) e receber a primeira tem gesto:
+## a arma baixa, gira e volta com a nova. **O tiro nao mudou de regra** - de
+## onde sai, o dano, o alcance e o estrondo sao os de antes; isto e so como se
+## ve.
+##
+## Quem acha a mao e o ombro e desenha os bracos ate a empunhadura e o
+## rua/bracos.gd; este no decide a postura e o angulo e poe o sprite. A arma
+## fica do lado para onde aponta (`lado`).
 
 ## So para a guarda do `aberta`: nao se atira com a mochila aberta.
 const TelaDaMochila := preload("res://rua/tela_da_mochila.gd")
@@ -70,9 +100,12 @@ const Camadas := preload("res://rua/camadas.gd")
 ## Fire Eagle sao carabinas semiautomaticas na vida real - a metralhadora da
 ## Taurus e a SMT40 -, e o Joao mandou seguir o real, 05/10/2026); `municao` e
 ## o calibre (Construcao.MUNICOES);
-## `desenho` e o PNG em rua/arte/armas/, `mao` o pixel do cabo que fica na
-## mao, `cano` a distancia da mao a boca do cano, e `coice` quanto ela recua
-## no tiro. `som` e o disparo em res://som/armas/ (20/10/2026, os sons do
+## `desenho` e o PNG em rua/arte/armas/ e, medidos nele em pixel (01/12/2026,
+## com os desenhos novos): `mao` o meio do cabo, que fica na mao e e o pivo;
+## `apoio` onde a outra mao segura (so as longas tem: e o que diz que a arma
+## vai em duas maos); `boca` a boca do cano, de onde saem o clarao e a
+## fumaca; `janela` por onde sai o estojo. `cano` e a distancia da mao a
+## boca, e `coice` o quanto ela chuta no tiro (a mola, mais abaixo). `som` e o disparo em res://som/armas/ (20/10/2026, os sons do
 ## Drive: a CTT40 e a Fireagle, que nao tem som proprio, usam o `rifle_22`, e
 ## a M4 o da T4, o fuzil da Taurus), e `estojo` se ela cospe o estojo no tiro
 ## - o revolver e a de dois canos guardam o deles.
@@ -83,49 +116,57 @@ const ARMAS := {
 	"Revólver 38": {
 		"classe": "curta", "dano": 25.0, "projeteis": 1, "abertura": 0.0,
 		"espera": 0.6, "automatica": false, "alcance": 400.0, "estrondo": 850.0,
-		"municao": ".38", "desenho": "revolver-38", "mao": Vector2(1.0, 5.0), "cano": 10.0, "coice": 3.0,
+		"municao": ".38", "desenho": "revolver-38", "mao": Vector2(2.0, 6.0), "cano": 14.0, "coice": 3.0,
+		"boca": Vector2(16.0, 2.0),
 		"som": "Revolver", "estojo": false,
 	},
 	"Beretta 9mm": {
 		"classe": "curta", "dano": 20.0, "projeteis": 1, "abertura": 0.0,
 		"espera": 0.45, "automatica": false, "alcance": 450.0, "estrondo": 900.0,
-		"municao": "9mm", "desenho": "beretta-9mm", "mao": Vector2(2.0, 4.0), "cano": 10.0, "coice": 3.0,
+		"municao": "9mm", "desenho": "beretta-9mm", "mao": Vector2(3.0, 6.0), "cano": 14.0, "coice": 3.0,
+		"boca": Vector2(17.0, 2.0), "janela": Vector2(6.0, 2.0),
 		"som": "Beretta", "estojo": true,
 	},
 	"Doze 2 canos": {
 		"classe": "escopeta", "dano": 12.0, "projeteis": 6, "abertura": 16.0,
 		"espera": 1.2, "automatica": false, "alcance": 225.0, "estrondo": 1100.0,
-		"municao": "12", "desenho": "doze-2-canos", "mao": Vector2(9.0, 4.0), "cano": 16.0, "coice": 6.0,
+		"municao": "12", "desenho": "doze-2-canos", "mao": Vector2(10.0, 5.0), "cano": 29.0, "coice": 6.0,
+		"apoio": Vector2(19.0, 5.0), "boca": Vector2(39.0, 2.0),
 		"som": "12", "estojo": false,
 	},
 	"Benelli semiauto": {
 		"classe": "escopeta", "dano": 10.0, "projeteis": 6, "abertura": 14.0,
 		"espera": 0.6, "automatica": false, "alcance": 225.0, "estrondo": 1100.0,
-		"municao": "12", "desenho": "benelli-semiauto", "mao": Vector2(9.0, 4.0), "cano": 16.0, "coice": 5.0,
+		"municao": "12", "desenho": "benelli-semiauto", "mao": Vector2(10.0, 5.0), "cano": 29.0, "coice": 5.0,
+		"apoio": Vector2(19.0, 4.0), "boca": Vector2(39.0, 1.0), "janela": Vector2(16.0, 2.0),
 		"som": "12", "estojo": true,
 	},
 	"CTT40": {
 		"classe": "submetralhadora", "dano": 14.0, "projeteis": 1, "abertura": 4.0,
 		"espera": 0.09, "automatica": false, "alcance": 375.0, "estrondo": 950.0,
-		"municao": ".40", "desenho": "ctt40", "mao": Vector2(1.0, 5.0), "cano": 14.0, "coice": 2.0,
+		"municao": ".40", "desenho": "ctt40", "mao": Vector2(9.0, 6.0), "cano": 20.0, "coice": 2.0,
+		"apoio": Vector2(20.0, 4.0), "boca": Vector2(29.0, 3.0), "janela": Vector2(13.0, 3.0),
 		"som": "rifle_22", "estojo": true,
 	},
 	"Fireagle 9mm": {
 		"classe": "submetralhadora", "dano": 12.0, "projeteis": 1, "abertura": 5.0,
 		"espera": 0.07, "automatica": false, "alcance": 375.0, "estrondo": 950.0,
-		"municao": "9mm", "desenho": "fireagle-9mm", "mao": Vector2(1.0, 5.0), "cano": 16.0, "coice": 2.0,
+		"municao": "9mm", "desenho": "fireagle-9mm", "mao": Vector2(8.0, 6.0), "cano": 23.0, "coice": 2.0,
+		"apoio": Vector2(20.0, 4.0), "boca": Vector2(31.0, 3.0), "janela": Vector2(13.0, 2.0),
 		"som": "rifle_22", "estojo": true,
 	},
 	"Fall": {
 		"classe": "fuzil", "dano": 45.0, "projeteis": 1, "abertura": 1.5,
 		"espera": 0.3, "automatica": true, "alcance": 700.0, "estrondo": 1300.0,
-		"municao": "7,62", "desenho": "fall", "mao": Vector2(9.0, 4.0), "cano": 20.0, "coice": 4.0,
+		"municao": "7,62", "desenho": "fall", "mao": Vector2(12.0, 6.0), "cano": 33.0, "coice": 4.0,
+		"apoio": Vector2(30.0, 4.0), "boca": Vector2(45.0, 3.0), "janela": Vector2(16.0, 2.0),
 		"som": "Fall", "estojo": true,
 	},
 	"M4": {
 		"classe": "fuzil", "dano": 30.0, "projeteis": 1, "abertura": 2.0,
 		"espera": 0.11, "automatica": true, "alcance": 650.0, "estrondo": 1250.0,
-		"municao": "5,56", "desenho": "m4", "mao": Vector2(8.0, 4.0), "cano": 19.0, "coice": 3.0,
+		"municao": "5,56", "desenho": "m4", "mao": Vector2(11.0, 6.0), "cano": 30.0, "coice": 3.0,
+		"apoio": Vector2(27.0, 4.0), "boca": Vector2(41.0, 3.0), "janela": Vector2(15.0, 2.0),
 		"som": "T4", "estojo": true,
 	},
 }
@@ -143,21 +184,57 @@ const PASTA_DOS_DESENHOS := "res://rua/arte/armas/"
 const CLARAO := 0.09
 const FUMACA := 0.45
 
-## Onde fica a mao que segura a arma, em px a partir do centro do jogador (o
-## pe esta em +20 e a cabeca em -58): altura da cintura. Em px do desenho: este
-## no tem a escala do boneco (jogador.gd), entao no mundo tudo aqui e metade.
-## Desde 21/10/2026 e so o ponto de partida: a arma vai na mao desenhada do
-## boneco, que os bracos (rua/bracos.gd) acham a cada quadro e poem em
-## `mao_na_folha` - ela balanca com o braco quando ele anda.
+## Onde fica a mao que segura a arma quando ninguem diz (sem os bracos), em px
+## a partir do centro do jogador (o pe esta em +20 e o alto do capuz em -52):
+## a cintura. Em px do desenho: este no tem a escala do boneco (jogador.gd),
+## entao no mundo tudo aqui e metade. No jogo quem poe a mao e o rua/bracos.gd,
+## a cada quadro, em `mao_na_folha`.
 const MAO := Vector2(0.0, -18.0)
-## Quanto a arma avanca da mao na direcao em que ele olha, e quanto o avanco
-## vertical se achata pela perspectiva do high top-down.
-const BRACO := 3.0
-const ACHATAMENTO := 0.5
-## O coice volta em ESPERA_DO_COICE segundos.
-const ESPERA_DO_COICE := 0.08
 
-const COR_DA_MIRA := Color(0.85, 0.35, 0.3, 0.22)
+## A postura baixa: quantos graus abaixo do horizonte o cano aponta. A longa
+## inclina menos - atravessada na frente do corpo, a mao de apoio tem que
+## alcancar o guarda-mao. Na tela a inclinacao vira "para baixo": olhando para
+## a camera o cano desce reto, olhando para longe dela quase some (ver
+## `direcao_baixa`), e por isso tambem tem um comprimento minimo.
+const INCLINACAO_BAIXA := 40.0
+const INCLINACAO_BAIXA_LONGA := 24.0
+const MENOR_COMPRIMENTO := 0.4
+## Quanto leva para erguer e para baixar (s). Erguer e rapido porque o
+## primeiro tiro nao espera; baixar e o gesto de relaxar.
+const SEGUNDOS_PARA_ERGUER := 0.09
+const SEGUNDOS_PARA_BAIXAR := 0.28
+## Com que pressa o angulo da arma alcanca o do mouse (por segundo): alto o
+## bastante para a mira nao atrasar, baixo o bastante para a arma ter peso. A
+## bala vai para o mouse de qualquer jeito (`_mira`); isto e so o desenho.
+const PRESSA_DA_MIRA := 26.0
+## Apontada para cima ou para baixo na tela, a arma encurta um pouco: e o
+## cano vindo para a camera ou indo embora dela.
+const ENCURTA := 0.82
+
+## **A mola do coice.** No tiro a arma pula para tras pelo cano
+## (RECUO_POR_COICE px por ponto de `coice` da ficha) e o cano sobe
+## (SUBIDA_POR_COICE rad por ponto), na hora, e os dois voltam por uma mola
+## amortecida (o amortecimento critico seria 2 x raiz de MOLA, uns 46: com 34
+## ela passa um nada do ponto e assenta, em ~0,2 s). Na rajada o chute soma,
+## ate TETO_DO_COICE vezes um tiro. **Numeros: proposta de 01/12/2026**; com o
+## coice da ficha, a Beretta recua 4 px e sobe 8 graus, a Doze 8 px e 15.
+const MOLA := 520.0
+const AMORTECIMENTO := 34.0
+const RECUO_POR_COICE := 1.3
+const SUBIDA_POR_COICE := 0.045
+const TETO_DO_COICE := 2.2
+const PASSO_DA_MOLA := 1.0 / 120.0
+
+## O gesto de trocar de arma e de receber a primeira: ela baixa
+## DESCIDA_DA_TROCA px girando GIRO_DA_TROCA rad de cano para o chao e volta;
+## no meio do caminho o desenho passa a ser o da arma nova.
+const SEGUNDOS_DA_TROCA := 0.34
+const GIRO_DA_TROCA := 1.2
+const DESCIDA_DA_TROCA := 6.0
+
+## A linha de mira e mais fraca com a arma baixa e firma quando ele ergue.
+const COR_DA_MIRA := Color(0.85, 0.35, 0.3, 0.3)
+const MIRA_BAIXA := 0.5
 const COR_DO_CLARAO := Color(1.0, 0.92, 0.62, 0.85)
 const COR_DO_MEIO_DO_CLARAO := Color(1.0, 1.0, 0.92, 0.95)
 const COR_DA_FUMACA := Color(0.72, 0.72, 0.68, 0.4)
@@ -178,37 +255,67 @@ var _clarao := 0.0
 var _fumaca := 0.0
 ## A boca do cano no ultimo tiro, onde a fumaca nasce.
 var _boca := Vector2.ZERO
-var _coice := 0.0
 var _mira := Vector2.RIGHT
-## Para onde a arma esta apontada (ver `apontar`).
+## Para onde ele olha (o jogador diz a cada quadro de fisica: `apontar`).
 var _apontada := Vector2.DOWN
-## A mao do boneco que segura a arma, neste espaco (rua/bracos.gd poe).
+## A mao que segura a arma, neste espaco (rua/bracos.gd poe a cada quadro).
 var mao_na_folha := MAO
+## De que lado a arma esta: 1 apontando para a direita da tela, -1 para a
+## esquerda, quando o sprite e espelhado (rua/bracos.gd poe, junto com a mao).
+var lado := 1.0
+## O jogador liga enquanto mira (rua/jogador.gd): a arma sobe e segue o mouse.
+var erguer := false
+## Para as ferramentas (fotos, conferidores): com um ponto do mundo aqui, a
+## arma e o jogador miram nele em vez de no mouse.
+var alvo_fixo := Vector2.INF
+## Os bracos (rua/bracos.gd se apresenta ao montar): no tiro a arma pede a
+## eles a mao de novo, para o clarao sair do cano ja erguido.
+var bracos: Node
+
+## Quanto ela esta erguida, de 0 (baixa) a 1.
+var _erguida := 0.0
+## O angulo da arma erguida: o do mouse, suavizado.
+var _angulo_da_mira := 0.0
+## A mola do coice: o quanto recuou (px) e subiu (rad), e as velocidades.
+var _recuo := 0.0
+var _vel_do_recuo := 0.0
+var _subida := 0.0
+var _vel_da_subida := 0.0
+## O gesto de troca: quanto falta dele, e o desenho de antes, que ainda
+## aparece na primeira metade.
+var _troca := 0.0
+var _textura: Texture2D
+var _textura_de_antes: Texture2D
+var _mao_de_antes := Vector2.ZERO
+var _estava_na_mao := false
 
 @onready var _desenho: Sprite2D = $Desenho
 
 func _ready() -> void:
 	trocar(Travessia.arma)
+	_estava_na_mao = Travessia.armado and Travessia.na_mao == "arma"
 
 func _process(delta: float) -> void:
 	_espera = maxf(0.0, _espera - delta)
-	if _clarao > 0.0:
-		_clarao = maxf(0.0, _clarao - delta)
-		queue_redraw()
+	_clarao = maxf(0.0, _clarao - delta)
 	_fumaca = maxf(0.0, _fumaca - delta)
-	if _coice > 0.0:
-		_coice = maxf(0.0, _coice - float(ficha()["coice"]) / ESPERA_DO_COICE * delta)
-		apontar(_apontada)
 
-	var para_o_mouse := get_global_mouse_position() - global_position
+	var para_o_mouse := onde_mira() - global_position
 	if para_o_mouse.length() > 1.0:
 		_mira = para_o_mouse.normalized()
-	queue_redraw()
 
 	# Desarmado (o dia 1 do tutorial, ate o Antonio dar a 9mm): nao ha arma na
 	# mao para desenhar nem gatilho para apertar.
 	# E so com a arma na mao (o scroll pode estar na pedra: rua/mao.gd).
 	visible = Travessia.armado and Travessia.na_mao == "arma"
+	# Chegou a mao agora (a 9mm do Antonio, a volta da pedra para a arma): vem
+	# de baixo, na segunda metade do gesto da troca.
+	if visible and not _estava_na_mao:
+		_textura_de_antes = null
+		_troca = SEGUNDOS_DA_TROCA / 2.0
+	_estava_na_mao = visible
+	_mexer(delta)
+	queue_redraw()
 	if not visible:
 		return
 	# Com a mochila aberta ele esta com as duas maos no saco, nao no gatilho.
@@ -240,7 +347,12 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 	var proxima := proxima_arma()
 	if proxima == "":
 		return
+	# O gesto (01/12/2026): a que estava na mao baixa girando, e quem volta e
+	# a nova - `_posar` troca o desenho no meio.
+	_textura_de_antes = _textura
+	_mao_de_antes = ficha()["mao"]
 	trocar(proxima)
+	_troca = SEGUNDOS_DA_TROCA
 	# Aqui e nao no `trocar`: o _ready tambem troca, e a rua nao nasce
 	# engatilhando.
 	Som.tocar("armas/carregando_12" if ficha()["classe"] == "escopeta" \
@@ -261,22 +373,96 @@ func proxima_arma() -> String:
 func ficha() -> Dictionary:
 	return ARMAS[Travessia.arma]
 
-## Poe `nome` na mao: muda o `Travessia.arma`, carrega o desenho e poe o pixel
-## do cabo (`mao`) no pivo, que e em volta do que o sprite gira.
+## Poe `nome` na mao: muda o `Travessia.arma` e carrega o desenho. O pixel do
+## cabo (`mao`) vai no pivo, que e em volta do que o sprite gira (`_posar`).
 func trocar(nome: String) -> void:
 	if not nome in ARMAS:
 		push_error("arma: nao existe \"%s\"; fica a %s" % [nome, Travessia.ARMA_DE_COMECO])
 		nome = Travessia.ARMA_DE_COMECO
 	Travessia.arma = nome
 	var f: Dictionary = ARMAS[nome]
-	_desenho.texture = load(PASTA_DOS_DESENHOS + f["desenho"] + ".png") as Texture2D
-	if _desenho.texture == null:
+	_textura = load(PASTA_DOS_DESENHOS + f["desenho"] + ".png") as Texture2D
+	if _textura == null:
 		push_error("arma: nao achei o desenho de %s em %s" % [nome, PASTA_DOS_DESENHOS])
 	_desenho.centered = false
-	_desenho.offset = -(f["mao"] as Vector2)
-	apontar(_apontada)
+	_posar()
 	queue_redraw()
 	trocou.emit(nome)
+
+## Para onde a arma mira: o mouse, ou o ponto das ferramentas (`alvo_fixo`).
+func onde_mira() -> Vector2:
+	return alvo_fixo if alvo_fixo != Vector2.INF else get_global_mouse_position()
+
+## Quanto ela esta erguida, de 0 a 1, ja com a entrada e a saida macias.
+func erguida() -> float:
+	return smoothstep(0.0, 1.0, _erguida)
+
+## O angulo em que a arma erguida aponta: o do mouse, suavizado.
+func angulo_da_mira() -> float:
+	return _angulo_da_mira
+
+## A direcao do cano na tela com a arma baixa, olhando para `olhando`. E a
+## conta de um vetor inclinado para o chao numa vista de cima em que a altura
+## vira "para cima na tela": de lado o cano desce a inclinacao; de frente
+## para a camera desce reto; de costas quase some atras da mao. O
+## comprimento do vetor e o quanto do cano se ve.
+static func direcao_baixa(olhando: Vector2, longa: bool) -> Vector2:
+	var inclinacao := deg_to_rad(INCLINACAO_BAIXA_LONGA if longa else INCLINACAO_BAIXA)
+	return Vector2(olhando.x * cos(inclinacao), olhando.y * cos(inclinacao) + sin(inclinacao))
+
+## A postura anda: erguer e baixar, o angulo atras do mouse, a mola do coice
+## e o gesto da troca - e o sprite vai para o lugar.
+func _mexer(delta: float) -> void:
+	var quer := 1.0 if erguer else 0.0
+	_erguida = move_toward(_erguida, quer,
+		delta / (SEGUNDOS_PARA_ERGUER if quer > _erguida else SEGUNDOS_PARA_BAIXAR))
+	_angulo_da_mira = lerp_angle(_angulo_da_mira, _mira.angle(), 1.0 - exp(-PRESSA_DA_MIRA * delta))
+	# A mola anda em passos curtos: num quadro comprido (um engasgo, a rua
+	# abrindo) a conta de um passo so explode em vez de assentar - foi o que o
+	# conferir_arma pegou, com o recuo em -60 px.
+	var resta := minf(delta, 0.25)
+	while resta > 0.0:
+		var passo := minf(resta, PASSO_DA_MOLA)
+		resta -= passo
+		_vel_do_recuo += (-MOLA * _recuo - AMORTECIMENTO * _vel_do_recuo) * passo
+		_recuo += _vel_do_recuo * passo
+		_vel_da_subida += (-MOLA * _subida - AMORTECIMENTO * _vel_da_subida) * passo
+		_subida += _vel_da_subida * passo
+	_troca = maxf(0.0, _troca - delta)
+	_posar()
+
+## Poe o sprite na mao, no angulo da postura. O pivo e o cabo; virada para a
+## esquerda (`lado` -1) ela e espelhada no eixo y, para o cabo continuar para
+## baixo. O coice a puxa de volta pelo cano e levanta a boca; o gesto da troca
+## a baixa e gira.
+func _posar() -> void:
+	var f := ficha()
+	var e := erguida()
+	var baixa := direcao_baixa(_apontada, f.has("apoio"))
+	var angulo := lerp_angle(baixa.angle(), _angulo_da_mira, e)
+	var gesto := 0.0
+	if _troca > 0.0:
+		gesto = sin(PI * (1.0 - _troca / SEGUNDOS_DA_TROCA))
+	angulo += lado * GIRO_DA_TROCA * gesto
+	var cano := Vector2.from_angle(angulo)
+	var comprimento := lerpf(clampf(baixa.length(), MENOR_COMPRIMENTO, 1.0), 1.0, e) \
+		* lerpf(1.0, ENCURTA, absf(cano.y))
+	# Na primeira metade do gesto ainda e a arma de antes.
+	var de_antes := _troca > SEGUNDOS_DA_TROCA / 2.0 and _textura_de_antes != null
+	_desenho.texture = _textura_de_antes if de_antes else _textura
+	_desenho.offset = -(_mao_de_antes if de_antes else (f["mao"] as Vector2))
+	_desenho.position = (mao_na_folha - cano * _recuo + Vector2(0.0, DESCIDA_DA_TROCA * gesto)).round()
+	_desenho.rotation = angulo - lado * _subida
+	_desenho.scale = Vector2(comprimento, lado)
+
+## Um pixel do desenho da arma (a boca, a janela, o apoio da ficha), neste
+## espaco, com o sprite onde esta agora.
+func ponto_do_desenho(pixel: Vector2) -> Vector2:
+	return _desenho.transform * (pixel - (ficha()["mao"] as Vector2) + Vector2(0.5, 0.5))
+
+## A boca do cano, neste espaco.
+func boca_do_cano() -> Vector2:
+	return ponto_do_desenho(ficha()["boca"])
 
 func _atirar() -> void:
 	# A guarda mora aqui, e nao so no _process: a ferramenta de conferencia
@@ -288,12 +474,8 @@ func _atirar() -> void:
 	var f := ficha()
 	_espera = f["espera"]
 	_clarao = CLARAO
-	_coice = f["coice"]
 	Travessia.municao -= 1
-	# A arma ja aponta para onde a bala vai, para o clarao sair do cano certo.
-	apontar(_mira)
 	_fumaca = FUMACA
-	_boca = _desenho.position + _apontada * (float(f["cano"]) + 3.0)
 
 	var de := global_position
 	# So o jogador sai da conta. Parede, movel e zumbi entram - e o primeiro
@@ -340,9 +522,28 @@ func _atirar() -> void:
 	if f["estojo"]:
 		get_tree().create_timer(0.25).timeout.connect(
 			Som.tocar.bind("armas/estojo_caindo", randf_range(0.9, 1.1), 3))
-		_cuspir_o_estojo()
 	_o_estrondo_chama()
 	atirou.emit(_mira)
+
+	# O que se ve do tiro, depois de o jogador ter virado para ele (o `atirou`):
+	# a arma ja erguida e apontada para onde a bala foi - atirar da cintura
+	# sobe a arma na hora -, o chute da mola, e so entao a boca do cano, de onde
+	# saem o clarao e a fumaca, e a janela, de onde sai o estojo.
+	erguer = true
+	_erguida = 1.0
+	_angulo_da_mira = _mira.angle()
+	_apontada = _mira
+	var chute := float(f["coice"])
+	_recuo = minf(maxf(_recuo, 0.0) + chute * RECUO_POR_COICE, chute * RECUO_POR_COICE * TETO_DO_COICE)
+	_subida = minf(maxf(_subida, 0.0) + chute * SUBIDA_POR_COICE, chute * SUBIDA_POR_COICE * TETO_DO_COICE)
+	_vel_do_recuo = 0.0
+	_vel_da_subida = 0.0
+	if bracos != null:
+		bracos.posar()
+	_posar()
+	_boca = boca_do_cano()
+	if f["estojo"]:
+		_cuspir_o_estojo()
 
 ## O estojo voa da janela da arma para o lado de fora dela e fica no chao um
 ## pouco. Vai para o mundo (o pai do jogador), nao fica na mao.
@@ -350,12 +551,12 @@ func _cuspir_o_estojo() -> void:
 	var jogador := get_parent() as Node2D
 	if jogador == null or jogador.get_parent() == null:
 		return
-	var lado := Vector2(-_mira.y, _mira.x) if _mira.x >= 0.0 else Vector2(_mira.y, -_mira.x)
+	var lado_de_fora := Vector2(-_mira.y, _mira.x) if _mira.x >= 0.0 else Vector2(_mira.y, -_mira.x)
 	var estojo := Estojo.new()
 	jogador.get_parent().add_child(estojo)
-	var cabo := to_global(_desenho.position)
-	estojo.montar(Vector2(cabo.x, jogador.global_position.y + 4.0), jogador.global_position.y + 4.0 - cabo.y,
-		(lado - _mira * 0.4).normalized())
+	var janela := to_global(ponto_do_desenho(ficha().get("janela", ficha()["mao"])))
+	estojo.montar(Vector2(janela.x, jogador.global_position.y + 4.0), jogador.global_position.y + 4.0 - janela.y,
+		(lado_de_fora - _mira * 0.4).normalized())
 
 func _o_estrondo_chama() -> void:
 	# A arma conhece o grupo "zumbi" de proposito: o trabalho dela e sobre
@@ -367,18 +568,13 @@ func _o_estrondo_chama() -> void:
 			continue
 		zumbi.foi_chamado(global_position)
 
-## Poe a arma na mao, apontada para `direcao` - chamado pelo jogador a cada
-## quadro de fisica com a direcao em que ele olha, e pelo tiro com a mira. O
-## sprite gira em volta da mao (o pivo e o cabo) e, virado para a esquerda, e
-## espelhado no eixo y para o cabo continuar para baixo. O coice a puxa de
-## volta pelo cano.
+## O jogador diz para onde olha, a cada quadro de fisica. A arma baixa aponta
+## para la (inclinada para o chao); a erguida, para o mouse. Quem poe o sprite
+## no lugar e o `_posar`, a cada quadro.
 func apontar(direcao: Vector2) -> void:
 	if direcao.length_squared() < 0.0001:
 		return
 	_apontada = direcao.normalized()
-	_desenho.position = mao_na_folha + Vector2(_apontada.x, _apontada.y * ACHATAMENTO) * BRACO - _apontada * _coice
-	_desenho.rotation = _apontada.angle()
-	_desenho.scale = Vector2(1.0, -1.0 if _apontada.x < 0.0 else 1.0)
 
 ## A linha de mira e o clarao do cano. A linha e **auxilio de prototipo**, como
 ## o cone de visao do zumbi: sem ver para onde a arma aponta nao da para
@@ -388,24 +584,30 @@ func apontar(direcao: Vector2) -> void:
 ##
 ## O tiro (21/10/2026, Joao: "animacao do tiro e coisas assim"): o clarao e
 ## uma estrela na direcao do tiro, que encolhe; a fumaca sobe da boca do cano
-## e some; o estojo voa (_cuspir_o_estojo); a arma recua na mao (coice) e o
-## corpo da o passo (rua/jogador.gd) - os bracos vao junto (rua/bracos.gd).
+## e some; o estojo voa (_cuspir_o_estojo); a arma recua na mao (a mola) e o
+## corpo da o passo (rua/jogador.gd) - os bracos vao junto (rua/bracos.gd). O
+## clarao cresce com o `coice` da ficha: o da Doze e uma vez e meia o da
+## Beretta.
 func _draw() -> void:
 	if mostrar_a_mira and Travessia.municao > 0:
-		draw_line(Vector2.ZERO, _mira * float(ficha()["alcance"]) / scale.x, COR_DA_MIRA, 2.0)
+		var cor := COR_DA_MIRA
+		cor.a *= lerpf(MIRA_BAIXA, 1.0, erguida())
+		draw_line(Vector2.ZERO, _mira * float(ficha()["alcance"]) / scale.x, cor, 2.0)
 	if _fumaca > 0.0:
 		var subiu := 1.0 - _fumaca / FUMACA
 		var fumaca := COR_DA_FUMACA
 		fumaca.a *= 1.0 - subiu
 		draw_circle(_boca + Vector2(0.0, -10.0 * subiu), 3.0 + 7.0 * subiu, fumaca)
 	if _clarao > 0.0:
-		var boca := _desenho.position + _apontada * (float(ficha()["cano"]) + 3.0)
+		var cano := Vector2.from_angle(_desenho.rotation)
+		var boca := boca_do_cano() + cano * 2.0
 		var forca := _clarao / CLARAO
+		var tamanho := 0.8 + float(ficha()["coice"]) * 0.12
 		for desvio in [-0.6, 0.0, 0.6]:
-			var comprimento := (3.0 + 6.0 * forca) * (1.5 if desvio == 0.0 else 1.0)
-			draw_line(boca, boca + _apontada.rotated(desvio) * comprimento, COR_DO_CLARAO, 2.0)
-		draw_circle(boca, 2.0 + 2.0 * forca, COR_DO_CLARAO)
-		draw_circle(boca, 1.5, COR_DO_MEIO_DO_CLARAO)
+			var comprimento := (3.0 + 6.0 * forca) * (1.5 if desvio == 0.0 else 1.0) * tamanho
+			draw_line(boca, boca + cano.rotated(desvio) * comprimento, COR_DO_CLARAO, 2.0)
+		draw_circle(boca, (2.0 + 2.0 * forca) * tamanho, COR_DO_CLARAO)
+		draw_circle(boca, 1.5 * tamanho, COR_DO_MEIO_DO_CLARAO)
 
 ## O estojo vazio no ar e no chao: um pixel de latao que gira, quica uma vez e
 ## some. A altura e de mentira (o desenho sobe, o no fica no chao), para ele

@@ -510,11 +510,32 @@ func _conferir_as_armas() -> void:
 		if desenho.texture == null:
 			_erro("%s: sem desenho em rua/arte/armas/%s.png" % [nome, ficha["desenho"]])
 			continue
+		# Os pontos do desenho (01/12/2026, com as armas redesenhadas maiores):
+		# a mao no cabo, a boca do cano, o apoio da outra mao nas longas e a
+		# janela do estojo tem que estar na ficha e cair dentro do desenho -
+		# e deles que saem os bracos, o clarao e o estojo (rua/bracos.gd).
+		var tamanho := Vector2(desenho.texture.get_size())
+		for ponto in ["mao", "boca", "apoio", "janela"]:
+			if not ficha.has(ponto):
+				continue
+			var p: Vector2 = ficha[ponto]
+			if p.x < 0.0 or p.y < 0.0 or p.x >= tamanho.x or p.y >= tamanho.y:
+				_erro("%s: o ponto `%s` %s esta fora do desenho de %s" % [nome, ponto, p, tamanho])
+		if not ficha.has("boca"):
+			_erro("%s: a ficha nao diz onde e a boca do cano" % nome)
+		if ficha["classe"] != "curta" and not ficha.has("apoio"):
+			_erro("%s: arma longa sem o ponto de apoio da outra mao" % nome)
+		if ficha["estojo"] and not ficha.has("janela"):
+			_erro("%s: cospe estojo e a ficha nao diz por onde" % nome)
 		var antes: float = _alvo_das_armas.vida
 		var calibre: String = ficha["municao"]
 		var balas_antes: int = Travessia.balas[calibre]
 		_arma._espera = 0.0
 		_arma._atirar()
+		# O que se ve do tiro: a arma erguida na hora e o chute da mola.
+		if _arma._recuo <= 0.0 or _arma._subida <= 0.0 or _arma.erguida() < 1.0:
+			_erro("%s: o tiro nao ergueu a arma ou nao deu o coice (recuo %.1f, subida %.2f, erguida %.2f)" % [
+				nome, _arma._recuo, _arma._subida, _arma.erguida()])
 		var tirou: float = antes - _alvo_das_armas.vida
 		var maximo := float(ficha["dano"]) * int(ficha["projeteis"])
 		if not Construcao.MUNICOES.has(calibre):
