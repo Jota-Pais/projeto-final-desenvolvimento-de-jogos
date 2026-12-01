@@ -104,7 +104,7 @@ func _draw() -> void:
 		_desenhar_volume(i)
 	var topo := _topo(_principal)
 	for extra in _estilo.get("extras", []):
-		_extra(extra["tipo"], topo.position + topo.size * (extra["em"] as Vector2), topo)
+		_extra(extra["tipo"], topo.position + topo.size * (extra["em"] as Vector2), topo, extra)
 	_porta_de_cima()
 	_nome(topo)
 
@@ -310,11 +310,15 @@ func _fachada(i: int, faixa: Rect2, oitao: float, de_laje: bool) -> void:
 		for p in triangulo:
 			uvs.append(p / parede.get_size())
 		draw_polygon(triangulo, PackedColorArray([tinta * Color(0.94, 0.94, 0.94)]), uvs, parede)
-		# O respiro do sotao e a testeira (a tabua da beira do telhado).
+		# O respiro do sotao (na igreja, a rosacea) e a testeira (a tabua da
+		# beira do telhado).
 		var meio := Vector2(faixa.get_center().x, faixa.position.y - oitao * 0.38)
-		draw_rect(Rect2(meio - Vector2(7.0, 4.0), Vector2(14.0, 8.0)), ESCURO)
-		for k in 3:
-			draw_line(meio + Vector2(-6.0, -2.0 + k * 2.5), meio + Vector2(6.0, -2.0 + k * 2.5), Color("4a4038"), 1.0)
+		if f.get("rosacea", false):
+			_rosacea(Vector2(meio.x, faixa.position.y - oitao * 0.3), minf(15.0, oitao * 0.26))
+		else:
+			draw_rect(Rect2(meio - Vector2(7.0, 4.0), Vector2(14.0, 8.0)), ESCURO)
+			for k in 3:
+				draw_line(meio + Vector2(-6.0, -2.0 + k * 2.5), meio + Vector2(6.0, -2.0 + k * 2.5), Color("4a4038"), 1.0)
 		var t := _telhado_de(i)
 		var testeira: Color = CUMEEIRA.get(t.get("material", "romana"), MADEIRA)
 		var a := Vector2(faixa.position.x - BEIRAL, faixa.position.y + 3.0)
@@ -323,6 +327,8 @@ func _fachada(i: int, faixa: Rect2, oitao: float, de_laje: bool) -> void:
 		for lado in [[a, topo_do_oitao], [topo_do_oitao, b]]:
 			draw_line(lado[0], lado[1], CONTORNO, 6.0)
 			draw_line(lado[0], lado[1], testeira, 4.0)
+		if f.get("cruz", false):
+			_cruz_de_pe(topo_do_oitao + Vector2(0.0, 2.0), 40.0)
 	# Barrado e a sujeira do pe da parede.
 	var barrado = f.get("barrado", null)
 	if barrado is Color:
@@ -352,31 +358,88 @@ func _janelas_e_porta(i: int, faixa: Rect2, f: Dictionary) -> void:
 	var largura := 30.0 if tipo_de_janela != "basculante" else 24.0
 	var alto := minf(22.0, altura_do_andar * 0.42) if tipo_de_janela != "basculante" else 11.0
 	var passo := 92.0
+	var folga_da_porta := 46.0
+	if tipo_de_janela == "vitral":
+		# Igreja (30/11/2026): uma fileira so de vitrais altos, da altura da nave.
+		andares = 1
+		altura_do_andar = faixa.size.y
+		largura = 24.0
+		alto = faixa.size.y * 0.58
+		passo = 112.0
+		folga_da_porta = 64.0
+	elif tipo_de_janela == "vitrine":
+		# Comercio de porta para a rua: vidro grande, rente a calcada.
+		andares = 1
+		altura_do_andar = faixa.size.y
+		largura = 68.0
+		alto = minf(30.0, faixa.size.y * 0.48)
+		passo = 112.0
 	var quantas := maxi(0, int((faixa.size.x - 40.0) / passo))
 	if faixa.size.x >= 120.0:
 		quantas = maxi(quantas, 1)
+	# O letreiro primeiro, so a caixa dele: a janela que cairia por baixo nao
+	# e desenhada (30/11/2026: o do hospital tapava a fileira de cima).
+	var letreiro: String = f.get("letreiro", "")
+	var caixa_do_letreiro := Rect2()
+	var corpo_do_letreiro := int(f.get("letreiro_corpo", 16))
+	if letreiro != "" and i == _principal:
+		var em := float(f.get("letreiro_em", -1.0))
+		var x_do_letreiro := porta_x if not is_nan(porta_x) else faixa.get_center().x
+		if em >= 0.0:
+			x_do_letreiro = faixa.position.x + faixa.size.x * em
+		var alto_do_letreiro := float(corpo_do_letreiro) * 0.5 + 8.0
+		var largura_do_letreiro := ThemeDB.fallback_font.get_string_size(letreiro, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			corpo_do_letreiro).x * 0.5 + 12.0
+		caixa_do_letreiro = Rect2(roundf(x_do_letreiro) - largura_do_letreiro / 2.0, faixa.position.y + 5.0,
+			largura_do_letreiro, alto_do_letreiro)
+		if f.get("simbolo", "") != "":
+			caixa_do_letreiro = caixa_do_letreiro.grow_individual(alto_do_letreiro + 6.0, 0.0, 0.0, 0.0)
 	for andar in andares:
 		var y := faixa.end.y - altura_do_andar * (float(andar) + 0.62)
 		if tipo_de_janela == "basculante":
 			y = faixa.end.y - altura_do_andar * (float(andar) + 0.75)
+		elif tipo_de_janela == "vitral":
+			y = faixa.end.y - altura_do_andar * 0.52
+		elif tipo_de_janela == "vitrine":
+			y = faixa.end.y - 9.0 - alto / 2.0
 		for k in quantas:
 			var x := faixa.position.x + faixa.size.x * (float(k) + 0.5) / float(quantas)
-			if andar == 0 and not is_nan(porta_x) and absf(x - porta_x) < 46.0:
+			if andar == 0 and not is_nan(porta_x) and absf(x - porta_x) < folga_da_porta:
 				continue
 			var variante := (_sorteio >> ((k * 3 + andar * 7 + i * 11) % 24)) % 7
+			if caixa_do_letreiro.has_area() and caixa_do_letreiro.grow(6.0).intersects(
+					Rect2(roundf(x) - largura / 2.0, roundf(y) - alto / 2.0, largura, alto)):
+				continue
 			_janela(Vector2(roundf(x), roundf(y)), Vector2(largura, alto), tipo_de_janela, variante)
 	if not is_nan(porta_x):
-		_porta_de_frente(Vector2(roundf(porta_x), faixa.end.y), minf(faixa.size.y - 10.0, 42.0), f)
-	var letreiro: String = f.get("letreiro", "")
-	if letreiro != "" and i == _principal:
-		var centro := Vector2(porta_x if not is_nan(porta_x) else faixa.get_center().x, faixa.position.y + 13.0)
-		_placa(centro, letreiro, Color("e9e4d6"), Color("23324a"))
+		var alto_da_porta := minf(faixa.size.y - 10.0, 42.0)
+		if construcao["tipo"] == "igreja":
+			alto_da_porta = minf(faixa.size.y - 16.0, 70.0)
+		_porta_de_frente(Vector2(roundf(porta_x), faixa.end.y), alto_da_porta, f)
+	if caixa_do_letreiro.has_area():
+		# O letreiro fica em cima da porta, ou onde o predio pedir (`letreiro_em`,
+		# em fracao da fachada: a do hospital tem 68 m, e a entrada e na ponta).
+		var cores: Array = f.get("letreiro_cores", [Color("e9e4d6"), Color("23324a")])
+		var alto_da_placa := float(corpo_do_letreiro) * 0.5 + 8.0
+		var simbolo: String = f.get("simbolo", "")
+		var centro := Vector2(caixa_do_letreiro.get_center().x, caixa_do_letreiro.get_center().y)
+		if simbolo != "":
+			centro.x += (alto_da_placa + 6.0) / 2.0
+		var placa := _placa(centro, letreiro, cores[0], cores[1], corpo_do_letreiro)
+		if simbolo != "":
+			_simbolo(Vector2(placa.position.x - placa.size.y * 0.5 - 5.0, placa.get_center().y), placa.size.y, simbolo)
 
 ## Uma janela vista de frente, do tipo da casa e com a variante dela (uma de
 ## cada tanto aberta, quebrada, com cortina): casa de verdade nao tem todas
 ## as janelas iguais.
 func _janela(centro: Vector2, tamanho: Vector2, tipo: String, variante: int) -> void:
 	var r := Rect2(centro - tamanho / 2.0, tamanho)
+	if tipo == "vitral":
+		_vitral(r, variante)
+		return
+	if tipo == "vitrine":
+		_vitrine(r, variante)
+		return
 	# A moldura e o peitoril com a sombra dele.
 	draw_rect(r.grow(2.0), CAIXILHO.darkened(0.15))
 	draw_rect(Rect2(r.position.x - 4.0, r.end.y + 2.0, r.size.x + 8.0, 3.0), Color("cfcbc2"))
@@ -431,6 +494,9 @@ func _porta_de_frente(pe: Vector2, alto: float, f: Dictionary) -> void:
 	var r := Rect2(pe.x - largura / 2.0, pe.y - alto, largura, alto)
 	draw_rect(r.grow(2.0), CAIXILHO.darkened(0.2))
 	var comercio: bool = construcao["tipo"] not in ["casa", "casa_pequena", "mansao"]
+	if construcao["tipo"] == "igreja":
+		_porta_de_igreja(pe, alto)
+		return
 	if comercio:
 		# Porta de aco de enrolar, meio levantada: o escuro de dentro embaixo.
 		r = Rect2(pe.x - 28.0, pe.y - alto, 56.0, alto)
@@ -451,18 +517,277 @@ func _porta_de_frente(pe: Vector2, alto: float, f: Dictionary) -> void:
 	draw_rect(Rect2(pe.x - largura * 0.8, pe.y, largura * 1.6, 4.0), CONTORNO, false, 1.0)
 
 ## Uma placa de letreiro: fundo, borda e o texto centrado.
-func _placa(centro: Vector2, texto: String, fundo: Color, letra: Color) -> void:
+func _placa(centro: Vector2, texto: String, fundo: Color, letra: Color, corpo := 16) -> Rect2:
 	var fonte := ThemeDB.fallback_font
-	var corpo := 16
 	var escala := 0.5
 	var largura := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, corpo).x * escala + 12.0
-	var r := Rect2(centro - Vector2(largura / 2.0, 8.0), Vector2(largura, 16.0))
+	var alto := float(corpo) * escala + 8.0
+	var r := Rect2(centro - Vector2(largura / 2.0, alto / 2.0), Vector2(largura, alto))
 	draw_rect(Rect2(r.position + Vector2(2, 2), r.size), Color(0, 0, 0, 0.35))
 	draw_rect(r, fundo)
 	draw_rect(r, CONTORNO, false, 1.0)
-	draw_set_transform(Vector2(r.position.x + 6.0, r.position.y + 12.0 - position.y), 0.0, Vector2.ONE * escala)
+	draw_set_transform(Vector2(r.position.x + 6.0, r.end.y - 4.0 - float(corpo) * 0.05 - position.y), 0.0, Vector2.ONE * escala)
 	draw_string(fonte, Vector2.ZERO, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, corpo, letra)
 	draw_set_transform(Vector2(0.0, -position.y))
+	return r
+
+# --- os marcos dos lugares das missoes (30/11/2026) ----------------------------
+#
+# A campanha manda o jogador a cinco lugares fora da regiao do tutorial
+# (farmacia, hospital, igreja, bar e a banca de melancia), e o destino tem que
+# se reconhecer de longe - o marco visual, o "weenie" do Rogers. O que da para
+# ver de qualquer lado e o que fica em cima do telhado: o letreiro em pe, a
+# cruz pintada na laje, a torre. A fachada sul ganha o letreiro com o simbolo,
+# o vitral, a vitrine. Tudo desbotado e encardido, como o resto: e fim do
+# mundo.
+
+## O quadradinho com a cruz ao lado do letreiro: vermelha no hospital, verde
+## na farmacia.
+func _simbolo(centro: Vector2, lado: float, qual: String) -> void:
+	var cor := Color("8f3a34") if qual == "cruz_vermelha" else Color("4a7a52")
+	var r := Rect2(centro - Vector2(lado, lado) / 2.0, Vector2(lado, lado))
+	draw_rect(Rect2(r.position + Vector2(2, 2), r.size), Color(0, 0, 0, 0.35))
+	draw_rect(r, Color("dcd7c9"))
+	var braco := lado * 0.34
+	var grossura := lado * 0.24
+	draw_rect(Rect2(centro - Vector2(braco, grossura / 2.0), Vector2(braco * 2.0, grossura)), cor)
+	draw_rect(Rect2(centro - Vector2(grossura / 2.0, braco), Vector2(grossura, braco * 2.0)), cor)
+	draw_rect(r, CONTORNO, false, 1.0)
+
+## O vitral da igreja: alto, em arco, os vidros de cor ja sem brilho e alguns
+## faltando.
+func _vitral(r: Rect2, variante: int) -> void:
+	var raio := r.size.x / 2.0
+	var topo := Vector2(r.get_center().x, r.position.y + raio)
+	var corpo := Rect2(r.position.x, r.position.y + raio, r.size.x, r.size.y - raio)
+	var pedra := Color("8f897c")
+	draw_circle(topo, raio + 3.0, pedra)
+	draw_rect(Rect2(corpo.position.x - 3.0, corpo.position.y, corpo.size.x + 6.0, corpo.size.y + 2.0), pedra)
+	draw_circle(topo, raio, Color("1a2028"))
+	draw_rect(corpo, Color("1a2028"))
+	var cores := [Color("7a3a36"), Color("3a5878"), Color("8a783a"), Color("3f6a4a")]
+	var passo := 8.0
+	var linha := 0
+	var y := corpo.position.y
+	while y < corpo.end.y - 1.0:
+		for coluna in 2:
+			if (variante + linha * 3 + coluna) % 7 == 0:
+				continue
+			var cor: Color = cores[(variante + linha * 3 + coluna * 5) % cores.size()]
+			cor.a = 0.82
+			draw_rect(Rect2(corpo.position.x + float(coluna) * raio + 1.0, y + 1.0, raio - 2.0,
+				minf(passo, corpo.end.y - y) - 2.0), cor)
+		y += passo
+		linha += 1
+	# A meia-lua de cima, de uma cor so, e os raios dela.
+	var de_cima: Color = cores[(variante + 2) % cores.size()]
+	de_cima.a = 0.82
+	var lua := PackedVector2Array()
+	for k in 9:
+		var a := PI + PI * float(k) / 8.0
+		lua.append(topo + Vector2(cos(a), sin(a)) * (raio - 1.0))
+	draw_colored_polygon(lua, de_cima)
+	for k in 3:
+		var a := PI + PI * float(k + 1) / 4.0
+		draw_line(topo, topo + Vector2(cos(a), sin(a)) * raio, Color("15120f"), 1.0)
+	draw_line(Vector2(r.get_center().x, corpo.position.y), Vector2(r.get_center().x, corpo.end.y), Color("15120f"), 1.0)
+	draw_arc(topo, raio + 3.0, PI, TAU, 12, CONTORNO, 1.0)
+	draw_line(Vector2(corpo.position.x - 3.0, corpo.position.y), Vector2(corpo.position.x - 3.0, corpo.end.y + 2.0), CONTORNO, 1.0)
+	draw_line(Vector2(corpo.end.x + 3.0, corpo.position.y), Vector2(corpo.end.x + 3.0, corpo.end.y + 2.0), CONTORNO, 1.0)
+	draw_rect(Rect2(corpo.position.x - 5.0, corpo.end.y + 2.0, corpo.size.x + 10.0, 3.0), Color("a9a59c"))
+	draw_rect(Rect2(corpo.position.x - 5.0, corpo.end.y + 2.0, corpo.size.x + 10.0, 3.0), CONTORNO, false, 1.0)
+
+## A rosacea do oitao da igreja: a janela redonda, em fatias.
+func _rosacea(centro: Vector2, raio: float) -> void:
+	draw_circle(centro, raio + 3.0, Color("8f897c"))
+	draw_circle(centro, raio, Color("1a2028"))
+	var cores := [Color("7a3a36"), Color("3a5878"), Color("8a783a"), Color("3f6a4a")]
+	for k in 8:
+		var a := TAU * float(k) / 8.0
+		var b := TAU * float(k + 1) / 8.0
+		var cor: Color = cores[k % cores.size()]
+		cor.a = 0.8
+		draw_colored_polygon(PackedVector2Array([centro, centro + Vector2(cos(a), sin(a)) * (raio - 1.0),
+			centro + Vector2(cos(b), sin(b)) * (raio - 1.0)]), cor)
+		draw_line(centro, centro + Vector2(cos(a), sin(a)) * raio, Color("15120f"), 1.0)
+	draw_circle(centro, 2.5, Color("15120f"))
+	draw_arc(centro, raio + 3.0, 0.0, TAU, 20, CONTORNO, 1.0)
+
+## A vitrine: o vidro grande do comercio, com as prateleiras saqueadas la
+## dentro. Uma de cada tanto esta quebrada.
+func _vitrine(r: Rect2, variante: int) -> void:
+	draw_rect(r.grow(2.0), CAIXILHO.darkened(0.3))
+	if variante == 6 or variante == 2:
+		draw_rect(r, ESCURO)
+		for canto in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+			var para: Vector2 = r.get_center() - canto
+			draw_colored_polygon(PackedVector2Array([canto, canto + Vector2(signf(para.x) * 16.0, 0.0),
+				canto + Vector2(0.0, signf(para.y) * 10.0)]), VIDRO.lightened(0.2))
+		draw_line(Vector2(r.position.x + 6.0, r.end.y + 4.0), Vector2(r.position.x + 20.0, r.end.y + 5.0), VIDRO.lightened(0.35), 1.0)
+	else:
+		draw_rect(r, VIDRO.lightened(0.06))
+		# As prateleiras, com o pouco que sobrou.
+		var produtos := [Color("c9c5b8"), Color("6f8f6a"), Color("9a5a52"), Color("8a8a5a")]
+		for fila in 2:
+			var y := r.position.y + r.size.y * (0.42 + 0.42 * float(fila))
+			draw_line(Vector2(r.position.x + 2.0, y), Vector2(r.end.x - 2.0, y), Color("5a5e62"), 1.0)
+			for k in 9:
+				if (_sorteio >> ((k + fila * 9 + variante) % 24)) % 5 < 3:
+					continue
+				var cor: Color = produtos[(k + fila + variante) % produtos.size()]
+				draw_rect(Rect2(r.position.x + 4.0 + float(k) * 6.8, y - 6.0, 4.0, 6.0), cor)
+		draw_line(r.position + Vector2(5, r.size.y - 4), r.position + Vector2(r.size.y + 1, 4), Color(1, 1, 1, 0.16), 3.0)
+		draw_line(Vector2(r.get_center().x, r.position.y), Vector2(r.get_center().x, r.end.y), CAIXILHO.darkened(0.3), 1.0)
+	draw_rect(r.grow(2.0), CONTORNO, false, 1.0)
+	draw_rect(Rect2(r.position.x - 4.0, r.end.y + 2.0, r.size.x + 8.0, 3.0), Color("a9a59c"))
+
+## A porta da igreja: alta, de duas folhas almofadadas, com a bandeira de vidro
+## em arco em cima e os dois degraus de pedra.
+func _porta_de_igreja(pe: Vector2, alto: float) -> void:
+	var largura := 46.0
+	var r := Rect2(pe.x - largura / 2.0, pe.y - alto, largura, alto)
+	var arco := Vector2(pe.x, r.position.y)
+	var pedra := Color("8a8478")
+	draw_circle(arco, largura / 2.0 + 3.0, pedra)
+	draw_rect(Rect2(r.position.x - 3.0, r.position.y, largura + 6.0, alto), pedra)
+	draw_circle(arco, largura / 2.0, Color("2a3440"))
+	for k in 5:
+		var a := PI + PI * float(k) / 4.0
+		draw_line(arco, arco + Vector2(cos(a), sin(a)) * largura / 2.0, Color("5a4a36"), 1.0)
+	draw_rect(r, MADEIRA.darkened(0.15))
+	draw_line(Vector2(pe.x, r.position.y), Vector2(pe.x, r.end.y), ESCURO, 1.0)
+	for folha in [-1.0, 1.0]:
+		for k in 3:
+			var almofada := Rect2(pe.x + folha * largura * 0.25 - 7.0, r.position.y + 5.0 + float(k) * alto * 0.31, 14.0, alto * 0.24)
+			draw_rect(almofada, MADEIRA.darkened(0.35), false, 1.0)
+		draw_rect(Rect2(pe.x + folha * 4.0 - 1.0, r.get_center().y, 2.0, 5.0), Color("9a8650"))
+	draw_arc(arco, largura / 2.0 + 3.0, PI, TAU, 14, CONTORNO, 1.0)
+	draw_line(Vector2(r.position.x - 3.0, r.position.y), Vector2(r.position.x - 3.0, r.end.y), CONTORNO, 1.0)
+	draw_line(Vector2(r.end.x + 3.0, r.position.y), Vector2(r.end.x + 3.0, r.end.y), CONTORNO, 1.0)
+	draw_rect(r, CONTORNO, false, 1.0)
+	for degrau in 2:
+		var d := Rect2(pe.x - largura * (0.9 + 0.2 * float(degrau)), pe.y + 4.0 * float(degrau), largura * (1.8 + 0.4 * float(degrau)), 4.0)
+		draw_rect(d, Color("a9a59c").darkened(0.08 * float(degrau)))
+		draw_rect(d, CONTORNO, false, 1.0)
+
+## Uma cruz de pe (a do alto do oitao e a da torre): `pe` e a base dela.
+func _cruz_de_pe(pe: Vector2, altura: float) -> void:
+	var haste := Rect2(pe.x - 3.0, pe.y - altura, 6.0, altura)
+	var travessa := Rect2(pe.x - altura * 0.3, pe.y - altura * 0.74, altura * 0.6, 6.0)
+	var cor := Color("5a5148")
+	draw_rect(haste.grow(1.0), CONTORNO)
+	draw_rect(travessa.grow(1.0), CONTORNO)
+	draw_rect(haste, cor)
+	draw_rect(travessa, cor)
+	draw_line(Vector2(haste.position.x + 1.0, haste.position.y), Vector2(haste.position.x + 1.0, haste.end.y), cor.lightened(0.25), 1.0)
+
+## O letreiro em pe no telhado, de frente para quem olha: o que se ve de
+## qualquer lado do predio. Chapa pintada, desbotada, com ferrugem escorrendo.
+func _letreiro_de_telhado(p: Vector2, pedido: Dictionary) -> void:
+	var texto: String = pedido.get("texto", "")
+	var fundo: Color = pedido.get("fundo", Color("cfc8b4"))
+	var letra: Color = pedido.get("letra", Color("3a3a3a"))
+	var corpo := int(pedido.get("corpo", 28))
+	var fonte := ThemeDB.fallback_font
+	var escala := 0.5
+	var largura := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, corpo).x * escala + 18.0
+	var alto := float(corpo) * escala + 12.0
+	var pernas := 14.0
+	var simbolo: String = pedido.get("simbolo", "")
+	if simbolo != "":
+		largura += alto
+	var r := Rect2(p.x - largura / 2.0, p.y - pernas - alto, largura, alto)
+	draw_rect(Rect2(r.position.x + 8.0, p.y - 2.0, largura, 7.0), Color(0, 0, 0, 0.28))
+	for x in [r.position.x + 9.0, r.end.x - 9.0]:
+		draw_line(Vector2(x, r.end.y), Vector2(x, p.y + 2.0), Color("34363a"), 3.0)
+		draw_line(Vector2(x, r.position.y + alto * 0.4), Vector2(x + 9.0, p.y + 2.0), Color("34363a"), 1.0)
+	draw_rect(r, fundo)
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 3.0)), Color(1, 1, 1, 0.14))
+	# A ferrugem que escorre dos rebites, e a tinta que descascou.
+	for k in 4:
+		var x := r.position.x + 10.0 + float((_sorteio >> (k * 5)) % 100) / 100.0 * (r.size.x - 20.0)
+		draw_line(Vector2(x, r.position.y + 2.0), Vector2(x + 1.0, r.position.y + alto * (0.5 + 0.1 * float(k))), Color(0.42, 0.25, 0.14, 0.45), 2.0)
+	for k in 3:
+		var q := r.position + Vector2(float((_sorteio >> (k * 7 + 3)) % 100) / 100.0 * (r.size.x - 8.0), float((_sorteio >> (k * 3)) % 10) / 10.0 * (r.size.y - 5.0))
+		draw_rect(Rect2(q, Vector2(7.0, 4.0)), fundo.darkened(0.3))
+	draw_rect(r, CONTORNO, false, 1.0)
+	var x_do_texto := r.position.x + 9.0
+	if simbolo != "":
+		_simbolo(Vector2(r.position.x + alto * 0.5 + 2.0, r.get_center().y), alto - 8.0, simbolo)
+		x_do_texto += alto - 2.0
+	draw_set_transform(Vector2(x_do_texto, r.end.y - 6.0 - float(corpo) * 0.05 - position.y), 0.0, Vector2.ONE * escala)
+	draw_string(fonte, Vector2(1.0, 1.0), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, corpo, Color(0, 0, 0, 0.25))
+	draw_string(fonte, Vector2.ZERO, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, corpo, letra)
+	draw_set_transform(Vector2(0.0, -position.y))
+
+## A cruz pintada na laje (o hospital): o circulo branco e a cruz, gastos de
+## sol e de chuva. E o que marca o predio visto de cima, de longe.
+func _cruz_no_piso(p: Vector2, pedido: Dictionary) -> void:
+	var cor: Color = pedido.get("cor", Color("8f3a34"))
+	var raio := float(pedido.get("raio", 72.0))
+	draw_circle(p, raio, Color(0.84, 0.83, 0.78, 0.5))
+	draw_arc(p, raio, 0.0, TAU, 40, Color(0.86, 0.85, 0.8, 0.75), 4.0)
+	var braco := raio * 0.64
+	var grossura := raio * 0.4
+	cor.a = 0.82
+	draw_rect(Rect2(p - Vector2(braco, grossura / 2.0), Vector2(braco * 2.0, grossura)), cor)
+	draw_rect(Rect2(p - Vector2(grossura / 2.0, braco), Vector2(grossura, braco * 2.0)), cor)
+	# O desgaste: a laje aparecendo por baixo da tinta.
+	for k in 18:
+		var q := p + Vector2(float((_sorteio >> (k % 20)) % 97) / 97.0 - 0.5,
+			float((_sorteio >> ((k * 3 + 5) % 20)) % 89) / 89.0 - 0.5) * raio * 1.7
+		draw_circle(q, 3.0 + float(k % 4) * 2.0, Color(0.62, 0.6, 0.56, 0.5))
+
+## A cruz da farmacia: a placa quadrada em pe na beira da laje, com a cruz
+## verde que ja nao acende.
+func _cruz_luminosa(p: Vector2, pedido: Dictionary) -> void:
+	var cor: Color = pedido.get("cor", Color("4a7a52"))
+	var lado := float(pedido.get("lado", 46.0))
+	draw_rect(Rect2(p.x - lado * 0.3, p.y - 2.0, lado, 7.0), Color(0, 0, 0, 0.28))
+	draw_line(p + Vector2(0.0, 2.0), p + Vector2(0.0, -14.0), Color("34363a"), 4.0)
+	var centro := p + Vector2(0.0, -14.0 - lado / 2.0)
+	var r := Rect2(centro - Vector2(lado, lado) / 2.0, Vector2(lado, lado))
+	draw_rect(r, Color("d2cdbf"))
+	draw_rect(r.grow(-3.0), Color("c2bdaf"), false, 1.0)
+	var braco := lado * 0.36
+	var grossura := lado * 0.26
+	draw_rect(Rect2(centro - Vector2(braco, grossura / 2.0), Vector2(braco * 2.0, grossura)), cor)
+	draw_rect(Rect2(centro - Vector2(grossura / 2.0, braco), Vector2(grossura, braco * 2.0)), cor)
+	draw_line(Vector2(r.position.x + 5.0, r.end.y), Vector2(r.position.x + 6.0, r.end.y + 9.0), Color(0.42, 0.25, 0.14, 0.5), 2.0)
+	draw_rect(r, CONTORNO, false, 1.0)
+
+## A torre sineira da igreja: o corpo de alvenaria de pe, o vao do sino, o
+## telhadinho de quatro aguas e a cruz. `p` e a base dela, em cima da nave.
+func _torre_sineira(p: Vector2) -> void:
+	var largura := 78.0
+	var corpo := Rect2(p.x - largura / 2.0, p.y - 86.0, largura, 86.0)
+	var cima := Rect2(corpo.position.x - 5.0, corpo.position.y - 54.0, largura + 10.0, 58.0)
+	draw_rect(Rect2(corpo.end.x, corpo.position.y + 8.0, 10.0, corpo.size.y - 2.0), SOMBRA)
+	draw_texture_rect(PAREDES["reboco"], corpo, true, Color(0.9, 0.88, 0.84))
+	draw_rect(Rect2(corpo.position.x, corpo.position.y, corpo.size.x, 5.0), Color(0, 0, 0, 0.28))
+	draw_rect(Rect2(corpo.position.x, corpo.end.y - 8.0, corpo.size.x, 8.0), Color("8a7a5a"))
+	# O vao do sino, em arco, com o sino dentro.
+	var vao := Rect2(p.x - 13.0, corpo.position.y + 26.0, 26.0, 34.0)
+	draw_circle(Vector2(p.x, vao.position.y), 13.0, ESCURO)
+	draw_rect(vao, ESCURO)
+	draw_circle(Vector2(p.x, vao.position.y + 12.0), 8.0, Color("8a7440"))
+	draw_rect(Rect2(p.x - 9.0, vao.position.y + 12.0, 18.0, 9.0), Color("8a7440"))
+	draw_rect(Rect2(p.x - 11.0, vao.position.y + 20.0, 22.0, 3.0), Color("6e5c32"))
+	draw_circle(Vector2(p.x, vao.position.y + 26.0), 2.5, Color("3a3226"))
+	draw_arc(Vector2(p.x, vao.position.y), 13.0, PI, TAU, 10, CONTORNO, 1.0)
+	draw_rect(corpo, CONTORNO, false, 1.0)
+	# O telhadinho: quatro aguas vistas de cima, cada uma com a luz do lado dela.
+	var apice := cima.get_center()
+	var telha := Color("8a4c34")
+	var cantos := _cantos(cima)
+	var luzes := [LUZ["norte"], LUZ["leste"], LUZ["sul"], LUZ["oeste"]]
+	for k in 4:
+		var cor: Color = telha * float(luzes[k])
+		cor.a = 1.0
+		draw_colored_polygon(PackedVector2Array([cantos[k], cantos[(k + 1) % 4], apice]), cor)
+		draw_line(cantos[k], apice, telha.darkened(0.35), 2.0)
+	_contorno(cantos)
+	_cruz_de_pe(apice + Vector2(0.0, 3.0), 38.0)
 
 ## Pichacao: rabiscos de spray, sem palavra - so a marca de que passou gente.
 func _pichacao(faixa: Rect2) -> void:
@@ -479,9 +804,17 @@ func _pichacao(faixa: Rect2) -> void:
 
 # --- o que fica em cima ---------------------------------------------------------
 
-func _extra(tipo: String, p: Vector2, topo: Rect2) -> void:
+func _extra(tipo: String, p: Vector2, topo: Rect2, pedido := {}) -> void:
 	p = p.round()
 	match tipo:
+		"letreiro":
+			_letreiro_de_telhado(p, pedido)
+		"cruz_no_piso":
+			_cruz_no_piso(p, pedido)
+		"cruz_luminosa":
+			_cruz_luminosa(p, pedido)
+		"torre_sineira":
+			_torre_sineira(p)
 		"caixa_dagua":
 			# A de 1000 litros: 1,4 m de boca, 1 m de altura.
 			draw_rect(Rect2(p + Vector2(4, 12), Vector2(30, 8)), Color(0, 0, 0, 0.25))

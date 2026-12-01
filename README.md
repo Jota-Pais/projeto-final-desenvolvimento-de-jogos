@@ -40,6 +40,7 @@ sendo editada no Godot.
 | `Q` | trocar de arma, entre as que você tem. Com uma só, não faz nada |
 | `Tab` | abrir a mochila: o item da missão que você carrega e o cinto (armas e balas). `W`/`S` escolhem a linha, `E` larga no chão. O jogo não para |
 | `M` | abrir o mapa: só o que você já viu, o resto debaixo da neblina, com o objetivo marcado; o scroll aproxima, `M` ou `Esc` fecha. O jogo não para |
+| `Esc` | **a pausa**, na rua e na casa: Continuar, Volume, Como se joga, Voltar ao título e Sair do jogo. Setas e `Enter`, ou o mouse. Com a mochila ou o mapa abertos, o `Esc` fecha a tela e não pausa |
 | `E` / `Esc` na cena inicial | `E` completa o texto que está sendo escrito, ou passa para o próximo; `Esc` pula a cena e vai direto para a rua |
 | `F9` | **só em teste**: a tecla de anotação do playtest. Grava a tela e uma linha de contexto (dia, hora, missão, posição) na pasta `anotacoes-zumbi` da Área de Trabalho — ver `anotacao.gd` |
 
@@ -66,6 +67,19 @@ zumbi perto vai ver. O que cada móvel rende está em `Construcao.RENDE`
 (proposta). **O barulho:** correr perto de um zumbi o chama, andar colado
 também; agachado, nunca.
 
+**Os zumbis não são todos iguais.** São cinco tipos, e dá para saber qual é
+qual de relance, pela cor, pelo tamanho e pela luz que cada um joga no chão (a
+vista dele): o **comum**, o **podre** (azulado, lento e fraco), o **corredor**
+(vermelho: te alcança andando, não correndo), o **vigia** (amarelo: a luz dele
+é maior, e quando te vê chama os outros de longe) e o **parrudo** (grande e
+escuro: não se enfrenta com a 9mm, se contorna). No dia 1 só há comuns; os
+outros entram com os dias. Agachado atrás de cobertura baixa, a luz deles para
+na cobertura: o que a luz não alcança, eles não veem.
+
+Pegar o item da missão toca um som e mostra o nome dele por cima de você;
+missão fechada na rua mostra **"Missão cumprida"**; e o rádio dá um chiado
+antes de falar.
+
 Dentro de casa é **só mouse**: o que dá para usar acende quando o mouse passa, e
 clicar numa porta leva ao cômodo dela. As bolinhas do canto são a energia da
 noite — examinar ela gasta uma, e mais nada gasta. O sofá encerra a noite.
@@ -85,26 +99,87 @@ noite — examinar ela gasta uma, e mais nada gasta. O sofá encerra a noite.
   - **a farmácia** — o antiácido do Antônio, entregue no portão dele em troca
     de um pente. É a primeira saída do bairro: um zumbi de posto na avenida,
     em que atirar é o jeito fácil, e o rádio diz o que o tiro custa;
-  - **o hospital** — zumbis de posto na porta e entre os carros; lá dentro, o
-    **Dr. Anderson Farias**, que manda mostrar os dentes, dá a receita, faz um
-    curativo (vida cheia) e entra no rádio. A "esposa" dele fica atrás de um
-    biombo;
-  - **a água benta** — a Igreja cheia deles, em fileiras, virados para o altar.
-    A pia fica no fundo: só se chega agachado, pelo corredor lateral, com os
-    bancos de cobertura;
-  - **a cachaça** — a garrafa está com o Zé, o zumbi de avental do Bar do Zé:
-    é matar e vasculhar o corpo. De manhã o Antônio dá a Doze 2 canos;
+  - **o hospital** — dois comuns de posto na porta e três entre os carros; lá
+    dentro, o **Dr. Anderson Farias**, que manda mostrar os dentes, dá a
+    receita, faz um curativo (vida cheia) e entra no rádio. A "esposa" dele
+    fica atrás de um biombo;
+  - **a água benta** — a Igreja cheia deles, doze **podres** em fileiras,
+    virados para o altar. A pia fica no fundo: só se chega agachado, pelo
+    corredor lateral, com os bancos de cobertura;
+  - **a cachaça** — a garrafa está com o Zé, o zumbi de avental do Bar do Zé,
+    que é um **parrudo**: é matar e vasculhar o corpo. São treze tiros de 9mm
+    ou quatro da Doze 2 canos de perto, e é por isso que o Antônio dá a Doze
+    naquela manhã, com oito cartuchos;
   - **a melancia** — na banca do vendedor, a missão mais longe. Carregando, você
     não corre nem usa as mãos; largar pela mochila devolve os dois;
-  - **a entrega** — os três ingredientes saem de casa na mochila, o doutor
-    prepara a cura e apresenta a esposa, a **Vassília**: uma vassoura de
-    peruca. A cura vai para casa, e a noite é dela.
+  - **a entrega** — os três ingredientes saem de casa na mochila; a porta do
+    hospital agora tem um **parrudo** e um **vigia** (o caminho rente à parede
+    continua fora da vista dos dois); o doutor prepara a cura e apresenta a
+    esposa, a **Vassília**: uma vassoura de peruca. A cura vai para casa, e a
+    noite é dela.
 
   O item da missão é reposto a cada dia em que ela repete, então perder o dia
   nunca deixa a partida sem saída. A rua piora com os dias, na medida do prazo
-  de 10: em volta de casa, 24 zumbis no dia 1 e 39 no dia 7; a noite traz 14
-  no dia 1 e 21 no dia 7. **Ninguém jogou a campanha inteira à mão ainda** — a
-  dificuldade de cada missão é proposta.
+  de 10, de dois jeitos: tem **mais zumbis** (+9 % dos pontos do mapa no dia 2,
+  +53 % no dia 7; a noite traz 14 no dia 1 e 21 no dia 7) e tem **zumbis
+  piores** (a mistura de tipos de cada dia, abaixo). **Ninguém jogou a campanha
+  inteira à mão ainda** — a dificuldade de cada missão e todos os números são
+  proposta.
+- **Os tipos de zumbi** (30/11/2026, a pedido do João: "tipos de zumbis
+  diferentes e mais fortes ou fracos pra termos dificuldade escalável"). A arte
+  é a mesma folha para todos; o que separa um do outro é a tinta, o tamanho e o
+  cone da vista. **Os números moram numa tabela só, `Zumbi.TIPOS`, em
+  `rua/zumbi.gd`** — é lá que se mexe:
+
+  | tipo | vida | dano | persegue | vista | chama a horda de | tiros (9mm / Doze de perto) | como se reconhece |
+  |---|---|---|---|---|---|---|---|
+  | comum | 100 | 12 | 82,5 | 260 px, 110° | 350 px | 5 / 2 | o de sempre, número por número |
+  | podre | 60 | 8 | 60 | 220 px, 100° | 260 px | 3 / 1 | azulado e pálido; abaixo do comum em tudo |
+  | corredor | 60 | 10 | 165 | 260 px, 110° | 350 px | 3 / 1 | avermelhado; mais rápido que você andando (140), mais lento que correndo (230) |
+  | vigia | 60 | 8 | 82,5 | 360 px, 140° | 600 px | 3 / 1 | amarelado, com o cone maior |
+  | parrudo | 260 | 30 | 66 | 240 px, 110° | 350 px | 13 / 4 | uma vez e meia o tamanho, escuro; mais lento que o comum |
+
+  **A mistura de cada dia é o botão da dificuldade** (`Zumbi.MISTURA_POR_DIA`,
+  uma linha por dia; a última vale dali em diante). O tipo de cada zumbi da rua
+  e da noite sai dela, com um gerador próprio de semente fixa por ponto e dia —
+  o mesmo ponto dá o mesmo tipo no mesmo dia, e o sorteio dos móveis não muda:
+
+  | dia | comum | podre | corredor | vigia | parrudo |
+  |---|---|---|---|---|---|
+  | 1 (o tutorial) | 100 % | — | — | — | — |
+  | 2 | 60 % | 40 % | — | — | — |
+  | 3 | 55 % | 30 % | 15 % | — | — |
+  | 4 | 50 % | 20 % | 20 % | 10 % | — |
+  | 5 | 45 % | 10 % | 20 % | 15 % | 10 % |
+  | 6 | 40 % | 5 % | 25 % | 15 % | 15 % |
+  | 7 em diante | 35 % | — | 25 % | 20 % | 20 % |
+
+  Os zumbis de posto não saem da mistura: o tutorial põe comuns, e a campanha
+  escolhe o tipo de cada um (as constantes no alto de `rua/campanha.gd`).
+  **O cone mostra o que ele vê de você como você está**: cada raio para em
+  parede e chapa e, com você agachado, também na cobertura baixa — dentro da
+  igreja, o cone de cada fiel acaba no banco da frente.
+- **O retorno e a pausa** (30/11/2026). `rua/retorno.gd` só escuta, sem mudar
+  regra: item de missão na mochila toca um som e sobe o nome dele por cima do
+  jogador; missão fechada na rua mostra a faixa "Missão cumprida"; a cura
+  mostra a faixa dela; arma nova toca o engatilhar. O rádio chia antes de
+  falar. O `Esc` abre **a pausa** (`pausa.gd`), na rua e na casa, com volume e
+  o "Como se joga" do título. Os cantos de baixo da HUD são colunas que quebram
+  a linha, e a caixa de fala começa depois delas: nada fica por baixo dela. Os
+  três sons novos são **marcadores sintetizados**, como os do arremesso, e
+  ninguém os ouviu ainda.
+- **Os lugares das missões são marcos** (30/11/2026): a campanha manda o
+  jogador a cinco prédios fora da região do tutorial, e cada um se reconhece de
+  longe — só por fora e só de enfeite, sem planta nem móvel mexidos
+  (`rua/arquitetura.gd`). O **Hospital** é de tijolo, três andares de janelas
+  em fileira, letreiro com cruz vermelha, cruz pintada na laje do lado da
+  entrada e letreiros em pé no telhado; a **Farmácia**, branca de barrado
+  verde, com vitrines saqueadas e cruz verde na quina da laje; a **Igreja** tem
+  oitão, rosácea, vitrais, porta alta em arco, cruz no alto, torre sineira e,
+  por dentro, o altar na parede do fundo; o **Bar do Zé**, fachada amarela, com
+  mesas, guarda-sóis, engradados e garrafas no pátio; e o **Vendedor de
+  melancia** tem a banca de lona listrada com as melancias empilhadas, a placa
+  com seta na calçada e "MELANCIA" na fachada e no telhado.
 - **A casa** (`casa/casa.tscn`): ponto e clique em primeira pessoa no molde de
   *No, I'm Not a Human*, **em cima das fotos que a equipe tirou e pixelou**
   (16/10/2026) — entrada, sala (vista da TV e vista do sofá, virando entre
@@ -212,7 +287,8 @@ noite — examinar ela gasta uma, e mais nada gasta. O sofá encerra a noite.
   junto com o loot genérico: vaga que nunca falta não é regra.)
 - **Há vida; não há fome nem água.** A camada de sobrevivência saiu do jogo em
   16/09/2026, por decisão de mesa, e a vida voltou em 30/09/2026 a pedido do
-  João, como era: 100 pontos, cada toque de zumbi tira 12, e zerar acaba o dia
+  João, como era: 100 pontos, cada toque do zumbi comum tira 12 (o do podre e
+  o do vigia, 8; o do corredor, 10; o do parrudo, 30), e zerar acaba o dia
   na força — você acorda em casa de vida cheia, e a mochila fica na rua. O toque
   também empurra e interrompe o vasculho. Fome e água continuam fora.
 - **O mundo esvazia e não repõe.** Móvel vasculhado ontem nasce vazio hoje —
@@ -238,8 +314,9 @@ noite — examinar ela gasta uma, e mais nada gasta. O sofá encerra a noite.
 - **Você começa armado, com uma Beretta 9mm e um pente** (30/09/2026) — na
   partida que começa pelo título, é o tutorial que dá a arma. Balas são
   equipamento: não ocupam vaga e não se perdem no dia que deu errado. O zumbi
-  tem 100 de vida e o tiro da Beretta tira 20 — cinco tiros (05/10/2026: vida
-  e dano se contam em unidade de vida, não em balas) — e o tiro chama a horda.
+  comum tem 100 de vida e o tiro da Beretta tira 20 — cinco tiros (05/10/2026:
+  vida e dano se contam em unidade de vida, não em balas; a vida de cada tipo
+  está em `Zumbi.TIPOS`) — e o tiro chama a horda.
   O corpo fica 60 s no chão, ou até o fim do dia se carregar algo, e se
   vasculha como um móvel; hoje só um zumbi carrega alguma coisa, o Zé, com a
   cachaça. **Arma se ganha em missão** (30/11/2026): a ficha tem oito (lista do
@@ -257,7 +334,33 @@ noite — examinar ela gasta uma, e mais nada gasta. O sofá encerra a noite.
   campanha manda o jogador para longe — +9 % dos pontos no dia 2, +53 % no dia
   7, +80 % no último; e a noite traz 14 no dia 1 e 24 no último
   (`Cenario.zumbis_a_mais_no_dia` e `zumbis_da_noite_no_dia`, calibradas em
-  `Travessia.PRAZO_DA_CURA`).
+  `Travessia.PRAZO_DA_CURA`). O caminho a pé de casa ao Hospital, que corta
+  por dentro das quadras, tem seis pontos de zumbi só dele em
+  `Mapa.ZUMBIS_NA_RUA`, a uns 250 px de um lado e do outro: a vista deles cruza
+  o caminho, sem nenhum parado em cima dele.
+- **O zumbi tem tipo, e o tipo é a outra metade da dificuldade** (30/11/2026).
+  Cada zumbi é instância de um dos cinco de `Zumbi.TIPOS` (`ser(tipo)`): a
+  vida, o dano do toque, a velocidade vagando e perseguindo, o alcance e a
+  abertura da vista, de quão longe chama a horda ao te ver, a escala e a tinta.
+  O comum é o zumbi de antes, número por número. Três restrições seguram a
+  tabela, e o `conferir_zumbi` cobra as três: o **corredor** persegue entre o
+  seu andar e o seu correr; o **podre** fica abaixo do comum em tudo; o
+  **parrudo** aguenta mais e é mais lento que o comum. Quem escolhe o tipo dos
+  zumbis da rua e da noite é a mistura do dia (`Zumbi.MISTURA_POR_DIA`, o dia 1
+  só comum); quem chama `cenario._criar_zumbi` sem dizer o tipo recebe um
+  comum, em qualquer dia. A audição não varia por tipo: todos ouvem passo e
+  tiro igual, e a caixa de colisão do parrudo é a dos outros — só o desenho é
+  maior.
+- **O cone é a regra desenhada.** Ele mostra o que o zumbi vê de você como você
+  está: para em parede e chapa sempre, e na cobertura baixa só com você
+  agachado. De pé, o cone passa por cima do carro, porque de pé ele te vê por
+  cima do carro.
+- **A pausa para a árvore e o tempo.** O `Esc` põe `get_tree().paused` e
+  `Engine.time_scale = 0`: o tutorial e a campanha rodam com a árvore parada
+  (a fala de perto para o jogo e eles esperam por ela) e contam o roteiro por
+  timer e por quadro de física, então só com `paused` o roteiro andava sozinho
+  por trás do menu. Ao fechar, a árvore volta ao estado em que estava ao abrir,
+  e não a "rodando" — abrir a pausa no meio de uma conversa não solta o jogo.
 
 ## Os arquivos
 
@@ -267,17 +370,18 @@ O layout do mapa é **dado, não cena**: não existe `mapa.tscn`.
 |---|---|
 | `travessia.gd` | autoload. O dia, o prazo de 10 dias, **a campanha** (a ordem das missões em `MISSOES`, qual está correndo, se fechou, os ingredientes que já estão em casa, a cura), as balas por calibre e as armas ganhas, o que entrou em casa hoje e o que ficou na rua — o **único** lugar onde a rua e a casa se encontram. É quem faz a campanha andar de manhã (`sair_para_a_rua`) e quem abre as saídas do bairro (`_acertar_o_cerco`) |
 | `anotacao.gd` | autoload. **A tecla de anotação do playtest** (`F9`): grava a tela e uma linha em `notas.txt` (dia, hora do jogo, missão, cena, posição, vida, balas) na pasta `anotacoes-zumbi` da Área de Trabalho. Só fica ligada rodando pelo editor ou, no jogo exportado, com um arquivo `anotar.txt` ao lado do `.exe`; no build de entrega o `F9` não faz nada |
+| `pausa.gd` | autoload. **A pausa** (30/11/2026): o `Esc` abre e fecha um menu por cima do jogo parado, na rua e na casa (não no título, na cena inicial nem no fim de jogo) — Continuar, Volume (o barramento mestre, de 0 a 10, guardado em `user://opcoes.cfg`), Como se joga (o texto lido do `titulo.tscn`, sem cópia), Voltar ao título (com confirmação; `Travessia.recomecar()`) e Sair do jogo. Para a árvore **e** o tempo (`Engine.time_scale = 0`), e devolve os dois como achou; com a mochila ou o mapa abertos, não abre |
 | `som.gd` | autoload. **O áudio**: `Som.tocar("armas/Beretta")` para efeito, `Som.tocar_em(nome, ponto)` para o que sai de um lugar do mundo, `Som.musica` e `Som.ambiente` para os loops (com fade, atravessando a troca de cena), e o volume de cada som. Também **a voz da caixa de fala** (`Som.falar(voz)` / `Som.calar_a_voz()`): um trecho sorteado da voz enquanto a linha é escrita. Headless fica mudo |
-| `som/` | os sons, na mesma árvore da pasta `sons` do Drive (raiz, `armas/`, `menu/`, `personagens/`), com os nomes sem acento. As vozes de `personagens/` vieram em m4a, que o Godot não abre: estão convertidas para wav e cortadas nos trechos de fala de cada gravação (`vizinho_1`, `pp_1`, ...), com o volume igualado. Som novo = largar o arquivo aqui e chamar pelo caminho sem extensão; o som do tiro de cada arma é o `som` da ficha em `rua/arma.gd` |
+| `som/` | os sons, na mesma árvore da pasta `sons` do Drive (raiz, `armas/`, `menu/`, `personagens/`), com os nomes sem acento; `arremesso/` e `retorno/` não vieram do Drive: são marcadores sintetizados por regra. As vozes de `personagens/` vieram em m4a, que o Godot não abre: estão convertidas para wav e cortadas nos trechos de fala de cada gravação (`vizinho_1`, `pp_1`, ...), com o volume igualado. Som novo = largar o arquivo aqui e chamar pelo caminho sem extensão; o som do tiro de cada arma é o `som` da ficha em `rua/arma.gd` |
 | `design/urussanga.png` | **o desenho do mapa**, feito pelo João — a fonte de tudo o que está na rua |
 | `design/tracar_desenho.js` | lê o desenho, separa cada cor numa classe (grama, mata, pavimento, asfalto, milho, terra, água; vermelho, marrom e cinza são prédio), apaga texto e linha fina e escreve o traçado. `node design/tracar_desenho.js`, sem dependência |
 | `rua/mapa_tracado.json` | o traçado: polígonos de chão, retângulos de prédio, blocos sólidos e veículos, em px do desenho. **Gerado — não editar à mão** |
-| `rua/mapa.gd` | **o que cada coisa é**: os ROTULOS (nome, tipo, a sua casa) apontados por coordenada do desenho, a ESCALA (24 px de mundo por px do desenho) e a montagem do mundo. O cerco do tutorial tem dois interruptores: `cerco_ligado` (ele existe) e `cerco_aberto` (30/11/2026: as peças marcadas com `"abre": true` em `BARREIRAS` e `BARRICADAS` saem, e dá para sair do bairro) |
+| `rua/mapa.gd` | **o que cada coisa é**: os ROTULOS (nome, tipo, a sua casa) apontados por coordenada do desenho, a ESCALA (24 px de mundo por px do desenho) e a montagem do mundo. O cerco do tutorial tem dois interruptores: `cerco_ligado` (ele existe) e `cerco_aberto` (30/11/2026: as peças marcadas com `"abre": true` em `BARREIRAS` e `BARRICADAS` saem, e dá para sair do bairro). `ZUMBIS_NA_RUA` são os pontos de zumbi soltos na rua, em px do desenho — os seis últimos ladeiam o caminho a pé de casa ao Hospital |
 | `rua/construcao.gd` | as regras de uma construção qualquer (parede, vão de porta, quarto), que móvel vai em cada quarto e o que sai de um móvel (balas e garrafas, em `RENDE`); `e_item_de_missao` diz o que a mochila carrega — tudo o que não é munição nem coisa de arremessar. Desde 21/10/2026, a **planta com recortes**: cantos tirados do retângulo, e a casa vira L ou T — parede, piso, quarto e "estar dentro" seguem a forma (`recortes_de`, `contem`, `volumes_de`). Desde 22/10/2026, `vaos_internos`: os vãos de passagem das paredes de dentro, achados nas próprias paredes (vale para o banheiro também) |
-| `rua/cenario.gd` | desenha o chão e gera colisão, móveis e árvores a partir do mapa; povoa a rua de zumbis, com **a escalada por dia** calibrada no prazo (`zumbis_a_mais_no_dia`, `zumbis_da_noite_no_dia`); sorteia o que cada móvel rende, com a caixinha de balas só do calibre de arma que ele tem (`_calibres_do_vasculho`); e põe no chão a pilha do que a mochila larga |
+| `rua/cenario.gd` | desenha o chão e gera colisão, móveis e árvores a partir do mapa; povoa a rua de zumbis, com **a escalada por dia** calibrada no prazo (`zumbis_a_mais_no_dia`, `zumbis_da_noite_no_dia`) e **o tipo de cada um** sorteado da mistura do dia (`Zumbi.tipo_sorteado`, semente por ponto e dia); `_criar_zumbi(onde, indice, tipo)` cria um, comum se o tipo não vier; sorteia o que cada móvel rende, com a caixinha de balas só do calibre de arma que ele tem (`_calibres_do_vasculho`); e põe no chão a pilha do que a mochila larga |
 | `rua/vasculhavel.gd` | **a core mechanic**: barra que enche enquanto `E` estiver segurado. Desde 21/10/2026 o móvel sabe para onde olha (`olhando`): de frente é o desenho gerado (encostado na parede norte); de costas ou de lado, uma caixa na cor do desenho — nada mais gira. `receber(item)` põe um item nele, e o que guarda **item de missão** ganha uma marca âmbar em cima até ser vasculhado (30/11/2026) |
 | `rua/jogador.gd` | andar e correr, e para onde ele olha (para onde anda; para o mouse enquanto atira) — quem lê a tecla de vasculhar é o próprio móvel. Agachar (`C`) toca o `agachado` da folha uma vez e para abaixado; andando agachado, o `agachado_andando` (PixelLab, 21/10/2026). `carregando_peso()` (30/11/2026): com a melancia na mochila, na missão dela, ele não corre |
-| `rua/zumbi.gd` | visão em cone cortada por parede, chamado de horda, toque que interrompe; a vida dele, o tiro que fere e o que derruba (corpo no chão, que se vasculha: o que estiver no `inventario` sai dali); o **posto** (`guardar`): o zumbi que o tutorial e a campanha põem parado olhando para um lado, até te ver ou ouvir; e `vestir(nome)` (30/11/2026): o avental e o nome em cima da cabeça do Zé, o único zumbi com nome |
+| `rua/zumbi.gd` | **os tipos** (30/11/2026): `TIPOS` é a tabela dos cinco — comum, podre, corredor, vigia, parrudo —, com vida, dano, velocidades, vista, chamado, escala e tinta, e **é onde se mexe nos números**; `MISTURA_POR_DIA` é a fração de cada tipo em cada dia, o botão da dificuldade; `tipo_sorteado(semente, dia)` tira um tipo dela, `ser(tipo)` veste o zumbi do tipo, e `ameaca_do_tipo` dá o peso que as ferramentas somam. E o zumbi em si: visão em cone cortada por parede — e pela cobertura baixa quando o jogador está agachado, no que ele vê e no cone desenhado (24 raios, medidos só para quem está perto da tela) —, chamado de horda, toque que interrompe; a vida dele, o tiro que fere e o que derruba (corpo no chão, que se vasculha: o que estiver no `inventario` sai dali); o **posto** (`guardar`): o zumbi que o tutorial e a campanha põem parado olhando para um lado, até te ver ou ouvir; e `vestir(nome)` (30/11/2026): o avental e o nome em cima da cabeça do Zé, o único zumbi com nome |
 | `rua/boneco.gd` | **a arte entrando**: lê a folha PNG + JSON que o PixelLab exporta e vira `AnimatedSprite2D`, uma animação por ação e direção (`andar_sul`, `vagar_noroeste`…), pé na caixa de colisão, escala 0,5 (20/10/2026: jogador e zumbi com metade do tamanho e da velocidade, câmera com zoom 2 — na tela o boneco fica como antes e o mundo, duas vezes maior). `mostrar()` para o que repete, `tocar()` para o que acontece uma vez (`atirar`, `dano`, `morrer`) — e devolve `false` se a folha não tem, para o código mostrar uma versão de graça. O jogador e o zumbi têm um |
 | `rua/arte/<quem>/` | a folha de sprites de cada personagem, como o PixelLab exporta (PNG + JSON de layout): jogador com `andar`; zumbi com `vagar`, `toque` (ataque, 8 direções) e `morrer` (só no sul — o último quadro serve de morto no chão para as outras). **Gerada — não editar à mão**: retoque é no servidor |
 | `rua/arte/armas/` | um PNG por arma (de 12 × 7 a 30 × 9 px), desenhado à mão em texto por `design/desenhar_armas.js`; trocável, mantendo o pixel do cabo da ficha |
@@ -319,12 +423,14 @@ O layout do mapa é **dado, não cena**: não existe `mapa.tscn`.
 | `design/assentar_os_pes.js` | desce os quadros das animações do PixelLab até o pé bater no pé da rotação parada da mesma direção (os modelos de animação redesenham o boneco mais alto): `node design/assentar_os_pes.js <folha.json> agachado:por-quadro agachado_andando`. Rodar depois de juntar animação nova |
 | `design/achar_as_maos.js` | acha a mão do jogador em cada quadro da folha (a mancha de pele abaixo do pescoço) e grava `rua/arte/jogador/maos.json`, que o `bracos.gd` lê: `node design/achar_as_maos.js rua/arte/jogador/Jogador_rua-Idle.json`. Rodar de novo quando a folha mudar |
 | `design/sintetizar_arremesso.js` | os sons do arremesso (o assobio, a pedra no chão, a garrafa quebrando) sintetizados por regra em `som/arremesso/` — marcadores até a equipe de som trocar pelo arquivo de verdade |
+| `design/sintetizar_retorno.js` | os sons do retorno ao jogador, sintetizados por regra em `som/retorno/` (`achou`, `missao`, `radio`): notas graves, sem brilho, no clima do jogo. Marcadores, como os do arremesso — trocar é substituir o `.wav`. `node design/sintetizar_retorno.js som/retorno`, sem dependência |
 | `rua/arma.gd` | a arma na mão: a ficha das oito (dano em unidade de vida, projéteis, espera, automática ou não, alcance, estrondo, desenho), o sprite apontado para onde ele olha, o tiro, o coice e o estrondo chamando a horda; `Q` troca entre as armas de `Travessia.armas` (`proxima_arma`), e com uma só não faz nada |
-| `rua/hud.gd` | a HUD nos três cantos: em cima, o dia, o prazo, a hora e, da missão da água benta em diante, quantos ingredientes já estão em casa (ou onde a cura está); embaixo à esquerda, a vida, a arma, as balas e a pista do `Q` quando há outra arma; embaixo à direita, o que a mochila carrega, pelo nome |
-| `rua/caixa_de_fala.gd` | **a caixa de fala** (20/10/2026): toda fala sai numa caixa embaixo da tela, com nome, retrato e o texto sendo escrito. `falar()` é de perto — o jogo para e o E avança —; `pelo_radio()` não para o jogo, e as linhas passam sozinhas. O texto das falas é da narrativa: quem chama manda as linhas e a voz (a de cada personagem em `VOZES`, em `rua/falas_do_tutorial.gd` e `rua/falas_da_campanha.gd`), que toca enquanto a linha é escrita. Maior desde 21/10/2026, a pedido do João. Está na rua, escondida até alguém falar |
+| `rua/hud.gd` | a HUD nos três cantos: em cima, o dia, o prazo, a hora e, da missão da água benta em diante, quantos ingredientes já estão em casa (ou onde a cura está); embaixo à esquerda, a vida, a arma, as balas e a pista do `Q` quando há outra arma; embaixo à direita, o que a mochila carrega, pelo nome. Os dois cantos de baixo são colunas de 240 px (`rua/hud.tscn`) que quebram a linha: a caixa de fala começa depois delas, e nenhum texto fica por baixo dela |
+| `rua/caixa_de_fala.gd` | **a caixa de fala** (20/10/2026): toda fala sai numa caixa embaixo da tela, com nome, retrato e o texto sendo escrito. `falar()` é de perto — o jogo para e o E avança —; `pelo_radio()` não para o jogo, e as linhas passam sozinhas. O texto das falas é da narrativa: quem chama manda as linhas e a voz (a de cada personagem em `VOZES`, em `rua/falas_do_tutorial.gd` e `rua/falas_da_campanha.gd`), que toca enquanto a linha é escrita. Maior desde 21/10/2026, a pedido do João. **O rádio chia antes de falar** (30/11/2026): um chiado curto (`som/retorno/radio`) quando ele começa, não a cada fala emendada nem na fala de perto, e a escrita e a voz esperam por ele. Com a pausa aberta, a caixa espera: a linha não é escrita e o `E` não avança. Está na rua, escondida até alguém falar |
+| `rua/retorno.gd` | **o retorno ao jogador** (30/11/2026), o nó `Retorno` da rua. Só escuta, não muda regra: item de missão na mochila (o `guardou` dela) toca `retorno/achou` e sobe o nome por cima do jogador; `Travessia.missao_feita` virando `true` com a rua aberta mostra a faixa "Missão cumprida" com `retorno/missao`; a cura na mochila mostra a faixa dela; arma nova em `Travessia.armas` toca o engatilhar. Missão que fecha na porta de casa fica só com o som, e os ingredientes que saem de casa no dia da entrega não têm retorno |
 | `rua/tutorial.gd` | **o tutorial** (21/10/2026): quando cada etapa e cada fala acontece — a cena de abertura sob roteiro, o objetivo no alto da tela com a seta, os obstáculos do caminho (`OBSTACULOS`, zumbis de posto que puxam cada aula do rádio), o item do favor na geladeira da Cover Pizzaria, a chegada, a 9mm e o fim, que chama `Travessia.comecar_a_campanha()` e deixa o objetivo de voltar para casa. A etapa mora em `Travessia.tutorial` e atravessa os dias |
 | `rua/falas_do_tutorial.gd` | **o texto das falas do tutorial**, e só ele — e o nome do item do favor (pepperoni). É aqui que o texto do João entra: o roteiro da conversa dele já está, as aulas do caminho são proposta. O que o Antônio diz depois da 9mm é da campanha (`DEPOIS_DA_9MM`) |
-| `rua/campanha.gd` | **a campanha** (30/11/2026): o nó `Campanha` da rua, que roda a missão do dia (`Travessia.campanha`) e some quando não há campanha. Quando cada fala toca, o objetivo no alto da tela com a seta, os avisos curtos, e o que cada missão põe na rua — o item no móvel (reposto a cada dia em que ela repete), os zumbis de posto, o Antônio no portão, o doutor e a maca no hospital, as fileiras e os bancos na igreja, o Zé no bar, a caixa de melancias na banca, a cena da revelação. Os lugares são achados **pelo nome** no mapa, e o que vai neles sai de regra; o único ponto escrito à mão é o zumbi da avenida. Missão que fecha longe de casa liga `Travessia.missao_feita`; as dos ingredientes e a da cura fecham sozinhas quando o item entra pela porta |
+| `rua/campanha.gd` | **a campanha** (30/11/2026): o nó `Campanha` da rua, que roda a missão do dia (`Travessia.campanha`) e some quando não há campanha. Quando cada fala toca, o objetivo no alto da tela com a seta, os avisos curtos, e o que cada missão põe na rua — o item no móvel (reposto a cada dia em que ela repete), os zumbis de posto, o Antônio no portão, o doutor e a maca no hospital, as fileiras e os bancos na igreja, o Zé no bar, a caixa de melancias na banca, a cena da revelação. Os lugares são achados **pelo nome** no mapa, e o que vai neles sai de regra; o único ponto escrito à mão é o zumbi da avenida. O tipo dos zumbis de posto de cada missão está em constantes no alto do arquivo (`GUARDAS_DO_HOSPITAL`, `GUARDAS_DA_ENTREGA`, `TIPO_DOS_FIEIS`, `TIPO_DO_ZE`). Missão que fecha longe de casa liga `Travessia.missao_feita`; as dos ingredientes e a da cura fecham sozinhas quando o item entra pela porta |
 | `rua/falas_da_campanha.gd` | **o texto das falas da campanha**, e só ele: as falas de cada missão (o comentário de cada uma diz se é de perto ou pelo rádio, e quando toca), os objetivos (`OBJETIVOS`), os avisos (`AVISOS`), os nomes dos itens e as vozes. Escrito como versão final a pedido do João (30/11/2026), para ele ajustar |
 | `rua/doutor.gd` | o Dr. Anderson Farias na rua: parado na recepção do hospital, vira para quem chega e, na cena da entrega, desliza até a maca. Usa a folha de `rua/arte/doutor/`; enquanto ela não existe, a do Antônio com outra tinta |
 | `rua/vassilia.gd` | a maca da Vassília, a "esposa" do doutor: a maca e o biombo desenhados por regra, a vassoura de `rua/arte/objetos/vassilia.png`. Até a cena da entrega o biombo fica na frente; `tirar_o_biombo` é a revelação |
@@ -333,12 +439,12 @@ O layout do mapa é **dado, não cena**: não existe `mapa.tscn`.
 | `rua/arte/antonio/` | a folha do Antônio na rua (`Antonio_rua-Idle`, parado em 8 direções, gerada no PixelLab) e o retrato de 64 px da caixa de fala |
 | `rua/arte/jogador/retrato.png` | o retrato do protagonista na caixa de fala (21/10/2026, assustado), gerado no PixelLab a partir do busto da rotação sul; a íris saiu cinza e foi pintada do verde da folha |
 | `rua/telhados.gd` | cria um telhado por construção e as coberturas, e esconde o telhado da construção em que você está |
-| `rua/telhado.gd` | **o telhado e a fachada de uma construção** (21/10/2026), na vista inclinada dos muros: telhado de duas águas, quatro águas, meia-água ou laje, com cumeeira, beiral e oitão; a fachada sul de frente, com a tinta, o barrado, as janelas por andar (grade, cortina, tábua, quebrada, chapa), a porta e o letreiro; e o que fica em cima (caixa d'água, antena, placa solar, chaminé, lona, buraco, mato). É um nó do Y-sort: quem passa na frente aparece na frente |
+| `rua/telhado.gd` | **o telhado e a fachada de uma construção** (21/10/2026), na vista inclinada dos muros: telhado de duas águas, quatro águas, meia-água ou laje, com cumeeira, beiral e oitão; a fachada sul de frente, com a tinta, o barrado, as janelas por andar (grade, cortina, tábua, quebrada, chapa), a porta e o letreiro; e o que fica em cima (caixa d'água, antena, placa solar, chaminé, lona, buraco, mato). Desde 30/11/2026, o que os lugares das missões pediram: em cima, o `letreiro` em pé no telhado, a `cruz_no_piso` pintada na laje, a `cruz_luminosa` e a `torre_sineira`; na fachada, as janelas `vitral` e `vitrine`, a `rosacea` e a `cruz` no oitão, a porta de igreja, e o letreiro com posição, cores, corpo e símbolo — a janela que cairia debaixo dele não é desenhada. É um nó do Y-sort: quem passa na frente aparece na frente |
 | `rua/cobertura.gd` | a varanda, a garagem, a área de serviço, a lona e o pergolado em cima de um recorte da planta, e o toldo listrado da fachada; fica transparente com você embaixo |
-| `rua/arquitetura.gd` | **o estilo de cada prédio**: os da região do tutorial um por um (planta, telhado, fachada, extras, enfeites — a Cover Pizzaria com salão, cozinha e forno a lenha), e o resto do mapa por regra do tipo, com variação sorteada. **A mobília** dos prédios da região também mora aqui (21/10/2026): cada móvel no cômodo e na parede que fazem sentido (sala com sofá e TV, cozinha com geladeira e bancada, quarto com cama e cômoda, banheiro com parede e porta, as celas da Delegacia), com o piso de cada cômodo. Fora da região, os móveis ainda nascem pela regra antiga (`posicoes_de_movel`) |
+| `rua/arquitetura.gd` | **o estilo de cada prédio**: os da região do tutorial um por um (planta, telhado, fachada, extras, enfeites — a Cover Pizzaria com salão, cozinha e forno a lenha), e o resto do mapa por regra do tipo, com variação sorteada. **A mobília** dos prédios da região também mora aqui (21/10/2026): cada móvel no cômodo e na parede que fazem sentido (sala com sofá e TV, cozinha com geladeira e bancada, quarto com cama e cômoda, banheiro com parede e porta, as celas da Delegacia), com o piso de cada cômodo. Fora da região, os móveis ainda nascem pela regra antiga (`posicoes_de_movel`). **Os cinco lugares das missões** (30/11/2026) — Hospital, Farmácia, Igreja, Bar do Zé e Vendedor de melancia — também têm entrada própria em `PREDIOS`, mas **só com telhado, fachada, extras e enfeites**: sem recorte, mobília, parede nem piso, porque a campanha acha portas, cômodos e móveis em tempo de execução e a identidade dos móveis (`Mapa.IMPRESSAO_ESPERADA`) não pode mudar |
 | `rua/arte/objetos/` (`cadeira_plastico`, `cadeira_plastico_lado`, `botijao`, `lixeira`) | os enfeites soltos gerados no PixelLab em 21/10/2026, aparados no opaco e desenhados a meia escala pelo `enfeite.gd`; o botijão e a lixeira ganham as outras cores tingidas no código, e a cadeira de costas e a tombada são montadas das duas vistas que vieram |
 | `rua/arte/objetos/mobilia/` | os móveis gerados no PixelLab em 21/10/2026 (cama, sofá, rack com TV, mesa de jantar, pia com fogão, mesa da pizzaria, balcão, forno a lenha, bancada de massa, mesa de bar, guarda-sol, mesa da delegacia), de frente, como os móveis de vasculho; a chamada de cada um está no `arte-rua.md` |
-| `rua/enfeite.gd` | os enfeites desenhados por regra: mesa e cadeira de plástico, guarda-sol, cavalete, botijão, lenha, lixeira, varal, churrasqueira, poste, orelhão, mastro, e por dentro da pizzaria mesa de toalha xadrez, balcão, forno, bancada. Os que têm pegada são cobertura baixa e entram na navegação |
+| `rua/enfeite.gd` | os enfeites desenhados por regra: mesa e cadeira de plástico, guarda-sol, cavalete, botijão, lenha, lixeira, varal, churrasqueira, poste, orelhão, mastro, e por dentro da pizzaria mesa de toalha xadrez, balcão, forno, bancada; e, para os lugares das missões (30/11/2026), a `banca_melancia` e o `altar` (com pegada) e as `melancias`, a `placa` e as `garrafas` (sem). Os que têm pegada são cobertura baixa e entram na navegação |
 | `rua/detalhes_da_rua.gd` | o chão com detalhe: no mapa inteiro, a faixa amarela no eixo de toda rua de mão dupla, o remendo, a rachadura, a mancha e o bueiro do asfalto, a lajota que falta e o mato na junta da calçada (mais perto do baldio) e o rebaixo do meio-fio na frente de cada portão; na região do tutorial, a faixa de pedestre, o lixo espalhado, o piso de cada recorte (lajota, deck, cimento, entulho) e onde ficam os postes (na calçada, a um palmo do meio-fio). Nos prédios com piso feito à mão, também o piso de dentro de cada cômodo e, desde 22/10/2026, o dos vãos das paredes de dentro (sem ele o vão mostrava o chão de base, escuro como a parede, e parecia parede) |
 | `rua/fiacao.gd` | os fios de poste em poste e os que descem para as casas, por cima de tudo |
 | `rua/entrada_de_casa.gd` | a porta da fachada da sua casa: sólida, e a única entrada. Segure `E` e o dia encerra |
@@ -349,7 +455,7 @@ O layout do mapa é **dado, não cena**: não existe `mapa.tscn`.
 | `casa/arte/<cômodo>.png` | as fotos da casa, 1280 × 720. **Geradas — não editar à mão**: `node design/casa_fotos.js` corta de `design/casa-equipe/` (a altura do corte de cada uma está no script) |
 | `design/sujar_quarto.js` | a segunda camada do quarto macabro: escurece, mofo, sangue, arranhões e marcas de mão sobre `design/casa-equipe/quarto_colado.png` (a foto com as correntes e a cama do gerador já coladas) e amplia de volta para `quarto_macabro.png`. `node design/sujar_quarto.js`, depois `casa_fotos.js` |
 | `casa/ela.gd` | o estágio da transformação dela ao longo do prazo, e o laudo de cada parte do corpo. Quatro estágios, refeitos para os 10 dias: dias 1–3, 4–5, 6–8 e 9–10 — o último só aparece nas duas noites finais |
-| `titulo.tscn` + `titulo.gd` | **a cena principal, o menu**: Jogar (que abre a escolha entre campanha e hardcore), Como se joga e Sair, sobre a capa. O texto do "Como se joga" mora no `titulo.tscn`, que **fica em LF no disco**: em CRLF o Label pula uma linha a cada linha (vale também para `fim_de_jogo.tscn` e `rua/hud.tscn`) |
+| `titulo.tscn` + `titulo.gd` | **a cena principal, o menu**: Jogar (que abre a escolha entre campanha e hardcore), Como se joga e Sair, sobre a capa. O texto do "Como se joga" mora no `titulo.tscn` (a pausa lê o mesmo texto de lá), que **fica em LF no disco**: em CRLF o Label pula uma linha a cada linha (vale também para `fim_de_jogo.tscn` e `rua/hud.tscn`) |
 | `arte/titulo/` | a capa do menu (`capa.png`, 320 × 180 gerada no PixelLab, mostrada ×4) e a fonte do título, Creepster, com a licença OFL ao lado |
 | `cena_inicial/cena_inicial.tscn` + `.gd` | **a cena inicial** (21/10/2026), entre o título e a rua: seis quadros com a câmera andando devagar (o movimento de cada um em `QUADROS`), troca com fade (do 1 para o 2, fusão), tarjas e a caixa de texto embaixo. O texto de cada quadro (aprovado pelo João) e os sons, que são os de `som/`, estão em `QUADROS`; a fala do Fabiano sai com a voz do PP, a mesma do "Você" no jogo. Anda sozinha, no tempo de leitura das falas do rádio; `E` adianta, `Esc` pula. `Travessia.comecar_partida` abre ela, e ela abre a rua |
 | `cena_inicial/arte/<n>.jpg` | a arte de cada quadro, de 1 a 6, **do Renan** (21/10/2026, aprovada pelo João): 1376 × 768, que na janela do jogo sai praticamente 1:1. Arte nova entra no mesmo lugar, em `.jpg` ou `.png`: 16:9, de 1280 × 720 para cima, sem legenda (o texto é da cena). As tarjas tapam 12 % em cima e embaixo, então o que importa fica no meio |
@@ -364,7 +470,12 @@ cerca ou uma barricada = `BARREIRAS` e `BARRICADAS` em `mapa.gd`, e rodar o
 `conferir_campanha`, que prova que com as saídas abertas (`cerco_aberto`) dá
 para ir a pé de casa a cada lugar das missões. Mudar uma missão = `campanha.gd`;
 mudar uma fala = `falas_da_campanha.gd` ou `casa/falas_da_casa.gd`; mudar a
-ordem das missões ou o prazo = `travessia.gd`.
+ordem das missões ou o prazo = `travessia.gd`. **Mudar a dificuldade** = os
+números de cada tipo em `Zumbi.TIPOS` e a fração de cada um por dia em
+`Zumbi.MISTURA_POR_DIA` (`rua/zumbi.gd`), e rodar o `conferir_zumbi`, que cobra
+as restrições, e o `conferir_campanha`, que imprime a ameaça de cada missão;
+quantos zumbis há por dia é do `cenario.gd`, e onde eles nascem, de
+`Mapa.ZUMBIS_NA_RUA`. Mudar a cara de um prédio = `arquitetura.gd`.
 
 ### Como o desenho vira mapa
 
@@ -408,12 +519,13 @@ jogando dois minutos.
 |---|---|---|
 | `rua/conferir_mapa.tscn` | a fase 0 (o dado: todo tipo existe, prédio cabe no mundo e em si, prédio não pisa em prédio, porta abre para chão livre, uma sua casa, todo rótulo nomeou algo, o dado das barreiras) mais, com o cerco do dia 1, que ele fecha e que lá dentro tudo se alcança; e, com o cerco desligado, que dá para chegar a pé em todo lugar com nome, todo móvel e todo quarto; a sua casa e a do Antônio são a exceção e têm que estar seladas; o mapa nasce sem item de missão nenhum (quem põe é a campanha); a identidade dos móveis bate com `Mapa.IMPRESSAO_ESPERADA` | ~20 s |
 | `rua/conferir_construcao.tscn` | o mesmo prédio sintético nas 4 orientações — paredes fecham o anel do retângulo, os 3 quartos são disjuntos, a entrada de carro sai pela normal | segundos |
-| `rua/conferir_zumbi.tscn` | visão, parede cortando a visão, chamado de horda e toque |
+| `rua/conferir_zumbi.tscn` | visão, parede cortando a visão, chamado de horda e toque; e **os tipos e a mistura de cada dia**: o comum é o zumbi de sempre, cada tipo respeita o que promete (o corredor entre o andar e o correr do jogador, o podre abaixo do comum em tudo, o parrudo aguentando mais e mais lento, o vigia vendo mais longe), dá para distinguir um do outro pelo tamanho e pela tinta, um de cada tipo cai no número certo de tiros, a mistura de cada dia soma 1, o dia 1 é só comum, o sorteio do tipo é o mesmo para o mesmo ponto e dia, e a ameaça cresce do dia 2 ao 7 | ~15 s |
 | `rua/conferir_relogio.tscn` | a luz do dia, o vasculho gastando em dobro, a noite e o aviso |
 | `rua/conferir_mochila.tscn` | o item de missão vai do móvel para a mochila (com a marca acendendo e apagando), as balas para o cinto e a pedra e a garrafa para a mão; larga e pega de volta; pela porta, o ingrediente vai para a bancada e só o do dia fecha a missão, e a cura liga `tem_a_cura`; no dia que deu errado, o que carregava fica na rua e os ingredientes de casa não se perdem; o mundo não repondo, quanto o mapa rende, a HUD e a tela da mochila | ~20 s |
-| `rua/conferir_arma.tscn` | você começa com a Beretta e um pente só, balas são equipamento e só do calibre de arma que você tem, o tiro fere e o quinto derruba, o corpo se vasculha, a parede corta, o estrondo chama a horda, o baleado não renasce, as oito armas existem na ficha e ferem, o `Q` só troca entre as que você tem |
+| `rua/conferir_arma.tscn` | você começa com a Beretta e um pente só, balas são equipamento e só do calibre de arma que você tem, o tiro fere e o quinto derruba (contra um zumbi comum, explicitamente), o corpo se vasculha, a parede corta, o estrondo chama a horda, o baleado não renasce, as oito armas existem na ficha e ferem, o `Q` só troca entre as que você tem |
 | `rua/conferir_fim.tscn` | a campanha cabe no prazo (sete dias de caminho em dez) e anda uma missão por dia, só quando a de ontem fechou; a cura em casa é vitória, mesmo no último dia, e ingrediente não é cura; passar do prazo sem ela é a derrota em paródia; a rua piora com os dias, de dia e de noite; recomeçar zera tudo, inclusive a campanha, os ingredientes e as armas | ~12 s |
-| `rua/conferir_campanha.tscn` | **a campanha, missão por missão**, sem ninguém no teclado. Primeiro o orçamento de tempo: a ida e volta a pé de cada missão, com as saídas do cerco abertas, e quanto isso leva andando e agachado contra os 420 s do dia. Depois cada uma numa rua nova: a fala da manhã toca, o objetivo diz o passo certo, o item está onde a missão diz e vai para a mochila, os gatilhos tocam uma vez e a missão fecha do jeito dela — a farmácia repõe o item no dia que repete; o hospital tem os zumbis da porta, o doutor, o biombo de pé e a vida cheia; na igreja, agachado pelo corredor ninguém vê e de pé vê; o Zé só entrega a cachaça morto; a melancia tira o correr e a mão, e largar devolve; a entrega troca os três ingredientes pela cura, tira o biombo e, perdida a cura, o doutor dá outra dose | ~90 s |
+| `rua/conferir_campanha.tscn` | **a campanha, missão por missão**, sem ninguém no teclado. Primeiro o orçamento de tempo: a ida e volta a pé de cada missão, com as saídas do cerco abertas, e quanto isso leva andando e agachado contra os 420 s do dia. Depois cada uma numa rua nova: a fala da manhã toca, o objetivo diz o passo certo, o item está onde a missão diz e vai para a mochila, os gatilhos tocam uma vez e a missão fecha do jeito dela — a farmácia repõe o item no dia que repete; o hospital tem os zumbis da porta, o doutor, o biombo de pé e a vida cheia; na igreja, agachado pelo corredor ninguém vê e de pé vê; o Zé só entrega a cachaça morto; a melancia tira o correr e a mão, e largar devolve; a entrega troca os três ingredientes pela cura, tira o biombo e, perdida a cura, o doutor dá outra dose. Confere também **o tipo dos zumbis de cada missão** (os fiéis podres, o Zé parrudo e a conta de tiros dele, a porta do hospital nos dois dias, com o caminho rente à parede fora do cone) e imprime **a tabela de ameaça por missão** — no dia em que cada uma cai no caminho crítico, quantos zumbis de cada tipo ficam à vista do caminho a pé de casa até o lugar, os de posto, e um número só de ameaça: é o dado do gráfico de ritmo | ~90 s |
+| `rua/conferir_retorno.tscn` | os três sons do retorno existem; o item de missão que entra na mochila tem retorno uma vez (o nome sobe e some), e bala, garrafa e os ingredientes que saem de casa no dia da entrega não têm; a missão que fecha na rua mostra a faixa uma vez, a cura mostra a dela, a que fecha na porta de casa não mostra, e a arma nova é anunciada uma vez; o rádio chia quando começa a falar, não a cada fala emendada nem na fala de perto; **a pausa** só vale na rua e na casa, o `Esc` abre e fecha, para a árvore e o tempo e devolve os dois como achou (inclusive no meio de uma fala de perto), o `Esc` que fecha a mochila ou o mapa não a abre, e o volume fica entre 0 e 10; os cantos da HUD não passam para baixo da caixa de fala | ~16 s |
 | `cena_inicial/conferir_cena_inicial.tscn` | a partida nova abre a cena inicial, com o tutorial na abertura e desarmado; o `E` completa o texto e o segundo passa adiante; o `Esc` para a cena ali e abre a rua; sem ninguém no teclado, os oito textos dos seis quadros aparecem inteiros e na ordem, e no fim a rua abre na abertura do tutorial; a arte de cada quadro é 16:9 e tem 1280 × 720 ou mais | ~15 s |
 | `rua/conferir_tutorial.tscn` | o tutorial de ponta a ponta, sem ninguém no teclado: o zumbi da abertura corre atrás do jogador e o Antônio o mata do portão, o objetivo não entrega a piada antes da chegada, os zumbis de posto estão no lugar (longe de casa, longe um do outro, parados) e as aulas tocam uma de cada vez (a do barulho espera passar do primeiro, o arremesso espera pegar a pedra), o da porta larga o posto com o barulho, entrar na pizzaria toca a chegada, o item está na geladeira da Cover Pizzaria, a entrega dá a Beretta com um pente, o tutorial acaba e a campanha começa: o objetivo é voltar para casa, e o dia seguinte é o da primeira missão, com as saídas do bairro abertas | ~40 s |
 | `rua/conferir_tela_do_mapa.tscn` | o que passa na tela fica visto e o longe não; andar descobre o caminho; o `M` abre e fecha sem parar o jogo; sob roteiro o mapa não abre; o dia seguinte lembra e a partida nova esquece | segundos |

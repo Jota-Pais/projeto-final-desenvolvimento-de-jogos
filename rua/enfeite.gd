@@ -64,6 +64,11 @@ const PEGADAS := {
 	"grade_cela": Vector2(120, 6),
 	"fogareiro": Vector2(18, 14),
 	"bebedouro": Vector2(16, 14),
+	# Os lugares das missoes da campanha (30/11/2026): a banca do vendedor de
+	# melancia e a mesa do altar da igreja. A placa, as melancias soltas e as
+	# garrafas nao tem corpo: nao fecham caminho de ninguem.
+	"banca_melancia": Vector2(118, 34),
+	"altar": Vector2(150, 36),
 }
 
 ## Os tipos com desenho gerado (rua/arte/objetos/mobilia/<tipo>.png).
@@ -200,6 +205,11 @@ func _draw() -> void:
 		"sacos_farinha": _sacos_farinha()
 		"freezer": _freezer()
 		"placa_pare": _placa_pare()
+		"banca_melancia": _banca_melancia()
+		"melancias": _melancias()
+		"placa": _placa()
+		"altar": _altar()
+		"garrafas": _garrafas()
 
 # --- ajudas ---------------------------------------------------------------------
 
@@ -994,3 +1004,199 @@ func _latas() -> void:
 		var p := Vector2(-12 + k * 6, -2 - (k % 2) * 5)
 		draw_rect(Rect2(p - Vector2(2, 5), Vector2(5, 6)), [Color("a83a32"), Color("c9a032"), Color("8a8c8e")][k % 3] as Color)
 		draw_rect(Rect2(p - Vector2(2, 5), Vector2(5, 6)), CONTORNO, false, 1.0)
+
+# --- os lugares das missoes (30/11/2026) -----------------------------------------
+#
+# A campanha manda o jogador a cinco lugares fora da regiao do tutorial, e cada
+# um ganhou o enfeite que o faz se reconhecer de perto (os de longe estao no
+# telhado: rua/telhado.gd): a banca do vendedor de melancia, a placa em poste
+# da entrada, o altar da igreja, as garrafas do bar.
+
+## Uma melancia inteira: a casca rajada, com o brilho de um lado.
+func _melancia(c: Vector2, raios := Vector2(9.0, 7.0)) -> void:
+	_elipse(c, raios, Color("2f5634"))
+	for k in 3:
+		var x := c.x - raios.x * 0.5 + raios.x * 0.5 * float(k)
+		draw_line(Vector2(x, c.y - raios.y * 0.72), Vector2(x + 1.0, c.y + raios.y * 0.72), Color("56784a"), 1.0)
+	draw_line(c + Vector2(-raios.x * 0.5, -raios.y * 0.45), c + Vector2(-raios.x * 0.1, -raios.y * 0.62), Color(0.8, 0.9, 0.75, 0.45), 1.0)
+
+## A melancia partida: a meia-lua vermelha com a casca e as sementes.
+func _melancia_aberta(c: Vector2, raio := 9.0) -> void:
+	var casca := PackedVector2Array()
+	var polpa := PackedVector2Array()
+	for k in 9:
+		var a := PI * float(k) / 8.0
+		casca.append(c + Vector2(cos(a) * raio, sin(a) * raio * 0.8))
+		polpa.append(c + Vector2(cos(a) * (raio - 2.0), sin(a) * (raio - 2.0) * 0.8))
+	draw_colored_polygon(casca, Color("c9c79a"))
+	draw_colored_polygon(polpa, Color("a04038"))
+	for k in 4:
+		draw_rect(Rect2(c + Vector2(-5.0 + float(k) * 3.2, 1.5 + float(k % 2) * 1.5), Vector2(1, 1)), Color("1e1512"))
+	casca.append(casca[0])
+	draw_polyline(casca, CONTORNO, 1.0)
+	draw_line(c + Vector2(-raio, 0.0), c + Vector2(raio, 0.0), Color("2f5634"), 1.0)
+
+## A banca do vendedor de melancia: o tabuleiro de tabua com as melancias
+## empilhadas, os paus e a lona listrada por cima. E o marco do lugar mais
+## longe da campanha - tem que se ver de longe que e ali.
+func _banca_melancia() -> void:
+	var base := Rect2(-59, -34, 118, 34)
+	var altura := 18.0
+	draw_rect(Rect2(base.position.x + 5.0, -3.0, base.size.x, 7.0), SOMBRA)
+	# Os paus de tras, atras do tabuleiro.
+	for x in [-56.0, 53.0]:
+		draw_rect(Rect2(x, -104.0, 3.0, 54.0), MADEIRA.darkened(0.25))
+	_caixa(base, altura, MADEIRA.lightened(0.08), MADEIRA.darkened(0.12))
+	# As tabuas do tampo e da frente.
+	for k in 5:
+		var x := base.position.x + float(k + 1) * base.size.x / 6.0
+		draw_line(Vector2(x, base.position.y - altura), Vector2(x, base.end.y - altura), MADEIRA.darkened(0.2), 1.0)
+		draw_line(Vector2(x, base.end.y - altura), Vector2(x, base.end.y), MADEIRA.darkened(0.3), 1.0)
+	# O preco pintado na frente, a cal.
+	var fonte := ThemeDB.fallback_font
+	draw_set_transform(Vector2(-22.0, -5.0 + PE), 0.0, Vector2(0.4, 0.4))
+	draw_string(fonte, Vector2.ZERO, "R$ 5 CADA", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9, 0.88, 0.8, 0.8))
+	draw_set_transform(Vector2(0.0, PE))
+	# As melancias: a fileira de tras, a da frente, e uma partida para mostrar.
+	for k in 5:
+		_melancia(Vector2(-44.0 + float(k) * 21.0, -44.0), Vector2(10.0, 8.0))
+	for k in 4:
+		_melancia(Vector2(-34.0 + float(k) * 21.0, -31.0), Vector2(10.0, 8.0))
+	_melancia(Vector2(-23.0, -53.0), Vector2(9.0, 7.0))
+	_melancia(Vector2(19.0, -53.0), Vector2(9.0, 7.0))
+	_melancia_aberta(Vector2(46.0, -30.0), 9.0)
+	# Os paus da frente e a lona: verde e branca, desbotada, com um rasgo.
+	for x in [-59.0, 56.0]:
+		draw_rect(Rect2(x, -98.0, 3.0, 64.0 - altura), MADEIRA.darkened(0.1))
+		draw_rect(Rect2(x, -98.0, 3.0, 64.0 - altura), CONTORNO, false, 1.0)
+	var lona := Rect2(-66, -112, 132, 22)
+	var listras := [Color("4f7a52"), Color("d8d2bf")]
+	var x_da_listra := lona.position.x
+	var k_da_listra := 0
+	while x_da_listra < lona.end.x:
+		var cor: Color = listras[k_da_listra % 2]
+		var largura := minf(12.0, lona.end.x - x_da_listra)
+		draw_rect(Rect2(x_da_listra, lona.position.y, largura, lona.size.y), cor)
+		draw_circle(Vector2(x_da_listra + largura / 2.0, lona.end.y), 6.0, cor.darkened(0.12))
+		x_da_listra += 12.0
+		k_da_listra += 1
+	draw_rect(Rect2(lona.position.x, lona.position.y, lona.size.x, 5.0), Color(0, 0, 0, 0.16))
+	draw_colored_polygon(PackedVector2Array([Vector2(20, -112), Vector2(31, -112), Vector2(24, -98)]), Color(0.1, 0.08, 0.06, 0.55))
+	draw_rect(lona, CONTORNO, false, 1.0)
+
+## As melancias soltas no chao, ao lado da banca: as que rolaram, uma partida
+## e, em algumas, o caixote de feira.
+func _melancias() -> void:
+	_sombra_redonda(20.0)
+	if variante % 3 == 2:
+		var caixote := Rect2(-16, -14, 32, 14)
+		draw_rect(caixote, MADEIRA.darkened(0.1))
+		for k in 3:
+			draw_line(Vector2(caixote.position.x, caixote.position.y + 3.0 + float(k) * 4.0), Vector2(caixote.end.x, caixote.position.y + 3.0 + float(k) * 4.0), MADEIRA.darkened(0.35), 1.0)
+		draw_rect(caixote, CONTORNO, false, 1.0)
+		_melancia(Vector2(-6.0, -18.0))
+		_melancia(Vector2(8.0, -17.0))
+		return
+	_melancia(Vector2(-12.0, -6.0))
+	_melancia(Vector2(6.0, -9.0))
+	if variante % 2 == 0:
+		_melancia(Vector2(-2.0, -17.0))
+		_melancia_aberta(Vector2(22.0, -5.0), 8.0)
+	else:
+		_melancia_aberta(Vector2(-26.0, -3.0), 8.0)
+		# A polpa esmagada no chao.
+		_elipse(Vector2(20.0, -1.0), Vector2(8.0, 3.0), Color(0.55, 0.2, 0.18, 0.55), false)
+
+## A placa em poste, na calcada: a variante diz qual (PLACAS). E o que marca a
+## entrada de quem chega pelo lado em que a fachada nao aparece.
+const PLACAS := [
+	{ "texto": "MELANCIA", "fundo": Color("d8d2bf"), "letra": Color("3f6a44"), "seta": true },
+	{ "texto": "EMERGÊNCIA", "fundo": Color("d9d4c6"), "letra": Color("8f3a34"), "seta": false },
+	{ "texto": "FARMÁCIA", "fundo": Color("d9d4c6"), "letra": Color("3f6a4a"), "seta": false },
+	{ "texto": "BAR DO ZÉ", "fundo": Color("c9b262"), "letra": Color("7a2c26"), "seta": false },
+]
+
+func _placa() -> void:
+	var qual: Dictionary = PLACAS[variante % PLACAS.size()]
+	var fonte := ThemeDB.fallback_font
+	var corpo := 20
+	var escala := 0.5
+	var texto: String = qual["texto"]
+	var largura := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, corpo).x * escala + 12.0
+	var chapa := Rect2(-largura / 2.0, -66.0, largura, 18.0)
+	_elipse(Vector2(4, 1), Vector2(10, 3), SOMBRA, false)
+	for x in [-largura * 0.3, largura * 0.3]:
+		draw_rect(Rect2(x - 1.5, -50.0, 3.0, 50.0), FERRO)
+	draw_rect(chapa, qual["fundo"])
+	draw_line(Vector2(chapa.position.x + 6.0, chapa.end.y), Vector2(chapa.position.x + 7.0, chapa.end.y + 8.0), Color(0.42, 0.25, 0.14, 0.5), 2.0)
+	draw_rect(chapa, CONTORNO, false, 1.0)
+	draw_set_transform(Vector2(chapa.position.x + 6.0, chapa.end.y - 5.0 + PE), 0.0, Vector2.ONE * escala)
+	draw_string(fonte, Vector2.ZERO, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, corpo, qual["letra"])
+	draw_set_transform(Vector2(0.0, PE))
+	if qual["seta"]:
+		# A seta embaixo da chapa, para o lado que o enfeite olha.
+		var para := -1.0 if olhando == "oeste" else 1.0
+		var seta := Rect2(-14.0, -44.0, 28.0, 9.0)
+		draw_rect(seta, qual["fundo"])
+		draw_rect(seta, CONTORNO, false, 1.0)
+		draw_line(Vector2(-8.0 * para, -39.5), Vector2(8.0 * para, -39.5), qual["letra"], 2.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(11.0 * para, -39.5), Vector2(5.0 * para, -43.0), Vector2(5.0 * para, -36.0)]), qual["letra"])
+
+## O altar da igreja, encostado na parede do fundo: o estrado de dois degraus,
+## o tapete, a mesa com a toalha, os castiçais e a cruz na parede. E para onde
+## os fieis da missao da agua benta estao virados.
+func _altar() -> void:
+	# O estrado e o tapete ficam no chao, maiores que a pegada da mesa.
+	var estrado := Rect2(-128, -58, 256, 82)
+	draw_rect(estrado, Color("6a655c"))
+	draw_rect(estrado, CONTORNO, false, 1.0)
+	var degrau := Rect2(-112, -54, 224, 66)
+	draw_rect(degrau, Color("7a746a"))
+	draw_rect(degrau, Color(0.07, 0.06, 0.05, 0.5), false, 1.0)
+	var tapete := Rect2(-34, -4, 68, 28)
+	draw_rect(tapete, Color("5e2a28"))
+	draw_rect(tapete.grow(-3.0), Color("8a743e"), false, 1.0)
+	# A cruz na parede, por tras da mesa.
+	var haste := Rect2(-5, -106, 10, 52)
+	var travessa := Rect2(-20, -94, 40, 8)
+	draw_rect(haste.grow(1.0), CONTORNO)
+	draw_rect(travessa.grow(1.0), CONTORNO)
+	draw_rect(haste, MADEIRA.darkened(0.3))
+	draw_rect(travessa, MADEIRA.darkened(0.3))
+	draw_line(Vector2(-3, -105), Vector2(-3, -56), MADEIRA.darkened(0.05), 1.0)
+	# A mesa, com a toalha branca encardida caindo na frente.
+	var base := Rect2(-75, -36, 150, 36)
+	var altura := 22.0
+	_caixa(base, altura, Color("cfcabb"), Color("b9b3a3"))
+	draw_rect(Rect2(base.position.x, base.end.y - altura, base.size.x, 4.0), Color("8a743e"))
+	draw_rect(Rect2(-30, base.end.y - altura + 4.0, 60, altura - 4.0), Color("d8d3c5"))
+	draw_rect(Rect2(-3, base.end.y - altura + 7.0, 6, 12), Color("6e2e2a"))
+	draw_rect(Rect2(-8, base.end.y - altura + 10.0, 16, 4), Color("6e2e2a"))
+	# Os castiçais, dois de cada lado, e o livro aberto no meio.
+	for x in [-62.0, -46.0, 46.0, 62.0]:
+		draw_rect(Rect2(x - 2.0, -62.0, 4.0, 3.0), Color("8a743e"))
+		draw_rect(Rect2(x - 1.0, -74.0, 2.0, 12.0), Color("8a743e"))
+		draw_rect(Rect2(x - 1.5, -82.0, 3.0, 8.0), Color("d8d2bf"))
+		draw_rect(Rect2(x - 1.5, -82.0, 3.0, 8.0), CONTORNO, false, 1.0)
+	draw_rect(Rect2(-13, -52, 26, 10), Color("ddd8ca"))
+	draw_line(Vector2(0, -52), Vector2(0, -42), Color("8a8478"), 1.0)
+	draw_rect(Rect2(-13, -52, 26, 10), CONTORNO, false, 1.0)
+
+## As garrafas largadas no chao do bar: em pe, deitadas, e os cacos.
+func _garrafas() -> void:
+	var vidros := [Color("4a6a44"), Color("6a4a2a"), Color("5a6e72")]
+	for k in 4:
+		var p := Vector2(-14.0 + float(k) * 9.0 + float((variante + k) % 3), -1.0 - float((k + variante) % 2) * 5.0)
+		var cor: Color = vidros[(k + variante) % vidros.size()]
+		if (k + variante) % 3 == 0:
+			# Deitada.
+			draw_rect(Rect2(p + Vector2(-5, -3), Vector2(9, 4)), cor)
+			draw_rect(Rect2(p + Vector2(4, -2), Vector2(4, 2)), cor.darkened(0.15))
+			draw_rect(Rect2(p + Vector2(-5, -3), Vector2(9, 4)), CONTORNO, false, 1.0)
+		else:
+			draw_rect(Rect2(p + Vector2(-2, -9), Vector2(4, 9)), cor)
+			draw_rect(Rect2(p + Vector2(-1, -14), Vector2(2, 5)), cor.darkened(0.1))
+			draw_rect(Rect2(p + Vector2(-2, -6), Vector2(4, 3)), Color("c9c2a8"))
+			draw_rect(Rect2(p + Vector2(-2, -9), Vector2(4, 9)), CONTORNO, false, 1.0)
+	for k in 3:
+		draw_rect(Rect2(Vector2(10.0 + float(k) * 4.0, 2.0 - float(k % 2) * 3.0), Vector2(2, 1)), Color(0.6, 0.75, 0.6, 0.7))

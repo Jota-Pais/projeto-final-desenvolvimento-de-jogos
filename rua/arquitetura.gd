@@ -8,7 +8,10 @@ extends RefCounted
 ## Duas camadas:
 ##
 ##  - **PREDIOS**: cada construcao da regiao do tutorial olhada uma por uma,
-##    apontada por um ponto do PNG do desenho (como os ROTULOS do mapa.gd);
+##    apontada por um ponto do PNG do desenho (como os ROTULOS do mapa.gd) -
+##    e, desde 30/11/2026, os cinco lugares das missoes da campanha (farmacia,
+##    hospital, igreja, bar e a banca de melancia), que ganharam so o marco de
+##    fora: o destino tem que se reconhecer de longe;
 ##  - **o estilo padrao** (`estilo_padrao`): o resto do mapa sai por regra do
 ##    tipo do predio, com variacao sorteada pela chave - casa nenhuma igual a
 ##    vizinha, e nada escrito a mao.
@@ -476,6 +479,146 @@ const PREDIOS := [
 		"telhado": { "forma": "laje", "material": "laje", "tom": "velha" },
 		"fachada": { "parede": "reboco", "tinta": "rosa", "janelas": "quebradas", "altura": 100.0, "pichacao": true },
 		"extras": [{ "tipo": "mato", "em": Vector2(0.5, 0.4) }, { "tipo": "entulho", "em": Vector2(0.3, 0.7) }] },
+
+	# --- os lugares das missoes da campanha (30/11/2026) ----------------------
+	#
+	# Fora da regiao do tutorial, mas e para onde a campanha manda o jogador:
+	# farmacia, hospital, igreja, bar e a banca de melancia. Eram predios "por
+	# regra do tipo", iguais aos vizinhos; cada um ganhou o marco que o faz se
+	# reconhecer de longe (o letreiro em pe no telhado, a cruz, a torre) e de
+	# perto (o letreiro da fachada sul, a placa em poste, a banca). **So por
+	# fora e so de enfeite**: sem recorte, sem mobilia, sem parede e sem piso -
+	# a campanha (rua/campanha.gd) acha porta, comodo e movel em tempo de
+	# execucao, e a identidade dos moveis (Mapa.IMPRESSAO_ESPERADA) nao pode
+	# mudar. A unica coisa de dentro e o altar da igreja, na parede do fundo,
+	# onde a missao nao poe nada. O `ponto` e o centro do retangulo de cada um.
+
+	# O Hospital: "o predio grande de tijolo" que o Antonio descreve no radio.
+	# Tres andares de janela em fileira, a cruz vermelha pintada na laje do
+	# lado da entrada (a porta e a leste), o letreiro em pe na beira da laje e
+	# o da fachada na ponta leste, que e por onde se chega.
+	{ "ponto": Vector2(775.0, 443.0),
+		"telhado": { "forma": "laje", "material": "laje", "tom": "suja" },
+		"fachada": { "parede": "tijolo", "tinta": "branco", "barrado": Color("8f887a"), "janelas": "normal", "altura": 156.0,
+			"letreiro": "HOSPITAL", "letreiro_em": 0.91, "letreiro_corpo": 28,
+			"letreiro_cores": [Color("dcd7c9"), Color("8f3a34")], "simbolo": "cruz_vermelha" },
+		"extras": [
+			{ "tipo": "cruz_no_piso", "em": Vector2(0.9, 0.56), "raio": 96.0 },
+			{ "tipo": "letreiro", "em": Vector2(0.925, 0.2), "texto": "HOSPITAL", "corpo": 40,
+				"fundo": Color("d6d1c3"), "letra": Color("8f3a34"), "simbolo": "cruz_vermelha" },
+			{ "tipo": "letreiro", "em": Vector2(0.4, 0.2), "texto": "HOSPITAL", "corpo": 40,
+				"fundo": Color("d6d1c3"), "letra": Color("8f3a34"), "simbolo": "cruz_vermelha" },
+			{ "tipo": "casa_de_escada", "em": Vector2(0.62, 0.5) },
+			{ "tipo": "caixa_dagua", "em": Vector2(0.56, 0.3) }, { "tipo": "caixa_dagua", "em": Vector2(0.585, 0.3) },
+			{ "tipo": "ar_condicionado", "em": Vector2(0.2, 0.6) }, { "tipo": "ar_condicionado", "em": Vector2(0.3, 0.6) },
+			{ "tipo": "ar_condicionado", "em": Vector2(0.72, 0.75) }, { "tipo": "antena_de_radio", "em": Vector2(0.1, 0.4) },
+			{ "tipo": "mato", "em": Vector2(0.48, 0.8) },
+		],
+		# A entrada, a leste: a placa de emergencia e os vasos dos dois lados da
+		# porta. Os zumbis de posto da missao ficam a 60 px da fachada: nada com
+		# corpo ali.
+		"enfeites": [
+			{ "tipo": "placa", "em": Vector2(2772.0, 410.0), "variante": 1 },
+			{ "tipo": "vaso", "em": Vector2(2752.0, 150.0), "variante": 1 },
+			{ "tipo": "vaso", "em": Vector2(2752.0, 296.0), "variante": 2 },
+			{ "tipo": "papeis", "em": Vector2(2800.0, 500.0) },
+			{ "tipo": "saco_de_lixo", "em": Vector2(2756.0, 560.0), "variante": 1 },
+		] },
+
+	# A Farmacia: a loja branca de barrado verde, com a vitrine saqueada virada
+	# para a avenida, a cruz verde em pe na quina da laje e o letreiro.
+	{ "ponto": Vector2(875.9, 535.9),
+		"telhado": { "forma": "laje", "material": "laje", "tom": "suja" },
+		"fachada": { "parede": "reboco", "tinta": "branco", "barrado": Color("5f8468"), "janelas": "vitrine", "altura": 64.0,
+			"letreiro": "FARMÁCIA", "letreiro_corpo": 26,
+			"letreiro_cores": [Color("dcd7c9"), Color("3f6a4a")], "simbolo": "cruz_verde" },
+		"extras": [
+			{ "tipo": "cruz_luminosa", "em": Vector2(0.92, 0.9), "lado": 60.0 },
+			{ "tipo": "letreiro", "em": Vector2(0.45, 0.38), "texto": "FARMÁCIA", "corpo": 40,
+				"fundo": Color("d6d1c3"), "letra": Color("3f6a4a"), "simbolo": "cruz_verde" },
+			{ "tipo": "ar_condicionado", "em": Vector2(0.18, 0.7) }, { "tipo": "caixa_dagua", "em": Vector2(0.14, 0.25) },
+		],
+		"enfeites": [
+			{ "tipo": "placa", "em": Vector2(1014.0, 310.0), "variante": 2 },
+			{ "tipo": "vaso", "em": Vector2(1000.0, 96.0), "variante": 1 },
+			{ "tipo": "papeis", "em": Vector2(1040.0, 240.0), "variante": 1 },
+			{ "tipo": "saco_de_lixo", "em": Vector2(1002.0, 452.0) },
+		] },
+
+	# A Igreja: a nave de telha colonial com o oitao para a rua, a rosacea, a
+	# cruz no alto, os vitrais e a porta alta em arco; a torre sineira do lado.
+	# Por dentro, o altar na parede do fundo - e para ele que os fieis da
+	# missao da agua benta estao virados. A pia batismal e os bancos sao da
+	# missao; aqui nao vai nada no corredor nem onde as fileiras ficam.
+	{ "ponto": Vector2(1331.0, 461.0),
+		"telhado": { "forma": "duas_aguas", "cumeeira": "y", "material": "colonial", "tom": "desbotada" },
+		"fachada": { "parede": "reboco", "tinta": "creme", "barrado": Color("8a7a5a"), "janelas": "vitral", "altura": 96.0,
+			"rosacea": true, "cruz": true },
+		"extras": [
+			{ "tipo": "torre_sineira", "em": Vector2(0.85, 0.972) },
+			{ "tipo": "musgo", "em": Vector2(0.3, 0.6) }, { "tipo": "musgo", "em": Vector2(0.7, 0.35) },
+		],
+		"enfeites": [
+			{ "tipo": "altar", "em": Vector2(504.0, 112.0) },
+			{ "tipo": "vaso", "em": Vector2(286.0, 1746.0) },
+			{ "tipo": "vaso", "em": Vector2(420.0, 1746.0), "variante": 1 },
+		] },
+
+	# O Bar do Ze: o boteco amarelo de fibrocimento, com o letreiro em pe no
+	# telhado (chega-se pelo norte, de onde a fachada nao aparece) e, no patio
+	# de cimento do lado sul, as mesas de plastico, os guarda-sois, os
+	# engradados e as garrafas de quem saiu sem pagar.
+	{ "ponto": Vector2(724.0, 559.5),
+		"telhado": { "forma": "duas_aguas", "cumeeira": "x", "material": "fibrocimento", "tom": "suja" },
+		"fachada": { "parede": "reboco", "tinta": "amarelo", "barrado": Color("7a3a30"), "janelas": "basculante", "altura": 56.0,
+			"letreiro": "BAR DO ZÉ", "letreiro_em": 0.3, "letreiro_corpo": 24,
+			"letreiro_cores": [Color("c9b262"), Color("7a2c26")] },
+		"extras": [
+			{ "tipo": "letreiro", "em": Vector2(0.5, 0.7), "texto": "BAR DO ZÉ", "corpo": 36,
+				"fundo": Color("c9b262"), "letra": Color("7a2c26") },
+			{ "tipo": "antena", "em": Vector2(0.1, 0.5) },
+		],
+		"enfeites": [
+			{ "tipo": "mesa_plastico", "em": Vector2(450.0, 320.0), "variante": 1 },
+			{ "tipo": "guarda_sol", "em": Vector2(451.0, 321.0) },
+			{ "tipo": "cadeira_plastico", "em": Vector2(418.0, 322.0), "olhando": "leste" },
+			{ "tipo": "cadeira_plastico", "em": Vector2(484.0, 324.0), "olhando": "oeste" },
+			{ "tipo": "mesa_plastico", "em": Vector2(586.0, 380.0) },
+			{ "tipo": "guarda_sol", "em": Vector2(587.0, 381.0), "variante": 1 },
+			{ "tipo": "cadeira_plastico", "em": Vector2(586.0, 350.0) },
+			{ "tipo": "cadeira_plastico", "em": Vector2(620.0, 392.0), "variante": 4 },
+			{ "tipo": "mesa_plastico", "em": Vector2(470.0, 452.0), "variante": 3 },
+			{ "tipo": "cadeira_plastico", "em": Vector2(520.0, 446.0), "variante": 4 },
+			{ "tipo": "engradado", "em": Vector2(414.0, 246.0), "variante": 2 },
+			{ "tipo": "engradado", "em": Vector2(444.0, 248.0), "variante": 1 },
+			{ "tipo": "garrafas", "em": Vector2(520.0, 300.0) },
+			{ "tipo": "garrafas", "em": Vector2(610.0, 450.0), "variante": 1 },
+			{ "tipo": "garrafas", "em": Vector2(480.0, 250.0), "variante": 2 },
+			{ "tipo": "lixeira", "em": Vector2(636.0, 252.0), "variante": 2 },
+			{ "tipo": "placa", "em": Vector2(706.0, 20.0), "variante": 3 },
+		] },
+
+	# O Vendedor de melancia: o barraco de tijolo na beira da estrada, com o
+	# letreiro em pe no telhado (chega-se pelo norte) e, na frente da fachada
+	# sul, a banca com as melancias empilhadas debaixo da lona. E o lugar mais
+	# longe e o menos obvio da campanha: a placa na calcada aponta para ele, e
+	# as melancias que rolaram marcam o caminho da porta.
+	{ "ponto": Vector2(664.0, 657.0),
+		"telhado": { "forma": "meia_agua", "queda": "leste", "material": "fibrocimento", "tom": "suja" },
+		"fachada": { "parede": "tijolo", "tinta": "branco", "janelas": "tabuas", "altura": 48.0,
+			"letreiro": "MELANCIA", "letreiro_corpo": 24, "letreiro_cores": [Color("d8d2bf"), Color("3f6a44")] },
+		"extras": [
+			{ "tipo": "letreiro", "em": Vector2(0.5, 0.5), "texto": "MELANCIA", "corpo": 38,
+				"fundo": Color("d8d2bf"), "letra": Color("3f6a44") },
+			{ "tipo": "pneu", "em": Vector2(0.25, 0.85) },
+		],
+		"enfeites": [
+			{ "tipo": "banca_melancia", "em": Vector2(150.0, 486.0) },
+			{ "tipo": "melancias", "em": Vector2(54.0, 500.0) },
+			{ "tipo": "melancias", "em": Vector2(250.0, 496.0), "variante": 1 },
+			{ "tipo": "melancias", "em": Vector2(268.0, 262.0), "variante": 2 },
+			{ "tipo": "placa", "em": Vector2(282.0, 30.0), "variante": 0, "olhando": "oeste" },
+		] },
 ]
 
 # --- o estilo padrao ---------------------------------------------------------

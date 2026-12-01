@@ -189,6 +189,14 @@ const ZUMBIS_NA_RUA := [
 	Vector2(900.0, 512.0), Vector2(1150.0, 512.0), Vector2(1300.0, 512.0), Vector2(1250.0, 650.0),
 	Vector2(870.0, 690.0), Vector2(1012.0, 606.0), Vector2(1250.0, 420.0), Vector2(1255.0, 600.0),
 	Vector2(1040.0, 330.0), Vector2(960.0, 300.0), Vector2(640.0, 250.0), Vector2(1200.0, 330.0),
+	# O caminho a pe de casa ao Hospital (30/11/2026): ele corta por dentro das
+	# quadras, entre a avenida e o Campo, e nao passava a menos de 368 px de
+	# ponto nenhum - nos dias do hospital e da entrega a rua ficava vazia, e o
+	# Antonio diz que "a avenida ta um formigueiro". Seis pontos a uns 250 px
+	# do caminho, de um lado e do outro: a vista deles cruza o caminho, sem
+	# nenhum parado em cima dele. Todos fora do cerco do tutorial.
+	Vector2(1060.0, 572.0), Vector2(1012.0, 536.0), Vector2(975.0, 552.0),
+	Vector2(922.0, 510.0), Vector2(890.0, 485.0), Vector2(848.0, 480.0),
 ]
 
 ## As barreiras: muros, cercas e barricadas em linha (21/10/2026; as regras de
