@@ -14,6 +14,7 @@ const Mapa := preload("res://rua/mapa.gd")
 const Chao := preload("res://rua/chao_da_cidade.gd")
 const Construcao := preload("res://rua/construcao.gd")
 const Telhado := preload("res://rua/telhado.gd")
+const Portas := preload("res://rua/portas.gd")
 
 ## A faixa amarela tracejada vai no eixo de toda rua de mao dupla (desde
 ## 21/10/2026 sai do rua/chao_da_cidade.gd, nao de pontos a mao): rua mais
@@ -165,6 +166,11 @@ func _draw() -> void:
 		for piso in construcao.get("pisos_extras", []):
 			_piso_de_dentro(piso["tipo"], piso["rect"])
 		_pisos_dos_vaos(construcao)
+		# A entrada de cada predio no chao, e os batentes dos vaos de dentro
+		# (01/12/2026; rua/portas.gd).
+		Portas.no_chao(self, construcao)
+		for vao in Construcao.vaos_internos(construcao):
+			Portas.vao_de_dentro(self, vao)
 	_gastar_a_cidade()
 	_rebaixos()
 	for eixo in Chao.eixos():

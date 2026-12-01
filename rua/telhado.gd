@@ -23,6 +23,7 @@ extends Node2D
 
 const Construcao := preload("res://rua/construcao.gd")
 const Arquitetura := preload("res://rua/arquitetura.gd")
+const Portas := preload("res://rua/portas.gd")
 
 const MATERIAIS := {
 	"romana": preload("res://rua/arte/predios/telha-romana.png"),
@@ -37,7 +38,6 @@ const PAREDES := {
 	"tijolo": preload("res://rua/arte/predios/tijolo.png"),
 	"bloco": preload("res://rua/arte/predios/bloco.png"),
 }
-const PORTA_DE_CIMA := preload("res://rua/arte/predios/porta.png")
 
 ## A luz de cada agua, pela direcao para onde ela cai: o sol vem do sudoeste,
 ## e a agua norte e a leste ficam na sombra.
@@ -105,7 +105,6 @@ func _draw() -> void:
 	var topo := _topo(_principal)
 	for extra in _estilo.get("extras", []):
 		_extra(extra["tipo"], topo.position + topo.size * (extra["em"] as Vector2), topo, extra)
-	_porta_de_cima()
 	_nome(topo)
 
 ## A parte de cima de um volume: o volume menos a faixa da fachada.
@@ -489,32 +488,107 @@ func _janela(centro: Vector2, tamanho: Vector2, tipo: String, variante: int) -> 
 	draw_rect(r.grow(2.0), CONTORNO, false, 1.0)
 
 ## A porta vista de frente, no pe da fachada, com a soleira para fora.
+## Refeita em 01/12/2026 (Joao: "a porta, nao ta nem um pouco perceptivel"):
+## era uma folha fechada de 32 px num vao de 100. Agora e larga como o vao que
+## se atravessa, **aberta** - o escuro de dentro com as duas folhas viradas -,
+## com batente claro e a marquise em cima (rua/portas.gd conta a regra).
 func _porta_de_frente(pe: Vector2, alto: float, f: Dictionary) -> void:
-	var largura := 32.0
-	var r := Rect2(pe.x - largura / 2.0, pe.y - alto, largura, alto)
-	draw_rect(r.grow(2.0), CAIXILHO.darkened(0.2))
-	var comercio: bool = construcao["tipo"] not in ["casa", "casa_pequena", "mansao"]
 	if construcao["tipo"] == "igreja":
+		draw_rect(Rect2(pe.x - 16.0, pe.y - alto, 32.0, alto).grow(2.0), CAIXILHO.darkened(0.2))
 		_porta_de_igreja(pe, alto)
 		return
-	if comercio:
-		# Porta de aco de enrolar, meio levantada: o escuro de dentro embaixo.
-		r = Rect2(pe.x - 28.0, pe.y - alto, 56.0, alto)
-		draw_rect(r.grow(2.0), Color("5b5e60"))
-		draw_rect(r, Color("8b8f90"))
-		var y := r.position.y + 2.0
-		while y < r.end.y - alto * 0.35:
-			draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color("6c7072"), 1.0)
-			y += 3.0
-		draw_rect(Rect2(r.position.x, r.end.y - alto * 0.35, r.size.x, alto * 0.35), ESCURO)
+	var classe := Portas.classe_de(construcao)
+	var fechada: bool = construcao.get("selada", false)
+	var largura := 54.0 if classe == "casa" else 62.0
+	# Com marquise a porta e um pouco mais baixa: as duas cabem na fachada.
+	var com_marquise: bool = f.get("letreiro", "") == ""
+	if com_marquise:
+		alto = minf(alto, 38.0)
+	var r := Rect2(pe.x - largura / 2.0, pe.y - alto, largura, alto)
+	draw_rect(r.grow(3.0), Portas.BATENTE)
+	draw_rect(r, ESCURO)
+	if fechada:
+		draw_rect(r, Portas.MADEIRA_ESCURA)
+		draw_line(Vector2(pe.x, r.position.y), Vector2(pe.x, r.end.y), ESCURO, 1.0)
+		for k in 2:
+			var a := Vector2(r.position.x - 4.0, r.position.y + 9.0 + k * 14.0)
+			var b := Vector2(r.end.x + 4.0, r.position.y + 6.0 + k * 14.0 + (5.0 if k == 0 else -2.0))
+			draw_line(a, b, CONTORNO, 7.0)
+			draw_line(a, b, Color("9a7a52"), 5.0)
 	else:
-		draw_rect(r, MADEIRA)
-		draw_rect(Rect2(r.position + Vector2(4, 4), Vector2(largura - 8.0, alto * 0.4)), MADEIRA.darkened(0.2), false, 1.0)
-		draw_rect(Rect2(r.position + Vector2(4, alto * 0.52), Vector2(largura - 8.0, alto * 0.4)), MADEIRA.darkened(0.2), false, 1.0)
-		draw_rect(Rect2(Vector2(r.end.x - 7.0, r.get_center().y), Vector2(2, 2)), Color("c9b26a"))
-	draw_rect(r.grow(2.0), CONTORNO, false, 1.0)
-	draw_rect(Rect2(pe.x - largura * 0.8, pe.y, largura * 1.6, 4.0), Color("a9a59c"))
-	draw_rect(Rect2(pe.x - largura * 0.8, pe.y, largura * 1.6, 4.0), CONTORNO, false, 1.0)
+		# O que se ve la dentro: o piso no pe do vao e o resto no escuro.
+		draw_rect(Rect2(r.position.x, r.end.y - 7.0, r.size.x, 7.0), Color("3d362e"))
+		draw_rect(Rect2(r.position.x, r.end.y - 7.0, r.size.x, 1.0), Color("57503f"))
+		match classe:
+			"casa":
+				# As duas folhas de madeira abertas para dentro, em escorco.
+				for lado: float in [-1.0, 1.0]:
+					var x: float = r.position.x if lado < 0.0 else r.end.x
+					var folha := PackedVector2Array([Vector2(x, r.position.y), Vector2(x - lado * 11.0, r.position.y + 4.0),
+						Vector2(x - lado * 11.0, r.end.y - 3.0), Vector2(x, r.end.y)])
+					draw_colored_polygon(folha, Portas.MADEIRA if lado < 0.0 else Portas.MADEIRA.darkened(0.12))
+					draw_line(Vector2(x - lado * 5.0, r.position.y + 6.0), Vector2(x - lado * 5.0, r.end.y - 5.0), Portas.MADEIRA_ESCURA, 1.0)
+					draw_rect(Rect2(x - lado * 9.0 - 1.0, r.get_center().y, 2.0, 2.0), Color("c9b26a"))
+					_contorno(folha)
+			"galpao":
+				# O portao de correr, de chapa, aberto ate dois tercos.
+				var chapa := Rect2(r.position.x, r.position.y, r.size.x * 0.34, r.size.y)
+				draw_rect(chapa, Portas.CHAPA)
+				var xc := chapa.position.x + 4.0
+				while xc < chapa.end.x:
+					draw_line(Vector2(xc, chapa.position.y), Vector2(xc, chapa.end.y), Portas.CHAPA.darkened(0.2), 1.0)
+					xc += 5.0
+				draw_rect(chapa, CONTORNO, false, 1.0)
+			_:
+				# A porta de aco de enrolar, levantada: so a barra de cima.
+				var rolo := Rect2(r.position.x, r.position.y, r.size.x, alto * 0.28)
+				draw_rect(rolo, Color("8b8f90"))
+				var y := rolo.position.y + 2.0
+				while y < rolo.end.y:
+					draw_line(Vector2(rolo.position.x, y), Vector2(rolo.end.x, y), Color("6c7072"), 1.0)
+					y += 3.0
+				draw_rect(rolo, CONTORNO, false, 1.0)
+				# As duas folhas de vidro por tras, abertas.
+				for lado: float in [-1.0, 1.0]:
+					var x: float = r.position.x if lado < 0.0 else r.end.x
+					var vidro := Rect2(minf(x, x - lado * 9.0), rolo.end.y, 9.0, r.end.y - rolo.end.y)
+					draw_rect(vidro, Portas.VIDRO)
+					draw_line(vidro.position + Vector2(2.0, vidro.size.y - 3.0), vidro.position + Vector2(7.0, 3.0), Color(1, 1, 1, 0.2), 1.0)
+					draw_rect(vidro, Portas.ALUMINIO, false, 1.0)
+	draw_rect(r.grow(3.0), CONTORNO, false, 1.0)
+	draw_rect(r, CONTORNO, false, 1.0)
+	# A soleira de pedra, para fora.
+	var soleira := Rect2(pe.x - largura * 0.5 - 8.0, pe.y, largura + 16.0, 4.0)
+	draw_rect(soleira, Portas.SOLEIRA)
+	draw_rect(soleira, CONTORNO, false, 1.0)
+	if not com_marquise:
+		return
+	# A marquise em cima da porta, com a sombra dela na parede.
+	var m := Rect2(pe.x - largura / 2.0 - 9.0, r.position.y - 11.0, largura + 18.0, 8.0)
+	draw_rect(Rect2(m.position.x + 3.0, m.end.y, m.size.x - 6.0, 3.0), Color(0, 0, 0, 0.3))
+	match classe:
+		"casa":
+			var t := _telhado_de(_principal)
+			var telha: Color = CUMEEIRA.get(t.get("material", "romana"), MADEIRA)
+			draw_rect(m, telha)
+			var xt := m.position.x + 4.0
+			while xt < m.end.x:
+				draw_line(Vector2(xt, m.position.y), Vector2(xt, m.end.y - 2.0), telha.darkened(0.25), 1.0)
+				xt += 5.0
+			draw_rect(Rect2(m.position.x, m.end.y - 2.0, m.size.x, 2.0), Portas.BATENTE)
+		"galpao":
+			draw_rect(m, Portas.CHAPA)
+			draw_rect(Rect2(m.position.x, m.end.y - 2.0, m.size.x, 2.0), Portas.CHAPA.lightened(0.3))
+		_:
+			var lona := Portas.lona_de(construcao)
+			var xl := m.position.x
+			var k := 0
+			while xl < m.end.x:
+				draw_rect(Rect2(xl, m.position.y, minf(8.0, m.end.x - xl), m.size.y), lona[0] if k % 2 == 0 else Portas.CREME)
+				xl += 8.0
+				k += 1
+			draw_rect(Rect2(m.position.x, m.end.y - 2.0, m.size.x, 2.0), lona[1])
+	draw_rect(m, CONTORNO, false, 1.0)
 
 ## Uma placa de letreiro: fundo, borda e o texto centrado.
 func _placa(centro: Vector2, texto: String, fundo: Color, letra: Color, corpo := 16) -> Rect2:
@@ -964,18 +1038,13 @@ func _saco(p: Vector2) -> void:
 	draw_line(r.position + Vector2(1, 1), Vector2(r.end.x - 1, r.position.y + 1), Color("c2b78f"), 1.0)
 	draw_rect(r, CONTORNO, false, 1.0)
 
-# --- a porta de cima e o nome ----------------------------------------------------
+# --- o nome ----------------------------------------------------------------------
 
-## A porta que nao olha para o sul fica atras do telhado: a marca dela vai na
-## beira do beiral, como sempre foi, para dar para achar a entrada.
-func _porta_de_cima() -> void:
-	if construcao["porta"] == "sul":
-		return
-	var centro := Construcao.porta_de(construcao)
-	var eixo := Construcao.eixo_da_fachada(construcao)
-	draw_set_transform(centro - Vector2(0.0, position.y), eixo.angle(), Vector2.ONE)
-	draw_texture(PORTA_DE_CIMA, -PORTA_DE_CIMA.get_size() / 2.0)
-	draw_set_transform(Vector2(0.0, -position.y))
+## A porta que nao olha para o sul fica atras do telhado. Ate 01/12/2026 a
+## marca dela era um sprite de 24 x 14 px desenhado aqui, na beira do beiral;
+## agora e a marquise, um no a parte (rua/marquise.gd, criado pelo
+## rua/telhados.gd), que fica transparente com o jogador embaixo e continua
+## la quando este telhado sai.
 
 ## O nome do predio no telhado (30/09/2026): o mapa veio de um desenho com
 ## rotulo em cada coisa. Predio com letreiro de verdade (o toldo da pizzaria)

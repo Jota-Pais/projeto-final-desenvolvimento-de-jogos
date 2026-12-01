@@ -11,8 +11,8 @@ extends Node2D
 ## de verdade e a fachada sul de frente, filho deste no e irmao do jogador no
 ## Y-sort: quem passa na frente de uma casa aparece na frente da fachada dela,
 ## e quem esta atras fica atras. Este no so cria os telhados e as coberturas
-## (rua/cobertura.gd: varanda, garagem, toldo) e esconde o telhado de quem
-## entrou. Antes era um no so, desenhando tudo por cima de tudo (`z_index = 1`).
+## (rua/cobertura.gd: varanda, garagem, toldo), a marquise de cada porta
+## (rua/marquise.gd) e esconde o telhado de quem entrou. Antes era um no so, desenhando tudo por cima de tudo (`z_index = 1`).
 ##
 ## A EntradaDeCasa continua vindo depois com `z_index = 2` no rua.tscn: a barra
 ## de E e o aviso da porta de casa nao podem sumir atras da varanda.
@@ -22,6 +22,7 @@ const Construcao := preload("res://rua/construcao.gd")
 const Arquitetura := preload("res://rua/arquitetura.gd")
 const Telhado := preload("res://rua/telhado.gd")
 const Cobertura := preload("res://rua/cobertura.gd")
+const Marquise := preload("res://rua/marquise.gd")
 const DetalhesDaRua := preload("res://rua/detalhes_da_rua.gd")
 const Fiacao := preload("res://rua/fiacao.gd")
 
@@ -43,6 +44,12 @@ func _ready() -> void:
 		add_child(telhado)
 		_telhados.append(telhado)
 		_cobrir(construcao)
+		# A marquise da porta que o telhado esconde (01/12/2026): a que olha
+		# para o sul tem a dela desenhada na fachada (rua/telhado.gd).
+		if construcao["porta"] != "sul":
+			var marquise := Marquise.new()
+			marquise.montar(construcao)
+			add_child(marquise)
 	_conferir()
 
 ## As coberturas de uma construcao: uma por recorte que pediu uma, e o toldo
