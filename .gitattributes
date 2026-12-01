@@ -1,0 +1,10 @@
+# O Godot grava estes arquivos em LF. Num .tscn, um CRLF dentro de texto de
+# varias linhas (o "Como se joga" do titulo, os botoes de modo) vira linha em
+# branco na tela, e o autocrlf do Windows punha CRLF em todo checkout.
+# .gd, .js e .md seguem o autocrlf de cada maquina.
+*.tscn text eol=lf
+*.tres text eol=lf
+*.import text eol=lf
+*.godot text eol=lf
+*.cfg text eol=lf
+*.uid text eol=lf

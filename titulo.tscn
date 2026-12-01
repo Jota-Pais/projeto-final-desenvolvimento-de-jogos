@@ -206,7 +206,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.847059, 0.796078, 0.713725, 1)
 theme_override_font_sizes/font_size = 15
 text = "WASD ou setas — andar     ·     Shift — correr     ·     C — agachar     ·     E (segurar) — vasculhar, pegar, entrar em casa
-mouse — mirar     ·     scroll — arma, pedra ou garrafa     ·     botão esquerdo — usar o que está na mão
+botão direito (segurar) — mirar     ·     botão esquerdo — usar o que está na mão     ·     scroll — arma, pedra ou garrafa
 Tab — mochila     ·     M — mapa     ·     Q — trocar de arma     ·     Esc — pausa
 
 O dia começa com você na calçada, em frente à sua casa, e tem 420 segundos de luz.
