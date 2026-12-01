@@ -260,6 +260,14 @@ func _melancia(p: Vector2) -> void:
 ##    o bote quase sem parar no ultimo. As correntes, desenhadas aqui da ponta
 ##    da parede ao pulso, esticam junto;
 ##  - **treme**, do terceiro degrau em diante.
+##
+## **Entre um quadro e outro ela nao fica parada (01/12/2026, rodada 2).** Na
+## sequencia de quadros os primeiros degraus pareciam foto: entre um puxao e
+## outro (9 a 11 s) so havia a troca de um pixel do folego e a piscada. Por
+## cima dos quadros entram dois movimentos continuos, feitos aqui: **o corpo
+## cresce um nada a partir dos joelhos** no ritmo do folego (`RESPIRO`), e
+## **ela balanca devagar para os lados** (`BALANCO`), como quem se segura
+## acordada. Os dois encolhem ou aceleram com o degrau; o tremor vem por cima.
 const FOLHA_DELA := "res://casa/arte/ela.png"
 const DADOS_DELA := "res://casa/arte/ela.json"
 
@@ -272,6 +280,11 @@ const PUXA_A_CADA := [11.0, 9.0, 6.5, 4.5, 3.0, 1.9]
 const PUXA_POR := [0.5, 0.5, 0.6, 0.7, 0.8, 0.9]
 const PISCA_A_CADA := [3.7, 4.3, 5.1, 2.3, 1.7, 1.3]
 const TREMOR := [0.0, 0.0, 0.25, 0.4, 0.6, 0.9]
+## Quanto o corpo cresce no auge do folego (fracao da altura), quanto ela
+## balanca para cada lado (unidades da tela) e de quanto em quanto tempo.
+const RESPIRO := [0.012, 0.012, 0.013, 0.015, 0.017, 0.02]
+const BALANCO := [0.45, 0.5, 0.6, 0.7, 0.6, 0.5]
+const BALANCO_A_CADA := [6.5, 6.0, 5.2, 4.4, 3.6, 2.8]
 ## Quanto a corrente cai no meio quando esta frouxa (unidades da tela).
 const BARRIGA_DA_CORRENTE := 7.0
 
@@ -347,15 +360,22 @@ func _no_quarto() -> void:
 	if TREMOR[estagio] > 0.0:
 		var passo := floorf(_t * 13.0)
 		origem += Vector2(_h(passo, 1.0, 70) - 0.5, (_h(passo, 2.0, 71) - 0.5) * 0.5) * 2.0 * TREMOR[estagio]
+	# O balanco: devagar, para os lados, com os joelhos no lugar (quem balanca
+	# e o corpo; a base quase nao sai de onde esta).
+	origem.x += sin(_t * TAU / BALANCO_A_CADA[estagio]) * BALANCO[estagio]
+	# O folego: o corpo cresce a partir dos joelhos e volta, sem degrau.
+	var folego := 0.5 - 0.5 * cos(TAU * fposmod(_t_no_quarto, FOLEGO[estagio]) / FOLEGO[estagio])
+	var estica: float = 1.0 + RESPIRO[estagio] * folego
+	var topo := origem.y - float(altura) * px * (estica - 1.0)
 	_poli(Array(_elipse(Comodos.PES_DELA + Vector2(0, 1), 30, 4.5)), Color(0, 0, 0, 0.4))
 	# As correntes vem primeiro: da ponta da parede ao pulso, por tras dela.
 	# Esticadas nos quadros de puxar, com barriga no resto do tempo.
 	var frouxa := 0.0 if quadro == 7 else (0.25 if quadro == 6 else 1.0)
 	var pulsos: Array = _dados_dela["pulsos"][estagio][quadro]
 	for i in (2 if correntes else 0):
-		var pulso := origem + (Vector2(float(pulsos[i][0]), float(pulsos[i][1])) + Vector2(0.5, 0.5)) * px
+		var pulso := Vector2(origem.x, topo) + (Vector2(float(pulsos[i][0]), float(pulsos[i][1]) * estica) + Vector2(0.5, 0.5)) * px
 		_corrente(Comodos.PONTAS_NA_PAREDE[i], pulso, frouxa)
-	draw_texture_rect_region(_folha_dela, Rect2(origem, Vector2(largura, altura) * px),
+	draw_texture_rect_region(_folha_dela, Rect2(Vector2(origem.x, topo), Vector2(largura, float(altura) * estica) * px),
 		Rect2(quadro * largura, estagio * altura, largura, altura))
 
 ## Uma corrente de elos de `de` ate `ate`, em blocos do tamanho do pixel da
