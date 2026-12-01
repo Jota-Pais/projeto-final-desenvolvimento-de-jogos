@@ -287,15 +287,27 @@ func _manha() -> void:
 			_avisar(Falas.AVISOS["saida"])
 	elif int(avisos[chave]) != Travessia.dia:
 		var vez := int(avisos.get("de_novo", 0))
-		_radio(Falas.DE_NOVO[mini(vez, Falas.DE_NOVO.size() - 1)])
+		var fala: Array = Falas.DE_NOVO[mini(vez, Falas.DE_NOVO.size() - 1)]
+		# O doutor so fala com ele depois do hospital (01/12/2026, quando a
+		# transmissao saiu da primeira noite): antes disso a manha repetida e
+		# sempre a do Antonio.
+		if not _conhece_o_doutor() and (fala[0] as Array)[0] == Falas.QUEM_E_O_DOUTOR:
+			fala = Falas.DE_NOVO[0]
+		_radio(fala)
 		avisos["de_novo"] = vez + 1
-	if Travessia.dias_restantes() <= 2:
+	# O aviso do prazo e do doutor ("pelo que voce me contou da sua moca"): so
+	# faz sentido para quem ja conversou com ele.
+	if Travessia.dias_restantes() <= 2 and _conhece_o_doutor():
 		_radio_uma_vez("prazo_curto", Falas.PRAZO_CURTO)
 	# A Doze chega na manha da cachaca, depois da fala que a anuncia.
 	if _missao == "cachaca" and not avisos.has("doze"):
 		avisos["doze"] = true
 		Travessia.ganhar_arma(ARMA_DO_ZE, CARTUCHOS_DA_DOZE)
 		_avisar(Falas.AVISOS["doze"])
+
+## Ele ja conversou com o doutor: a missao de hoje vem depois da do hospital.
+func _conhece_o_doutor() -> bool:
+	return Travessia.MISSOES.find(_missao) > Travessia.MISSOES.find("hospital")
 
 ## A tarde vai longe e a missao do dia nao fechou: o radio manda olhar a hora,
 ## uma vez por dia. Quem ja esta levando o item para casa nao precisa ouvir.

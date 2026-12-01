@@ -81,8 +81,8 @@ missão fechada na rua mostra **"Missão cumprida"**; e o rádio dá um chiado
 antes de falar.
 
 Dentro de casa é **só mouse**: o que dá para usar acende quando o mouse passa, e
-clicar numa porta leva ao cômodo dela. As bolinhas do canto são a energia da
-noite — examinar ela gasta uma, e mais nada gasta. O sofá encerra a noite.
+clicar numa porta leva ao cômodo dela. Na primeira noite é preciso ver a
+Letícia no quarto antes de dormir. O sofá encerra a noite.
 
 ## O que existe hoje
 
@@ -164,13 +164,11 @@ noite — examinar ela gasta uma, e mais nada gasta. O sofá encerra a noite.
   jogador; missão fechada na rua mostra a faixa "Missão cumprida"; a cura
   mostra a faixa dela; arma nova toca o engatilhar. O rádio chia antes de
   falar. O `Esc` abre **a pausa** (`pausa.gd`), na rua e na casa, com volume e
-  o "Como se joga" do título. Os cantos de baixo da HUD são colunas que quebram
-  a linha, e a caixa de fala começa depois delas: nada fica por baixo dela. Os
-  três sons novos são **marcadores sintetizados**, como os do arremesso, e
-  ninguém os ouviu ainda.
+  o "Como se joga" do título. Os três sons novos são **marcadores
+  sintetizados**, como os do arremesso, e ninguém os ouviu ainda.
 - **Os lugares das missões são marcos** (30/11/2026): a campanha manda o
   jogador a cinco prédios fora da região do tutorial, e cada um se reconhece de
-  longe — só por fora e só de enfeite, sem planta nem móvel mexidos
+  longe, por fora (por dentro eles foram mobiliados em 01/12/2026, mais abaixo)
   (`rua/arquitetura.gd`). O **Hospital** é de tijolo, três andares de janelas
   em fileira, letreiro com cruz vermelha, cruz pintada na laje do lado da
   entrada e letreiros em pé no telhado; a **Farmácia**, branca de barrado
@@ -180,20 +178,89 @@ noite — examinar ela gasta uma, e mais nada gasta. O sofá encerra a noite.
   mesas, guarda-sóis, engradados e garrafas no pátio; e o **Vendedor de
   melancia** tem a banca de lona listrada com as melancias empilhadas, a placa
   com seta na calçada e "MELANCIA" na fachada e no telhado.
+- **A interface da rua é desenhada** (01/12/2026, pedido do João jogando:
+  "quero uma hud muito mais bonita e visual, e mesma coisa com o inventário").
+  `rua/hud.gd` desenha o dia com um marcador por dia do prazo, a luz do dia
+  como trilha do sol à lua, os três ingredientes da cura em slots, o objetivo
+  numa placa que pula quando muda, a vida em barra (com rastro e tremor no
+  golpe) e a mão em três slots — a arma com o sprite e as balas contadas, a
+  pedra e a garrafa. A mochila aberta (`rua/tela_da_mochila.gd`, `Tab`) mostra
+  os itens de missão em slots, o cinto e a ficha do que está escolhido. **A
+  fala de rádio** (`rua/caixa_de_fala.gd`) tem cor própria, aba "RÁDIO" com
+  equalizador e retrato em visor. O traço comum está em `rua/interface.gd` e
+  os 22 ícones em `rua/arte/hud/icones.png`, desenhados por
+  `design/desenhar_hud.js`. Os Labels antigos da HUD continuam na cena com o
+  texto de antes, invisíveis: as ferramentas de conferência leem.
+- **A porta de cada prédio** (01/12/2026: "a porta, não tá nem um pouco
+  perceptível, nem de dentro ou de fora"). Toda entrada fala a mesma língua, em
+  três camadas. **No chão** (`rua/portas.gd`, desenhado pelo
+  `rua/detalhes_da_rua.gd`): a calçada de entrada e o capacho do lado de fora,
+  a soleira clara no vão, os batentes e, do lado de dentro, as duas folhas
+  abertas e o claro do dia entrando; os vãos entre cômodos ganham batente
+  também. **Em cima** (`rua/marquise.gd`, um nó por prédio): a marquise sobre a
+  porta que o telhado esconde — alpendre de telha na casa, lona listrada no
+  comércio, chapa no galpão —, que fica transparente com o jogador embaixo.
+  **Na fachada sul** (`rua/telhado.gd`): a porta de frente, aberta, com batente
+  claro e marquise. A porta da sua casa (`rua/entrada_de_casa.gd`) é a única
+  com luz acesa: o claro âmbar em leque, as arandelas, a placa "SUA CASA" e,
+  com você na porta, a tecla E desenhada. A casa selada do Antônio não tem
+  nada disso. É só desenho: colisão, largura do vão e navegação não mudaram.
+- **Os lugares das missões por dentro** (01/12/2026: "o interno da farmácia é
+  só um galpão gigante sem nada e esses itens não tão numa posição certa"). A
+  Farmácia, o Hospital, a Igreja, o Bar do Zé e o barraco do vendedor de
+  melancia têm mobília escrita à mão em `rua/arquitetura.gd`, como os prédios
+  da região do tutorial: a farmácia com balcão de atendimento, gôndolas, caixa
+  e depósito; o hospital com recepção, enfermaria e sala de curativos; o bar
+  com o balcão e a sinuca; a igreja com os bancos e o confessionário. O que a
+  campanha põe em cada um (a maca da Vassília e o doutor, o Zé, os fiéis e a
+  pia) tem lugar guardado, anotado no comentário de cada prédio. Os enfeites
+  são por regra (`rua/enfeite.gd`), e a prateleira, o arquivo e a maca foram
+  redesenhados de frente por `design/desenhar_mobilia.js`. Móvel de prédio com
+  porta a leste ou a oeste não gira mais: mostra o lado. **A geladeira do
+  salão da Cover Pizzaria saiu.** A identidade dos móveis mudou
+  (`Mapa.IMPRESSAO_ESPERADA`, versão 11 do mapa).
+- **A arma na mão tem postura** (01/12/2026: "ela só tá grudada na mão dele
+  sem nenhuma física ou lógica"). As oito armas foram redesenhadas maiores
+  (`design/desenhar_armas.js`; a pistola tem 18 px, o fuzil 46) e a ficha em
+  `rua/arma.gd` diz, em pixel do desenho, onde ficam a mão, o apoio da outra
+  mão, a boca do cano e a janela do estojo. Andando, a arma vai **baixa**, de
+  cano para o chão; **mirando** — botão direito segurado, ou o tiro e meio
+  segundo depois dele — ela sobe para o peito e segue o mouse de forma
+  contínua. O `rua/bracos.gd` desenha os braços do ombro até a empunhadura
+  (uma mão na curta, duas na longa) e a arma fica na mão do lado para onde
+  aponta. O tiro tem **mola**: a arma recua e o cano sobe na hora,
+  proporcional ao `coice` da ficha, e voltam amortecidos; trocar de arma (`Q`)
+  tem gesto. Nada disso muda regra: de onde o tiro sai, dano, alcance e
+  estrondo são os de antes. **Números de postura e de mola são proposta.**
+- **Nada do que entrou em 01/12/2026 foi jogado antes de entrar**: HUD,
+  portas, interiores, arma, casa e música foram conferidos por foto parada e
+  pelas ferramentas de conferência. Animação, ritmo e som são proposta.
 - **A casa** (`casa/casa.tscn`): ponto e clique em primeira pessoa no molde de
   *No, I'm Not a Human*, **em cima das fotos que a equipe tirou e pixelou**
   (16/10/2026) — entrada, sala (vista da TV e vista do sofá, virando entre
   elas), corredor, cozinha e quarto; sem porão. Ela fica presa no quarto,
   acorrentada à cabeceira, e ele dorme no sofá. A noite abre dizendo o que
-  entrou pela porta, ou o que ficou na rua; na noite em que o tutorial acaba, o
-  rádio pega sozinho a **transmissão do doutor**, que é o que manda o jogador
-  ao hospital. O rádio muda com o ponto da campanha, a TV tem um boletim por
-  dia, a foto tem legenda, a **bancada da cozinha mostra os ingredientes** que
-  já chegaram (no texto e no desenho), e com a cura em casa o quarto oferece
-  dá-la. O exame dela, parte por parte, com o close recortado, é o que gasta
-  energia. Todo o texto está em `casa/falas_da_casa.gd`, escrito como versão
-  final a pedido do João, para ele ajustar. **Os 3 de energia são proposta**, e
-  o desenho dela no quarto ainda é o provisório, feito em código.
+  entrou pela porta, ou o que ficou na rua. **A primeira noite é da Letícia**
+  (01/12/2026, João: "o diálogo da cura não deveria vir no primeiro dia, o
+  jogador nem teve o choque de ver a situação da namorada ainda"): a abertura
+  leva ao quarto, a primeira visita tem texto próprio e o sofá não deixa
+  dormir sem vê-la. **A transmissão do doutor** só toca na noite em que a
+  missão da farmácia fecha, véspera do hospital, num **painel de rádio**
+  próprio (`casa/painel_do_radio.gd`: retrato, selo, onda, texto com voz), o
+  mesmo do rádio clicado. O rádio muda com o ponto da campanha, a TV tem um
+  boletim por dia, a foto tem legenda, a **bancada da cozinha mostra os
+  ingredientes** que já chegaram, e com a cura em casa o quarto oferece dá-la.
+  **Saíram o exame por parte do corpo e a energia da noite** (01/12/2026:
+  "tira essa mecânica de examinar"): o estado dela está no desenho e num texto
+  ao entrar no quarto (`casa/ela.gd`), e clicar nela oferece "falar com ela".
+  **Ela e o quarto têm 6 degraus** e pioram nos dias 2, 4, 6, 8 e 10: ela é a
+  folha `casa/arte/ela.png` (88 × 128 por quadro, 8 quadros por degrau, de
+  `design/desenhar_ela.js`), animada em `casa/desenho.gd` — vira o rosto para
+  quem entra, respira, pisca, treme e puxa as correntes, cada vez mais; o
+  quarto é `casa/arte/quarto_0…5.png`, de `design/sujar_quarto.js`, da cama
+  feita ao quarto destruído. Todo o texto está em `casa/falas_da_casa.gd`,
+  escrito como versão final a pedido do João, para ele ajustar. Desenhos por
+  regra, ritmo e textos são proposta.
 - **O áudio entrou** (20/10/2026), com os sons da pasta `sons` do Drive da
   equipe: música no menu, tiro de cada arma, estojo, impacto, clique sem bala,
   engatilhar ao trocar (`Q`), passos (na rua e no piso de dentro), ambiente
@@ -390,7 +457,7 @@ O layout do mapa é **dado, não cena**: não existe `mapa.tscn`.
 | `rua/zumbi.gd` | **os tipos** (30/11/2026): `TIPOS` é a tabela dos cinco — comum, podre, corredor, vigia, parrudo —, com vida, dano, velocidades, vista, chamado, escala e tinta, e **é onde se mexe nos números**; `MISTURA_POR_DIA` é a fração de cada tipo em cada dia, o botão da dificuldade; `tipo_sorteado(semente, dia)` tira um tipo dela, `ser(tipo)` veste o zumbi do tipo, e `ameaca_do_tipo` dá o peso que as ferramentas somam. E o zumbi em si: visão em cone cortada por parede — e pela cobertura baixa quando o jogador está agachado, no que ele vê e no cone desenhado (24 raios, medidos só para quem está perto da tela) —, chamado de horda, toque que interrompe; a vida dele, o tiro que fere e o que derruba (corpo no chão, que se vasculha: o que estiver no `inventario` sai dali); o **posto** (`guardar`): o zumbi que o tutorial e a campanha põem parado olhando para um lado, até te ver ou ouvir; e `vestir(nome)` (30/11/2026): o avental e o nome em cima da cabeça do Zé, o único zumbi com nome |
 | `rua/boneco.gd` | **a arte entrando**: lê a folha PNG + JSON que o PixelLab exporta e vira `AnimatedSprite2D`, uma animação por ação e direção (`andar_sul`, `vagar_noroeste`…), pé na caixa de colisão, escala 0,5 (20/10/2026: jogador e zumbi com metade do tamanho e da velocidade, câmera com zoom 2 — na tela o boneco fica como antes e o mundo, duas vezes maior). `mostrar()` para o que repete, `tocar()` para o que acontece uma vez (`atirar`, `dano`, `morrer`) — e devolve `false` se a folha não tem, para o código mostrar uma versão de graça. O jogador e o zumbi têm um |
 | `rua/arte/<quem>/` | a folha de sprites de cada personagem, como o PixelLab exporta (PNG + JSON de layout): jogador com `andar`; zumbi com `vagar`, `toque` (ataque, 8 direções) e `morrer` (só no sul — o último quadro serve de morto no chão para as outras). **Gerada — não editar à mão**: retoque é no servidor |
-| `rua/arte/armas/` | um PNG por arma (de 12 × 7 a 30 × 9 px), desenhado à mão em texto por `design/desenhar_armas.js`; trocável, mantendo o pixel do cabo da ficha |
+| `rua/arte/armas/` | um PNG por arma (de 17 × 10 a 46 × 11 px desde 01/12/2026), desenhado à mão em texto por `design/desenhar_armas.js`; trocável, mantendo o pixel do cabo da ficha |
 | `rua/chao.gd` | **o chão em tiles** (14/10): lê o raster dos vértices (`rua/chao_tracado.png` + `.json`) e os tilesets Wang de `rua/arte/chao/`, escolhe o tile de cada célula pelos quatro cantos e pinta o TileMap inteiro ao abrir, em menos de um segundo. Vem antes do Cenario na cena, que por isso não pinta mais os polígonos do chão |
 | `rua/chao_tracado.png` + `.json` | a classe de chão de cada vértice da grade de 32 px, gerada por `design/rasterizar_chao.js` a partir do mapa traçado. **Gerado — rodar de novo quando o desenho do mapa mudar** |
 | `rua/arte/chao/` | os oito tilesets do chão, gerados no PixelLab (PNG 4×4 + JSON com `bounding_box` e `corners`) e retocados na paleta de fim do mundo, listados em `tilesets.json`; `paleta.json` é o retoque (tabelas por terreno mais a regra geral), para o próximo tileset sair igual |
@@ -420,20 +487,24 @@ O layout do mapa é **dado, não cena**: não existe `mapa.tscn`.
 | `rua/camadas.gd` | as camadas de colisão: o que barra o corpo, o que barra a vista do zumbi e o que barra o tiro — grade e alambrado seguram só o corpo; tábua e zinco tapam a vista, mas a bala atravessa. A **cobertura baixa** (carro, entulho, sacos de areia) só esconde quem está agachado atrás dela: eu me escondo, quem eu vejo não |
 | `rua/relogio.gd` | a luz do dia, o custo do vasculho e a noite |
 | `rua/mochila.gd` | os itens de missão que você carrega (`itens`, `guardar`, `tem`, `tirar`, `largar`), as balas indo para o cinto e a pedra e a garrafa para a mão, e o que atravessa o fim do dia: pela porta, entrega ao `Travessia.receber`; de outro jeito, fica na rua |
-| `rua/tela_da_mochila.gd` | a tela do `Tab`, com o mundo rodando atrás: os itens pelo nome, o cinto com as armas ganhas e as balas; `W`/`S` escolhem, `E` larga no chão |
+| `rua/tela_da_mochila.gd` | a tela do `Tab`, com o mundo rodando atrás, em slots desde 01/12/2026: os itens de missão, o cinto com as armas ganhas, as balas por calibre, a pedra e a garrafa, a ficha do que está escolhido (com barras de dano, alcance e barulho para arma) e a faixa da receita do doutor quando ela já é conhecida; `W`/`S` ou `A`/`D` escolhem, `E` larga o item da mochila; com o rádio falando, o painel sobe para caber acima dele |
 | `rua/tela_do_mapa.gd` | **o mapa do `M`** (21/10/2026): o desenho simples da cidade (rua, calçada, grama, prédio, muro) com neblina no que nunca passou na tela, enquadrando o que já se viu; marca você, a sua casa, os nomes dos lugares vistos e o objetivo de quem estiver rodando, o tutorial ou a campanha. O mundo roda atrás, como na mochila. É também quem marca o visto, a cada quadro, pelo que a câmera mostra |
 | `rua/mapa_visto.gd` | a grade do que já se viu (célula de 32 px), guardada em `Travessia.mapa_visto`: atravessa os dias e zera na partida nova; já no formato da textura da neblina |
 | `rua/mao.gd` | **a mão** (21/10/2026): o scroll troca o que está na mão (`Travessia.na_mao`) e o botão esquerdo usa; com a pedra ou a garrafa, segurar carrega a distância até o limite e desenha a mira (o arco, o alvo e até onde o barulho chama), e soltar joga. Carregando a melancia (`jogador.carregando_peso`), a mão fica vazia e não usa nada |
 | `rua/arremessado.gd` | a pedra ou a garrafa no ar e onde ela cai: o barulho chama todo zumbi perto (`foi_chamado`, o mesmo do tiro); a garrafa chama de mais longe e deixa cacos |
-| `rua/bracos.gd` | **as mãos** (21/10/2026): a arma vai na mão que o desenho do boneco já tem — porte baixo, apontada para onde ele olha, balançando com o braço quando ele anda —, com o punho por cima do cabo e, nas armas longas, a outra mão no guarda-mão quando ela não aparece no desenho; segura a pedra e a garrafa, e ergue a mão para trás do ombro mirando o arremesso. Nada de braço desenhado do quadril até a arma: com as mãos do desenho na tela, viraria mão sobrando |
+| `rua/bracos.gd` | **os braços e a arma na mão** (refeito em 01/12/2026): dois ossos com cotovelo do ombro até a empunhadura, uma mão na arma curta e duas na longa (a de apoio no guarda-mão); a arma fica na mão do lado para onde aponta, espelha para a esquerda e vai para trás do corpo ao mirar para cima. A mão de cada quadro da folha continua vindo de `rua/arte/jogador/maos.json` |
 | `design/assentar_os_pes.js` | desce os quadros das animações do PixelLab até o pé bater no pé da rotação parada da mesma direção (os modelos de animação redesenham o boneco mais alto): `node design/assentar_os_pes.js <folha.json> agachado:por-quadro agachado_andando`. Rodar depois de juntar animação nova |
 | `design/achar_as_maos.js` | acha a mão do jogador em cada quadro da folha (a mancha de pele abaixo do pescoço) e grava `rua/arte/jogador/maos.json`, que o `bracos.gd` lê: `node design/achar_as_maos.js rua/arte/jogador/Jogador_rua-Idle.json`. Rodar de novo quando a folha mudar |
 | `design/sintetizar_arremesso.js` | os sons do arremesso (o assobio, a pedra no chão, a garrafa quebrando) sintetizados por regra em `som/arremesso/` — marcadores até a equipe de som trocar pelo arquivo de verdade |
 | `design/sintetizar_retorno.js` | os sons do retorno ao jogador, sintetizados por regra em `som/retorno/` (`achou`, `missao`, `radio`): notas graves, sem brilho, no clima do jogo. Marcadores, como os do arremesso — trocar é substituir o `.wav`. `node design/sintetizar_retorno.js som/retorno`, sem dependência |
 | `design/sintetizar_musica.js` | a música do jogo, sintetizada por regra em `som/musica/`: o mesmo tema de dezesseis compassos em quatro arranjos (`abertura`, `rua`, `casa`, `vitoria`), cada um rendido em círculo para o loop fechar sem costura e gravado com o loop dentro do `.wav`. Marcadores — trocar é pôr um arquivo com o mesmo nome (um `.mp3` ao lado ganha do `.wav`). `node design/sintetizar_musica.js som/musica`, sem dependência |
-| `rua/arma.gd` | a arma na mão: a ficha das oito (dano em unidade de vida, projéteis, espera, automática ou não, alcance, estrondo, desenho), o sprite apontado para onde ele olha, o tiro, o coice e o estrondo chamando a horda; `Q` troca entre as armas de `Travessia.armas` (`proxima_arma`), e com uma só não faz nada |
-| `rua/hud.gd` | a HUD nos três cantos: em cima, o dia, o prazo, a hora e, da missão da água benta em diante, quantos ingredientes já estão em casa (ou onde a cura está); embaixo à esquerda, a vida, a arma, as balas e a pista do `Q` quando há outra arma; embaixo à direita, o que a mochila carrega, pelo nome. Os dois cantos de baixo são colunas de 240 px (`rua/hud.tscn`) que quebram a linha: a caixa de fala começa depois delas, e nenhum texto fica por baixo dela |
-| `rua/caixa_de_fala.gd` | **a caixa de fala** (20/10/2026): toda fala sai numa caixa embaixo da tela, com nome, retrato e o texto sendo escrito. `falar()` é de perto — o jogo para e o E avança —; `pelo_radio()` não para o jogo, e as linhas passam sozinhas. O texto das falas é da narrativa: quem chama manda as linhas e a voz (a de cada personagem em `VOZES`, em `rua/falas_do_tutorial.gd` e `rua/falas_da_campanha.gd`), que toca enquanto a linha é escrita. Maior desde 21/10/2026, a pedido do João. **O rádio chia antes de falar** (30/11/2026): um chiado curto (`som/retorno/radio`) quando ele começa, não a cada fala emendada nem na fala de perto, e a escrita e a voz esperam por ele. Com a pausa aberta, a caixa espera: a linha não é escrita e o `E` não avança. Está na rua, escondida até alguém falar |
+| `design/desenhar_hud.js` | os 22 ícones da interface da rua (coração, bala, pedra, garrafa, sol, lua, os ingredientes, a mochila, o mapa...) desenhados em pixel por regra e gravados em `rua/arte/hud/icones.png`: `node design/desenhar_hud.js rua/arte/hud`, sem dependência |
+| `design/desenhar_mobilia.js` | redesenha por regra, de frente, os móveis de vasculho que destoavam (`prateleira`, `arquivo`, `maca`) em `rua/arte/objetos/`: `node design/desenhar_mobilia.js rua/arte/objetos`, sem dependência |
+| `design/desenhar_ela.js` | desenha a Letícia por regra, degrau a degrau (pele, olhos, boca, veias, cabelo, camisola, curativo e postura), e grava a folha `casa/arte/ela.png` com `ela.json`: 88 × 128 por quadro, 8 quadros por degrau, 6 degraus. Sem dependência |
+| `rua/arma.gd` | a arma na mão: a ficha das oito (dano em unidade de vida, projéteis, espera, automática ou não, alcance, estrondo, desenho), o sprite apontado para onde ele olha, o tiro, o coice e o estrondo chamando a horda; `Q` troca entre as armas de `Travessia.armas` (`proxima_arma`), e com uma só não faz nada **Desde 01/12/2026**: a ficha diz, em pixel do desenho, onde ficam a `mao`, o `apoio` (só as longas), a `boca` e a `janela` do estojo; a arma tem duas posturas (baixa andando; erguida e seguindo o mouse, com ângulo suavizado, enquanto mira — botão direito ou o tiro e meio segundo depois dele), coice de mola proporcional ao `coice` e gesto de troca. |
+| `rua/hud.gd` | a HUD da rua, **desenhada** desde 01/12/2026: no topo, o dia com um marcador por dia do prazo, a luz do dia como trilha do sol à lua (pisca perto de anoitecer; de noite vira o avanço da noite) e os três ingredientes em slots, depois de a receita ser conhecida; a placa do objetivo, que pula quando muda, e a do aviso; embaixo à esquerda, a vida em barra, a arma com o sprite e as balas contadas, e a pedra e a garrafa em slots; embaixo à direita, a mochila e o mapa como botões com a tecla desenhada e o item de missão carregado. Lê o texto dos Labels de objetivo e aviso do tutorial e da campanha e os apaga pela transparência; os Labels antigos (`Topo`, `Esquerda`, `Direita`) seguem na cena, invisíveis, porque as ferramentas de conferência leem |
+| `rua/interface.gd` | o traço comum da interface da rua (01/12/2026): painel, slot, tecla desenhada, barra e os ícones de `rua/arte/hud/icones.png` (22, desenhados por `design/desenhar_hud.js`), usados pela HUD, pela mochila, pela caixa de fala e pelo retorno |
+| `rua/caixa_de_fala.gd` | **a caixa de fala** (20/10/2026): toda fala sai numa caixa embaixo da tela, com nome, retrato e o texto sendo escrito. `falar()` é de perto — o jogo para e o E avança —; `pelo_radio()` não para o jogo, e as linhas passam sozinhas. O texto das falas é da narrativa: quem chama manda as linhas e a voz (a de cada personagem em `VOZES`, em `rua/falas_do_tutorial.gd` e `rua/falas_da_campanha.gd`), que toca enquanto a linha é escrita. Maior desde 21/10/2026, a pedido do João. **O rádio chia antes de falar** (30/11/2026): um chiado curto (`som/retorno/radio`) quando ele começa, não a cada fala emendada nem na fala de perto, e a escrita e a voz esperam por ele. Com a pausa aberta, a caixa espera: a linha não é escrita e o `E` não avança. Está na rua, escondida até alguém falar **Desde 01/12/2026 a fala de rádio tem painel próprio**: cor só dela, aba "RÁDIO" com equalizador que mexe enquanto a voz fala, retrato com linhas de visor, barra do tempo da linha, contador de linhas e entrada animada; a fala de perto ganhou moldura âmbar e a tecla E desenhada. |
 | `rua/retorno.gd` | **o retorno ao jogador** (30/11/2026), o nó `Retorno` da rua. Só escuta, não muda regra: item de missão na mochila (o `guardou` dela) toca `retorno/achou` e sobe o nome por cima do jogador; `Travessia.missao_feita` virando `true` com a rua aberta mostra a faixa "Missão cumprida" com `retorno/missao`; a cura na mochila mostra a faixa dela; arma nova em `Travessia.armas` toca o engatilhar. Missão que fecha na porta de casa fica só com o som, e os ingredientes que saem de casa no dia da entrega não têm retorno |
 | `rua/tutorial.gd` | **o tutorial** (21/10/2026): quando cada etapa e cada fala acontece — a cena de abertura sob roteiro, o objetivo no alto da tela com a seta, os obstáculos do caminho (`OBSTACULOS`, zumbis de posto que puxam cada aula do rádio), o item do favor na geladeira da Cover Pizzaria, a chegada, a 9mm e o fim, que chama `Travessia.comecar_a_campanha()` e deixa o objetivo de voltar para casa. A etapa mora em `Travessia.tutorial` e atravessa os dias |
 | `rua/falas_do_tutorial.gd` | **o texto das falas do tutorial**, e só ele — e o nome do item do favor (pepperoni). É aqui que o texto do João entra: o roteiro da conversa dele já está, as aulas do caminho são proposta. O que o Antônio diz depois da 9mm é da campanha (`DEPOIS_DA_9MM`) |
@@ -446,6 +517,7 @@ O layout do mapa é **dado, não cena**: não existe `mapa.tscn`.
 | `rua/arte/antonio/` | a folha do Antônio na rua (`Antonio_rua-Idle`, parado em 8 direções, gerada no PixelLab) e o retrato de 64 px da caixa de fala |
 | `rua/arte/jogador/retrato.png` | o retrato do protagonista na caixa de fala (21/10/2026, assustado), gerado no PixelLab a partir do busto da rotação sul; a íris saiu cinza e foi pintada do verde da folha |
 | `rua/telhados.gd` | cria um telhado por construção e as coberturas, e esconde o telhado da construção em que você está |
+| `rua/marquise.gd` | a marquise sobre a porta de cada prédio (01/12/2026), um nó por prédio criado pelo `rua/telhados.gd`: alpendre de telha na casa, lona listrada no comércio, chapa no galpão; fica transparente com o jogador embaixo e continua lá quando o telhado some, marcando a saída vista de dentro |
 | `rua/telhado.gd` | **o telhado e a fachada de uma construção** (21/10/2026), na vista inclinada dos muros: telhado de duas águas, quatro águas, meia-água ou laje, com cumeeira, beiral e oitão; a fachada sul de frente, com a tinta, o barrado, as janelas por andar (grade, cortina, tábua, quebrada, chapa), a porta e o letreiro; e o que fica em cima (caixa d'água, antena, placa solar, chaminé, lona, buraco, mato). Desde 30/11/2026, o que os lugares das missões pediram: em cima, o `letreiro` em pé no telhado, a `cruz_no_piso` pintada na laje, a `cruz_luminosa` e a `torre_sineira`; na fachada, as janelas `vitral` e `vitrine`, a `rosacea` e a `cruz` no oitão, a porta de igreja, e o letreiro com posição, cores, corpo e símbolo — a janela que cairia debaixo dele não é desenhada. É um nó do Y-sort: quem passa na frente aparece na frente |
 | `rua/cobertura.gd` | a varanda, a garagem, a área de serviço, a lona e o pergolado em cima de um recorte da planta, e o toldo listrado da fachada; fica transparente com você embaixo |
 | `rua/arquitetura.gd` | **o estilo de cada prédio**: os da região do tutorial um por um (planta, telhado, fachada, extras, enfeites — a Cover Pizzaria com salão, cozinha e forno a lenha), e o resto do mapa por regra do tipo, com variação sorteada. **A mobília** dos prédios da região também mora aqui (21/10/2026): cada móvel no cômodo e na parede que fazem sentido (sala com sofá e TV, cozinha com geladeira e bancada, quarto com cama e cômoda, banheiro com parede e porta, as celas da Delegacia), com o piso de cada cômodo. Fora da região, os móveis ainda nascem pela regra antiga (`posicoes_de_movel`). **Os cinco lugares das missões** (30/11/2026) — Hospital, Farmácia, Igreja, Bar do Zé e Vendedor de melancia — também têm entrada própria em `PREDIOS`, mas **só com telhado, fachada, extras e enfeites**: sem recorte, mobília, parede nem piso, porque a campanha acha portas, cômodos e móveis em tempo de execução e a identidade dos móveis (`Mapa.IMPRESSAO_ESPERADA`) não pode mudar |
@@ -453,15 +525,17 @@ O layout do mapa é **dado, não cena**: não existe `mapa.tscn`.
 | `rua/arte/objetos/mobilia/` | os móveis gerados no PixelLab em 21/10/2026 (cama, sofá, rack com TV, mesa de jantar, pia com fogão, mesa da pizzaria, balcão, forno a lenha, bancada de massa, mesa de bar, guarda-sol, mesa da delegacia), de frente, como os móveis de vasculho; a chamada de cada um está no `arte-rua.md` |
 | `rua/enfeite.gd` | os enfeites desenhados por regra: mesa e cadeira de plástico, guarda-sol, cavalete, botijão, lenha, lixeira, varal, churrasqueira, poste, orelhão, mastro, e por dentro da pizzaria mesa de toalha xadrez, balcão, forno, bancada; e, para os lugares das missões (30/11/2026), a `banca_melancia` e o `altar` (com pegada) e as `melancias`, a `placa` e as `garrafas` (sem). Os que têm pegada são cobertura baixa e entram na navegação |
 | `rua/detalhes_da_rua.gd` | o chão com detalhe: no mapa inteiro, a faixa amarela no eixo de toda rua de mão dupla, o remendo, a rachadura, a mancha e o bueiro do asfalto, a lajota que falta e o mato na junta da calçada (mais perto do baldio) e o rebaixo do meio-fio na frente de cada portão; na região do tutorial, a faixa de pedestre, o lixo espalhado, o piso de cada recorte (lajota, deck, cimento, entulho) e onde ficam os postes (na calçada, a um palmo do meio-fio). Nos prédios com piso feito à mão, também o piso de dentro de cada cômodo e, desde 22/10/2026, o dos vãos das paredes de dentro (sem ele o vão mostrava o chão de base, escuro como a parede, e parecia parede) |
+| `rua/portas.gd` | a porta no chão (01/12/2026), desenhada pelo `rua/detalhes_da_rua.gd`: calçada de entrada e capacho fora, soleira clara e batentes no vão, as duas folhas abertas e o claro do dia dentro; batente nos vãos entre cômodos. Só desenho, sem colisão |
 | `rua/fiacao.gd` | os fios de poste em poste e os que descem para as casas, por cima de tudo |
 | `rua/entrada_de_casa.gd` | a porta da fachada da sua casa: sólida, e a única entrada. Segure `E` e o dia encerra |
-| `casa/casa.gd` | o modo Casa: a fala, o clique, a energia e as regras da noite (a cura em casa é vitória, o prazo acaba no último dia). Desde 30/11/2026, **a noite da campanha**: a abertura com o que entrou pela porta ou ficou na rua, a transmissão do doutor tocando sozinha na noite em que o tutorial acaba, o rádio por estado, a TV por dia, a bancada com os ingredientes, e "Dar a cura a ela" no quarto e no sofá. Só lê o `Travessia`; o texto não mora aqui |
+| `casa/casa.gd` | o modo Casa: a fala, o clique e as regras da noite (a cura em casa é vitória, o prazo acaba no último dia). **A noite da campanha**: a abertura com o que entrou pela porta ou ficou na rua; a primeira noite, em que é preciso ver a Letícia antes de dormir (`campanha_avisos["viu_ela"]`); a transmissão do doutor tocando sozinha na noite em que a missão da farmácia fecha; o rádio por estado, a TV por dia, a bancada com os ingredientes, o texto do estado dela ao entrar no quarto, "falar com ela" e "Dar a cura a ela". Desde 01/12/2026 não há exame nem energia. Só lê o `Travessia`; o texto não mora aqui |
+| `casa/painel_do_radio.gd` | o rádio da casa em destaque (01/12/2026): o cômodo escurece e sobe um painel largo com selo RÁDIO, retrato de quem fala, luz de recepção, onda animada e o texto escrito aos poucos com a voz do personagem; serve à transmissão do doutor e ao rádio clicado |
 | `casa/falas_da_casa.gd` | **o texto da casa**, e só ele (30/11/2026): a transmissão, o rádio em cada ponto da campanha, os boletins da TV, a foto, a geladeira, a bancada, o que voltou da rua, a cura. O comentário de cada constante diz quando ela aparece. Escrito como versão final a pedido do João, para ele ajustar |
 | `casa/comodos.gd` | **onde** fica cada coisa clicável em cada cômodo — dado, não cena, como o mapa da rua. O ponto da cozinha é a `bancada`, e `INGREDIENTES_NA_BANCADA` diz onde cada ingrediente é desenhado nela. Desde 21/10/2026 cada objeto tem o **contorno** da silhueta dele na foto (traçado em cima da foto e conferido com zoom), e é nele que o clique pega e o destaque acende; o porta-retratos tem duas partes, uma por moldura |
-| `casa/desenho.gd` | a foto de cada cômodo, como ela é, sem filtro, e o que vai por cima dela (olho mágico, rádio, TV ligada na tela medida da foto, os ingredientes que já chegaram à bancada — o frasco, a garrafa, a melancia —, ela no quarto), o destaque sob o mouse no contorno do objeto, a vista do olho mágico e os closes do exame. O contorno dela sai do próprio desenho (o alfa) |
+| `casa/desenho.gd` | a foto de cada cômodo, como ela é, sem filtro, e o que vai por cima dela (olho mágico, rádio, TV ligada na tela medida da foto, os ingredientes que já chegaram à bancada — o frasco, a garrafa, a melancia —, ela no quarto), o destaque sob o mouse no contorno do objeto e a vista do olho mágico. **Ela é animada aqui** (01/12/2026), a partir da folha `casa/arte/ela.png`: vira o rosto para quem entra, respira, pisca, treme e puxa as correntes, mais a cada degrau; o quarto troca de foto com o degrau (`casa/arte/quarto_0…5.png`). O contorno dela sai do próprio desenho (o alfa) |
 | `casa/arte/<cômodo>.png` | as fotos da casa, 1280 × 720. **Geradas — não editar à mão**: `node design/casa_fotos.js` corta de `design/casa-equipe/` (a altura do corte de cada uma está no script) |
-| `design/sujar_quarto.js` | a segunda camada do quarto macabro: escurece, mofo, sangue, arranhões e marcas de mão sobre `design/casa-equipe/quarto_colado.png` (a foto com as correntes e a cama do gerador já coladas) e amplia de volta para `quarto_macabro.png`. `node design/sujar_quarto.js`, depois `casa_fotos.js` |
-| `casa/ela.gd` | o estágio da transformação dela ao longo do prazo, e o laudo de cada parte do corpo. Quatro estágios, refeitos para os 10 dias: dias 1–3, 4–5, 6–8 e 9–10 — o último só aparece nas duas noites finais |
+| `design/sujar_quarto.js` | gera os seis degraus do quarto, `casa/arte/quarto_0.png` a `quarto_5.png`, a partir de `design/casa-equipe/quarto_colado.png`: da cama feita e sem sangue ao quarto destruído (escuro, mofo, sangue, arranhões e marcas de mão), com os do meio por regra |
+| `casa/ela.gd` | o degrau da transformação dela ao longo do prazo e o texto do estado de hoje. **Seis degraus** desde 01/12/2026: o dia 1 é o único em que ela ainda está bem, e ela piora nos dias 2, 4, 6, 8 e 10. O exame por parte do corpo saiu |
 | `titulo.tscn` + `titulo.gd` | **a cena principal, o menu**: Jogar (que abre a escolha entre campanha e hardcore), Como se joga e Sair, sobre a capa. O texto do "Como se joga" mora no `titulo.tscn` (a pausa lê o mesmo texto de lá), que **fica em LF no disco**: em CRLF o Label pula uma linha a cada linha (vale também para `fim_de_jogo.tscn` e `rua/hud.tscn`) |
 | `arte/titulo/` | a capa do menu (`capa.png`, 320 × 180 gerada no PixelLab, mostrada ×4) e a fonte do título, Creepster, com a licença OFL ao lado |
 | `cena_inicial/cena_inicial.tscn` + `.gd` | **a cena inicial** (21/10/2026), entre o título e a rua: seis quadros com a câmera andando devagar (o movimento de cada um em `QUADROS`), troca com fade (do 1 para o 2, fusão), tarjas e a caixa de texto embaixo. O texto de cada quadro (aprovado pelo João) e os sons, que são os de `som/`, estão em `QUADROS`; a fala do Fabiano sai com a voz do PP, a mesma do "Você" no jogo. Anda sozinha, no tempo de leitura das falas do rádio; `E` adianta, `Esc` pula. `Travessia.comecar_partida` abre ela, e ela abre a rua |
@@ -538,7 +612,7 @@ jogando dois minutos.
 | `rua/conferir_tela_do_mapa.tscn` | o que passa na tela fica visto e o longe não; andar descobre o caminho; o `M` abre e fecha sem parar o jogo; sob roteiro o mapa não abre; o dia seguinte lembra e a partida nova esquece | segundos |
 | `rua/conferir_arremesso.tscn` | o scroll passa pelo que dá para ter na mão; a pedra gasta e chama o zumbi perto, e só ele; o passo chama (correndo de mais longe, andando só colado, agachado nunca); o monte de pedras rende pedra | segundos |
 | `rua/conferir_falas.tscn` | os dois jeitos de falar (de perto o jogo para, o E completa e avança, e o jogo só volta com o E solto; pelo rádio o jogo segue e as linhas passam sozinhas) e a fila | segundos |
-| `casa/conferir_casa.tscn` | os pontos de clique cabem na tela, todo cômodo se alcança, todo objeto responde (sem campanha, no meio dela e com a cura em casa), a energia gasta só no exame e apaga, **a noite da campanha** (a transmissão toca sozinha, uma vez, na noite certa; o rádio muda com a campanha; a bancada mostra o que chegou; a abertura diz o que entrou ou ficou na rua; a TV tem um boletim por dia), **a cura** (com ela o quarto e o sofá oferecem dar e isso é a vitória; sem ela no último dia, dormir é a derrota), nenhum texto da casa tem colchete, o estágio dela anda com o prazo e o último só aparece no fim, todo cômodo tem foto, e o contorno de cada objeto cabe na tela, fica fora da faixa de voltar e responde por ele | segundos |
+| `casa/conferir_casa.tscn` | os pontos de clique cabem na tela, todo cômodo se alcança, todo objeto responde (sem campanha, no meio dela e com a cura em casa), **a noite da campanha** (a primeira noite pede a visita ao quarto; a transmissão toca sozinha, uma vez, na noite em que a farmácia fechou; o rádio muda com a campanha; a bancada mostra o que chegou; a abertura diz o que entrou ou ficou na rua; a TV tem um boletim por dia), **a cura** (com ela o quarto e o sofá oferecem dar e isso é a vitória; sem ela no último dia, dormir é a derrota), nenhum texto da casa tem colchete, o estágio dela anda com o prazo e o último só aparece no fim, todo cômodo tem foto, e o contorno de cada objeto cabe na tela, fica fora da faixa de voltar e responde por ele | segundos |
 | `rua/retratar_mapa.tscn` | **gera** a imagem legendada do mapa em `design/mapa.png` — com `-- --regiao=oeste` (ou `centro`/`leste`, ou o nome de um lugar) na linha de comando, gera só aquele recorte em `design/mapa-<regiao>.png`. Para comparar com o desenho de origem |
 | `rua/conferir_arte.tscn` (abre janela — rodar com `--position -4000,-4000` para ela ficar fora da tela e sem foco) | **mostra** PNGs de sprite sobre o greybox, na escala do jogo e ao lado do jogador, e salva a tela — `-- --sprites=a.png;b.png --saida=x.png`; `--zumbis` deixa os zumbis na figura. É o passo "olhar antes de aprovar" da arte; aceita `@escala` por sprite para mock de tamanho. Não roda em headless | segundos |
 | `rua/recolorir_arte.gd` | **troca cores exatas** em todos os PNG de uma pasta, em cima do arquivo — `--headless -s res://rua/recolorir_arte.gd -- --pasta=... --trocas=DE:PARA;... [--faixa=y0:y1] [--ensaio]`. É o retoque de paleta (o olho verde do jogador), que se roda depois de cada download porque o servidor não sabe dele | segundos |
