@@ -202,7 +202,13 @@ noite — examinar ela gasta uma, e mais nada gasta. O sofá encerra a noite.
   `personagens/` tocam enquanto a fala é escrita (o Antônio, o protagonista e,
   com a gravação "veterano", o doutor); ficou de fora
   `NAO_USAR_MOMENTANEAMENTE`. **Volumes são proposta** — estão todos em
-  `Som.VOLUME`. As fotos da casa ficam em `casa/arte/<cômodo>.png`
+  `Som.VOLUME`. **A música do jogo** (01/12/2026, pedido do João) é um tema só,
+  o dela, em quatro arranjos: piano na cena inicial, pizzicato na rua,
+  caixinha de música na casa e a harmonia em maior na vitória. É **sintetizada
+  por regra** (`design/sintetizar_musica.js`) e **ninguém ouviu antes de
+  entrar**: é marcador, como os outros sons sintetizados. No mesmo dia saíram
+  os gemidos de zumbi da cena inicial. As fotos da casa ficam em
+  `casa/arte/<cômodo>.png`
   (1280 × 720, cortadas em 16:9 de `design/casa-equipe/` por
   `design/casa_fotos.js`); o quarto é a foto da equipe refeita macabra
   (gerador + `design/sujar_quarto.js`).
@@ -424,6 +430,7 @@ O layout do mapa é **dado, não cena**: não existe `mapa.tscn`.
 | `design/achar_as_maos.js` | acha a mão do jogador em cada quadro da folha (a mancha de pele abaixo do pescoço) e grava `rua/arte/jogador/maos.json`, que o `bracos.gd` lê: `node design/achar_as_maos.js rua/arte/jogador/Jogador_rua-Idle.json`. Rodar de novo quando a folha mudar |
 | `design/sintetizar_arremesso.js` | os sons do arremesso (o assobio, a pedra no chão, a garrafa quebrando) sintetizados por regra em `som/arremesso/` — marcadores até a equipe de som trocar pelo arquivo de verdade |
 | `design/sintetizar_retorno.js` | os sons do retorno ao jogador, sintetizados por regra em `som/retorno/` (`achou`, `missao`, `radio`): notas graves, sem brilho, no clima do jogo. Marcadores, como os do arremesso — trocar é substituir o `.wav`. `node design/sintetizar_retorno.js som/retorno`, sem dependência |
+| `design/sintetizar_musica.js` | a música do jogo, sintetizada por regra em `som/musica/`: o mesmo tema de dezesseis compassos em quatro arranjos (`abertura`, `rua`, `casa`, `vitoria`), cada um rendido em círculo para o loop fechar sem costura e gravado com o loop dentro do `.wav`. Marcadores — trocar é pôr um arquivo com o mesmo nome (um `.mp3` ao lado ganha do `.wav`). `node design/sintetizar_musica.js som/musica`, sem dependência |
 | `rua/arma.gd` | a arma na mão: a ficha das oito (dano em unidade de vida, projéteis, espera, automática ou não, alcance, estrondo, desenho), o sprite apontado para onde ele olha, o tiro, o coice e o estrondo chamando a horda; `Q` troca entre as armas de `Travessia.armas` (`proxima_arma`), e com uma só não faz nada |
 | `rua/hud.gd` | a HUD nos três cantos: em cima, o dia, o prazo, a hora e, da missão da água benta em diante, quantos ingredientes já estão em casa (ou onde a cura está); embaixo à esquerda, a vida, a arma, as balas e a pista do `Q` quando há outra arma; embaixo à direita, o que a mochila carrega, pelo nome. Os dois cantos de baixo são colunas de 240 px (`rua/hud.tscn`) que quebram a linha: a caixa de fala começa depois delas, e nenhum texto fica por baixo dela |
 | `rua/caixa_de_fala.gd` | **a caixa de fala** (20/10/2026): toda fala sai numa caixa embaixo da tela, com nome, retrato e o texto sendo escrito. `falar()` é de perto — o jogo para e o E avança —; `pelo_radio()` não para o jogo, e as linhas passam sozinhas. O texto das falas é da narrativa: quem chama manda as linhas e a voz (a de cada personagem em `VOZES`, em `rua/falas_do_tutorial.gd` e `rua/falas_da_campanha.gd`), que toca enquanto a linha é escrita. Maior desde 21/10/2026, a pedido do João. **O rádio chia antes de falar** (30/11/2026): um chiado curto (`som/retorno/radio`) quando ele começa, não a cada fala emendada nem na fala de perto, e a escrita e a voz esperam por ele. Com a pausa aberta, a caixa espera: a linha não é escrita e o `E` não avança. Está na rua, escondida até alguém falar |

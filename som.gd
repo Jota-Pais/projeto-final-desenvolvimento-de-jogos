@@ -6,7 +6,8 @@ extends Node
 ## da equipe (20/10/2026): a raiz, `armas/` e `menu/`. Quem chama pede pelo
 ## caminho sem extensao - `Som.tocar("armas/Beretta")`. Ficou de fora o
 ## `NAO_USAR_MOMENTANEAMENTE` (o nome diz). A `personagens/` (as vozes da
-## caixa de fala) entrou em 21/10/2026, convertida - ver `falar`.
+## caixa de fala) entrou em 21/10/2026, convertida - ver `falar`. A `musica/`
+## (01/12/2026) nao e do Drive: e sintetizada por design/sintetizar_musica.js.
 ##
 ## Tres canais, e nenhum deles e de cena - por isso o som atravessa a troca de
 ## cena (a porta de casa bate na rua e se ouve ja na casa):
@@ -50,6 +51,13 @@ const VOLUME := {
 	"retorno/achou": -9.0,
 	"retorno/missao": -7.0,
 	"retorno/radio": -15.0,
+	# A musica (01/12/2026; design/sintetizar_musica.js): o mesmo tema em
+	# quatro arranjos, sintetizados. A da rua e a mais baixa, para nao cobrir
+	# o gemido que avisa do zumbi.
+	"musica/abertura": -10.0,
+	"musica/rua": -12.0,
+	"musica/casa": -14.0,
+	"musica/vitoria": -9.0,
 }
 
 ## Sem tela nao ha som: os conferidores rodam headless e saem no meio de um
@@ -225,6 +233,13 @@ func _trocar_loop(player: AudioStreamPlayer, nome: String, repetir: bool) -> voi
 		return
 	if "loop" in stream:
 		stream.loop = repetir
+	elif stream is AudioStreamWAV:
+		# O WAV nao tem `loop`: tem modo e pontos. Os da musica ja vem com o
+		# loop do proprio arquivo; o que vier sem repete do comeco ao fim.
+		var wav := stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD if repetir else AudioStreamWAV.LOOP_DISABLED
+		if repetir and wav.loop_end <= 0:
+			wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 	fade.tween_callback(func() -> void:
 		player.stream = stream
 		player.volume_db = -60.0

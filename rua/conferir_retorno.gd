@@ -30,6 +30,8 @@ const TelaDoMapa := preload("res://rua/tela_do_mapa.gd")
 const Construcao := preload("res://rua/construcao.gd")
 
 const SONS := ["retorno/achou", "retorno/missao", "retorno/radio"]
+## A musica (01/12/2026): uma faixa por momento do jogo, todas em loop.
+const MUSICAS := ["musica/abertura", "musica/rua", "musica/casa", "musica/vitoria"]
 
 var _falhas := 0
 var _rua: Node
@@ -106,6 +108,18 @@ func _conferir() -> void:
 		if not ResourceLoader.exists("res://som/%s.wav" % som):
 			_erro("nao existe som/%s.wav (rodar design/sintetizar_retorno.js e importar)" % som)
 	print("  %d sons em som/retorno/" % SONS.size())
+	# A musica tem que existir, vir com o loop do arquivo e ter volume proprio
+	# (sem a linha em Som.VOLUME ela toca a 0 dB, por cima de tudo).
+	for musica in MUSICAS:
+		if not ResourceLoader.exists("res://som/%s.wav" % musica):
+			_erro("nao existe som/%s.wav (rodar design/sintetizar_musica.js e importar)" % musica)
+			continue
+		var faixa := load("res://som/%s.wav" % musica) as AudioStreamWAV
+		if faixa.loop_mode != AudioStreamWAV.LOOP_FORWARD or faixa.loop_end <= faixa.loop_begin:
+			_erro("som/%s.wav veio sem loop (modo %d, de %d a %d)" % [musica, faixa.loop_mode, faixa.loop_begin, faixa.loop_end])
+		if not Som.VOLUME.has(musica):
+			_erro("som/%s nao tem volume em Som.VOLUME" % musica)
+		print("  %s: %.1f s, loop de %d a %d" % [musica, faixa.get_length(), faixa.loop_begin, faixa.loop_end])
 
 	# A rua abre com a missao ja feita: nao e para mostrar faixa nenhuma.
 	Travessia.missao_feita = true

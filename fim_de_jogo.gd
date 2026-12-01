@@ -23,13 +23,14 @@ const COR_LETRA_MIUDA := Color("8a7f70")
 const COR_GAME_OVER := Color("c0463c")
 
 ## O som das duas derrotas e o `possivel_game_over` do Drive - o nome diz que
-## e candidato. A vitoria fica com a musica do menu ate a equipe ter uma.
+## e candidato. A vitoria toca o tema dela com a harmonia em maior
+## (01/12/2026; design/sintetizar_musica.js).
 func _ready() -> void:
 	Som.ambiente("")
 	match Travessia.desfecho:
 		Travessia.Desfecho.VITORIA:
 			_vitoria()
-			Som.musica("menu/menu")
+			Som.musica("musica/vitoria")
 		Travessia.Desfecho.CAIU_NA_RUA:
 			_caiu_na_rua_em_parodia()
 			Som.musica("possivel_game_over", false)

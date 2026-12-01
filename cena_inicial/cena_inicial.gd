@@ -29,11 +29,10 @@ const PASTA_DA_ARTE := "res://cena_inicial/arte/"
 
 ## Os seis quadros, na ordem. Cada fala e [quem, texto, sons]: quem "" e a
 ## narracao, em italico; quem fala tem o nome na frente. Os sons sao [segundos
-## depois de a fala comecar, nome em som/, tom, dB a mais] - os de som/ que
-## cabem em cada quadro (Joao, 21/10/2026): a horda na fuga, o zumbi no
-## agarrao, a porta na chegada e, no fim, os grunhidos do storyboard, que sao o
-## zumbi baixo por baixo da ultima frase (o texto deles saiu, o som ficou). A
-## mordida fica sem som proprio: o dano_personagem e a voz dele.
+## depois de a fala comecar, nome em som/, tom, dB a mais]. Hoje so a porta na
+## chegada: os gemidos de zumbi que havia em quatro quadros sairam em
+## 01/12/2026 (Joao: "tira esses gemidos de zumbis da abertura"), e quem
+## carrega a cena e a musica (`MUSICA`).
 ## `correndo` poe os passos de corrida por baixo do quadro inteiro.
 ##
 ## `zoom` e `centro` sao o movimento lento da camera no quadro: o zoom de/para
@@ -49,8 +48,7 @@ const QUADROS: Array = [
 		"zoom": [1.0, 1.1],
 		"centro": [Vector2(0.5, 0.5), Vector2(0.52, 0.52)],
 		"falas": [
-			["", "Fabiano e Letícia fugiam pelo túnel, com a horda logo atrás.",
-				[[0.0, "zumbi", 0.85, 0.0], [1.6, "zumbi", 1.05, -4.0], [3.1, "zumbi", 0.75, -2.0]]],
+			["", "Fabiano e Letícia fugiam pelo túnel, com a horda logo atrás.", []],
 		],
 	},
 	{
@@ -58,8 +56,7 @@ const QUADROS: Array = [
 		"zoom": [1.1, 1.16],
 		"centro": [Vector2(0.52, 0.52), Vector2(0.565, 0.56)],
 		"falas": [
-			["", "Um zumbi, rastejando no chão, agarrou a perna dela.",
-				[[0.2, "zumbi", 0.7, 0.0]]],
+			["", "Um zumbi, rastejando no chão, agarrou a perna dela.", []],
 		],
 	},
 	{
@@ -74,8 +71,7 @@ const QUADROS: Array = [
 		"zoom": [1.0, 1.1],
 		"centro": [Vector2(0.5, 0.5), Vector2(0.5, 0.47)],
 		"falas": [
-			["", "Fabiano a pegou no colo e fugiu com ela.",
-				[[0.6, "zumbi", 0.9, -4.0], [2.4, "zumbi", 0.8, -6.0]]],
+			["", "Fabiano a pegou no colo e fugiu com ela.", []],
 		],
 	},
 	{
@@ -92,8 +88,7 @@ const QUADROS: Array = [
 		"falas": [
 			["", "Deitou-a na cama.", []],
 			["Fabiano", "Eu vou dar um jeito em você, meu amor... Eu prometo!", []],
-			["", "E então Fabiano foi atrás de conseguir uma cura para a sua namorada.",
-				[[0.0, "zumbi", 0.8, -10.0], [1.5, "zumbi", 0.72, -12.0]]],
+			["", "E então Fabiano foi atrás de conseguir uma cura para a sua namorada.", []],
 		],
 	},
 ]
@@ -106,6 +101,10 @@ const VOZES := { "Fabiano": "pp" }
 ## correndo na rua, rua/jogador.gd).
 const PASSOS := "andar_previa_2"
 
+## A musica da cena (01/12/2026): o tema dela, no piano
+## (design/sintetizar_musica.js). A rua troca pela sua quando abre.
+const MUSICA := "musica/abertura"
+
 ## A altura de cada tarja, em fracao da tela. A de baixo e onde fica a caixa.
 const ALTURA_DA_TARJA := 0.12
 ## A troca de quadro: escurece e clareia, em segundos cada metade.
@@ -114,7 +113,7 @@ const SEGUNDOS_DO_FADE := 0.8
 const SEGUNDOS_DA_FUSAO := 1.2
 ## O Esc escurece mais rapido.
 const SEGUNDOS_DO_PULO := 0.3
-## O ultimo texto fica mais um tanto antes da rua: os grunhidos ficam no ar.
+## O ultimo texto fica mais um tanto antes da rua: a frase fica no ar.
 const PAUSA_NO_FIM := 1.5
 ## O movimento padrao da camera, do comeco ao fim do quadro.
 const ZOOM := [1.0, 1.08]
@@ -165,8 +164,8 @@ func _ready() -> void:
 	_montar_a_tela()
 	_passos = AudioStreamPlayer.new()
 	add_child(_passos)
-	# A musica do menu sai: daqui ate a rua, so o que acontece nos quadros.
-	Som.musica("")
+	# A musica do menu sai e entra a da cena.
+	Som.musica(MUSICA)
 	Som.ambiente("")
 	_comecar_o_quadro(0)
 

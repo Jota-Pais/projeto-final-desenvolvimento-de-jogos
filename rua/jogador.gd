@@ -162,8 +162,9 @@ func _ready() -> void:
 	_arma.atirou.connect(_ao_atirar)
 	_passos = AudioStreamPlayer.new()
 	add_child(_passos)
-	# A rua nao tem musica: o que se ouve e passo, tiro e zumbi.
-	Som.musica("")
+	# A musica da rua (01/12/2026; design/sintetizar_musica.js): baixa, por
+	# baixo do que importa ouvir - passo, tiro e zumbi.
+	Som.musica("musica/rua")
 	# A arma na mao encolhe com o boneco: o sprite, a mao, o braco e o clarao
 	# vivem no espaco dela. O tiro sai de coordenada global e nao muda.
 	_arma.scale = Vector2.ONE * Boneco.ESCALA

@@ -90,12 +90,13 @@ class Pips extends Control:
 ## O som da casa (20/10/2026, sons do Drive): o ambiente de dentro de fundo -
 ## o mesmo dos lugares da rua -, o som do botao ao passar o mouse num objeto
 ## ou numa escolha, a porta ao trocar de comodo e ao sair de manha, e a
-## geladeira.
+## geladeira. A musica (01/12/2026) e o tema dela numa caixinha de musica
+## (design/sintetizar_musica.js).
 const SOM_DE_PASSAR := "menu/mouse_passar_botao"
 const COMODOS_COM_PORTA := ["cozinha", "quarto"]
 
 func _ready() -> void:
-	Som.musica("")
+	Som.musica("musica/casa")
 	Som.ambiente("ambiente_dentro_lugares")
 	_montar()
 	_desenho.estagio = Ela.estagio(Travessia.dia, Travessia.PRAZO_DA_CURA)
