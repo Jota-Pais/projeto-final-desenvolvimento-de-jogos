@@ -323,6 +323,17 @@ func _piso_de_dentro(tipo: String, r: Rect2) -> void:
 			# caminho da cozinha (Joao: "na hr de entrar na cozinha eu passo pela
 			# parede").
 			draw_rect(r, Color("96938a"))
+		"vinil":
+			# O piso frio da farmacia e do hospital (01/12/2026): a manta clara
+			# com a emenda a cada 40 px. Barato de proposito - sao os maiores
+			# comodos do mapa, e o azulejo de 10 px neles seria dezenas de
+			# milhares de retangulos a cada quadro.
+			draw_rect(r, Color("9ba39c"))
+			_grade(r, 40.0, Color("828a83"))
+		"pedra":
+			# A laje de pedra da nave da igreja (01/12/2026).
+			draw_rect(r, Color("8a8377"))
+			_grade(r, 48.0, Color("6a645a"))
 		_:
 			_cimento(r)
 			return
@@ -331,6 +342,17 @@ func _piso_de_dentro(tipo: String, r: Rect2) -> void:
 	for k in 3:
 		var p := r.position + Vector2(float((s * (k + 2) * 37) % 997) / 997.0, float((s * (k + 5) * 53) % 991) / 991.0) * r.size
 		draw_circle(p, 8.0 + float(k) * 5.0, Color(0.12, 0.09, 0.06, 0.18))
+
+## So as juntas, de `lado` em `lado` px, por cima de um piso liso.
+func _grade(r: Rect2, lado: float, junta: Color) -> void:
+	var x := r.position.x + lado
+	while x < r.end.x:
+		draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), junta, 1.0)
+		x += lado
+	var y := r.position.y + lado
+	while y < r.end.y:
+		draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), junta, 1.0)
+		y += lado
 
 func _ladrilho(r: Rect2, lado: float, a: Color, b: Color, junta: Color) -> void:
 	var y := r.position.y

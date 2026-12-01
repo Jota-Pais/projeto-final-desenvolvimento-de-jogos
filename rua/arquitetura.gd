@@ -69,7 +69,11 @@ const PEGADA_JUSTA := {
 	"caixa": Vector2(48, 40),
 	"arquivo": Vector2(50, 32),
 	"armario_de_armas": Vector2(50, 30),
-	"maca": Vector2(52, 30),
+	"maca": Vector2(58, 26),
+	# Os dois armarios de aco dos lugares das missoes (01/12/2026): o mesmo
+	# desenho do de armas.
+	"armario_de_remedios": Vector2(50, 30),
+	"armario_de_seringas": Vector2(50, 30),
 }
 
 ## As alturas da fachada (px de tela inclinada, na regua do boneco: o muro de
@@ -316,10 +320,12 @@ const PREDIOS := [
 			{ "tipo": "engradado", "em": Vector2(1022.0, 376.0), "variante": 4 },
 		],
 		"mobilia": [
-			# Salao: o balcao e a geladeira de bebida na parede da porta, a caixa de pizza do lado, as mesas de toalha xadrez.
+			# Salao: o balcao na parede da porta, a caixa de pizza do lado, as mesas de toalha xadrez.
+			# A geladeira de bebida que ficava ao lado do balcao saiu em 01/12/2026 (Joao: "tem uma
+			# geladeira no meio do salao, nao faz sentido"): alta como e, descia da parede para cima
+			# do xadrez. Geladeira na pizzaria, so a da cozinha - que e onde o tutorial poe o pepperoni.
 			{ "tipo": "caixa", "em": Vector2(330.0, 60.0) },
 			{ "tipo": "balcao", "em": Vector2(560.0, 50.0) },
-			{ "tipo": "geladeira", "em": Vector2(668.0, 50.0) },
 			{ "tipo": "mesa_toalha", "em": Vector2(760.0, 62.0) },
 			{ "tipo": "mesa_toalha", "em": Vector2(880.0, 62.0), "variante": 1 },
 			{ "tipo": "mesa_toalha", "em": Vector2(1000.0, 62.0), "variante": 2 },
@@ -486,12 +492,19 @@ const PREDIOS := [
 	# farmacia, hospital, igreja, bar e a banca de melancia. Eram predios "por
 	# regra do tipo", iguais aos vizinhos; cada um ganhou o marco que o faz se
 	# reconhecer de longe (o letreiro em pe no telhado, a cruz, a torre) e de
-	# perto (o letreiro da fachada sul, a placa em poste, a banca). **So por
-	# fora e so de enfeite**: sem recorte, sem mobilia, sem parede e sem piso -
-	# a campanha (rua/campanha.gd) acha porta, comodo e movel em tempo de
-	# execucao, e a identidade dos moveis (Mapa.IMPRESSAO_ESPERADA) nao pode
-	# mudar. A unica coisa de dentro e o altar da igreja, na parede do fundo,
-	# onde a missao nao poe nada. O `ponto` e o centro do retangulo de cada um.
+	# perto (o letreiro da fachada sul, a placa em poste, a banca). Em
+	# 30/11/2026 era so por fora. **Em 01/12/2026 a Farmacia, o Hospital, a
+	# Igreja, o Bar e o barraco do vendedor ganharam o de dentro** (Joao, jogando: "o interno da
+	# farmacia e so um galpao gigante sem nada e esses itens nao tao numa
+	# posicao certa"): mobilia, piso e, na farmacia, uma meia parede. Sem
+	# recorte: a planta continua a do desenho. A campanha (rua/campanha.gd)
+	# continua achando porta, comodo e movel em tempo de execucao, entao o que
+	# ela poe tem lugar guardado aqui - o canto da maca da Vassilia e do doutor
+	# no hospital, o ponto do Ze atras do balcao, as fileiras dos fieis e a pia
+	# na igreja - e cada lugar mantem os moveis de vasculho que ela procura (a
+	# prateleira e o armario de remedios da farmacia, a caixa da igreja). A
+	# identidade dos moveis mudou junto (Mapa.IMPRESSAO_ESPERADA). O `ponto` e
+	# o centro do retangulo de cada um.
 
 	# O Hospital: "o predio grande de tijolo" que o Antonio descreve no radio.
 	# Tres andares de janela em fileira, a cruz vermelha pintada na laje do
@@ -523,7 +536,109 @@ const PREDIOS := [
 			{ "tipo": "vaso", "em": Vector2(2752.0, 296.0), "variante": 2 },
 			{ "tipo": "papeis", "em": Vector2(2800.0, 500.0) },
 			{ "tipo": "saco_de_lixo", "em": Vector2(2756.0, 560.0), "variante": 1 },
-		] },
+		],
+		# Por dentro (01/12/2026). A porta e a leste e da na recepcao, que vai de
+		# x 1523 ate a fachada; a divisoria tem o vao em y 425-525 e leva a
+		# enfermaria do sul, e dela o vao em x 711-811 leva a sala de curativos,
+		# ao norte - o comodo mais fundo. **O canto da missao fica livre**: a
+		# maca da Vassilia nasce em (1851, 54) e o doutor em (1921, 124)
+		# (rua/campanha.gd, `_por_o_doutor_e_a_maca`), e nada daqui entra em
+		# x 1740-2040, y 20-220.
+		"mobilia": [
+			# Recepcao: o balcao com o monitor, as fileiras da espera de costas para a porta.
+			{ "tipo": "balcao_loja", "em": Vector2(2470.0, 130.0), "tamanho": Vector2(170.0, 28.0), "variante": 1 },
+			{ "tipo": "cadeiras_espera", "em": Vector2(2330.0, 330.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(2410.0, 330.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(2490.0, 330.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(2570.0, 330.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(2330.0, 400.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(2410.0, 400.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(2490.0, 400.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(2570.0, 400.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(2330.0, 600.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(2410.0, 600.0), "olhando": "norte" },
+			{ "tipo": "bebedouro", "em": Vector2(2610.0, 34.0) },
+			{ "tipo": "vaso", "em": Vector2(2690.0, 40.0) },
+			{ "tipo": "vaso", "em": Vector2(2690.0, 590.0), "variante": 1 },
+			{ "tipo": "lixeira", "em": Vector2(2630.0, 596.0), "variante": 1 },
+			{ "tipo": "papeis", "em": Vector2(2560.0, 250.0) },
+			{ "tipo": "papeis", "em": Vector2(2300.0, 500.0), "variante": 1 },
+			{ "tipo": "cadeira_de_rodas", "em": Vector2(2250.0, 300.0) },
+			# A triagem, na parede norte, depois do canto do doutor: tres leitos e o soro.
+			{ "tipo": "leito", "em": Vector2(2100.0, 82.0), "variante": 1 },
+			{ "tipo": "suporte_soro", "em": Vector2(2140.0, 44.0) },
+			{ "tipo": "leito", "em": Vector2(2180.0, 82.0) },
+			{ "tipo": "leito", "em": Vector2(2260.0, 82.0), "variante": 2 },
+			{ "tipo": "suporte_soro", "em": Vector2(2300.0, 44.0) },
+			# O fundo da recepcao: as duas macas de vasculho na parede norte, os leitos
+			# encostados na divisoria e a fileira de emergencia na parede sul.
+			{ "tipo": "maca", "em": Vector2(1580.0, 46.0) },
+			{ "tipo": "maca", "em": Vector2(1660.0, 46.0) },
+			{ "tipo": "leito", "em": Vector2(1554.0, 200.0), "tamanho": Vector2(62.0, 30.0), "variante": 3 },
+			{ "tipo": "leito", "em": Vector2(1554.0, 290.0), "tamanho": Vector2(62.0, 30.0), "variante": 1 },
+			{ "tipo": "leito", "em": Vector2(1554.0, 380.0), "tamanho": Vector2(62.0, 30.0), "variante": 2 },
+			{ "tipo": "leito", "em": Vector2(1700.0, 600.0) },
+			{ "tipo": "biombo", "em": Vector2(1745.0, 560.0) },
+			{ "tipo": "leito", "em": Vector2(1790.0, 600.0), "variante": 2 },
+			{ "tipo": "leito", "em": Vector2(1880.0, 600.0), "variante": 3 },
+			{ "tipo": "biombo", "em": Vector2(1925.0, 560.0), "variante": 1 },
+			{ "tipo": "leito", "em": Vector2(1970.0, 600.0), "variante": 1 },
+			{ "tipo": "suporte_soro", "em": Vector2(2010.0, 560.0) },
+			{ "tipo": "cadeira_de_rodas", "em": Vector2(1700.0, 420.0), "variante": 1 },
+			{ "tipo": "papeis", "em": Vector2(1900.0, 400.0) },
+			{ "tipo": "saco_de_lixo", "em": Vector2(2180.0, 594.0) },
+			# Enfermaria (sul): doze leitos na parede de cima, o armario de remedios no
+			# fundo, a oeste; o vao para a sala de curativos fica livre no meio.
+			{ "tipo": "leito", "em": Vector2(100.0, 365.0), "variante": 2 },
+			{ "tipo": "suporte_soro", "em": Vector2(150.0, 322.0) },
+			{ "tipo": "leito", "em": Vector2(200.0, 365.0) },
+			{ "tipo": "leito", "em": Vector2(300.0, 365.0), "variante": 1 },
+			{ "tipo": "leito", "em": Vector2(400.0, 365.0), "variante": 3 },
+			{ "tipo": "suporte_soro", "em": Vector2(450.0, 322.0) },
+			{ "tipo": "leito", "em": Vector2(500.0, 365.0), "variante": 2 },
+			{ "tipo": "leito", "em": Vector2(600.0, 365.0) },
+			{ "tipo": "leito", "em": Vector2(900.0, 365.0), "variante": 1 },
+			{ "tipo": "leito", "em": Vector2(1000.0, 365.0) },
+			{ "tipo": "suporte_soro", "em": Vector2(1050.0, 322.0) },
+			{ "tipo": "leito", "em": Vector2(1100.0, 365.0), "variante": 2 },
+			{ "tipo": "leito", "em": Vector2(1200.0, 365.0), "variante": 3 },
+			{ "tipo": "leito", "em": Vector2(1300.0, 365.0) },
+			{ "tipo": "suporte_soro", "em": Vector2(1350.0, 322.0) },
+			{ "tipo": "leito", "em": Vector2(1400.0, 365.0), "variante": 1 },
+			{ "tipo": "armario_de_remedios", "em": Vector2(35.0, 500.0), "olhando": "leste" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(300.0, 600.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(380.0, 600.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(1000.0, 600.0), "olhando": "norte" },
+			{ "tipo": "cadeiras_espera", "em": Vector2(1080.0, 600.0), "olhando": "norte" },
+			{ "tipo": "biombo", "em": Vector2(600.0, 520.0) },
+			{ "tipo": "biombo", "em": Vector2(1200.0, 520.0), "variante": 1 },
+			{ "tipo": "cadeira_de_rodas", "em": Vector2(760.0, 500.0) },
+			{ "tipo": "papeis", "em": Vector2(500.0, 470.0), "variante": 1 },
+			{ "tipo": "lixeira", "em": Vector2(1460.0, 596.0) },
+			# Sala de curativos (norte, a mais funda): nove leitos, o posto de
+			# enfermagem no meio e o armario de seringas no canto do fundo.
+			{ "tipo": "armario_de_seringas", "em": Vector2(60.0, 50.0) },
+			{ "tipo": "bebedouro", "em": Vector2(130.0, 34.0) },
+			{ "tipo": "leito", "em": Vector2(250.0, 82.0), "variante": 3 },
+			{ "tipo": "suporte_soro", "em": Vector2(300.0, 40.0) },
+			{ "tipo": "leito", "em": Vector2(350.0, 82.0), "variante": 1 },
+			{ "tipo": "leito", "em": Vector2(450.0, 82.0) },
+			{ "tipo": "suporte_soro", "em": Vector2(500.0, 40.0) },
+			{ "tipo": "leito", "em": Vector2(550.0, 82.0), "variante": 2 },
+			{ "tipo": "balcao_loja", "em": Vector2(761.0, 48.0), "tamanho": Vector2(150.0, 28.0), "variante": 4 },
+			{ "tipo": "leito", "em": Vector2(950.0, 82.0), "variante": 2 },
+			{ "tipo": "leito", "em": Vector2(1050.0, 82.0) },
+			{ "tipo": "suporte_soro", "em": Vector2(1100.0, 40.0) },
+			{ "tipo": "leito", "em": Vector2(1150.0, 82.0), "variante": 3 },
+			{ "tipo": "leito", "em": Vector2(1250.0, 82.0), "variante": 1 },
+			{ "tipo": "leito", "em": Vector2(1350.0, 82.0) },
+			{ "tipo": "biombo", "em": Vector2(200.0, 200.0), "variante": 1 },
+			{ "tipo": "biombo", "em": Vector2(1420.0, 200.0) },
+			{ "tipo": "papeis", "em": Vector2(700.0, 180.0) },
+			{ "tipo": "saco_de_lixo", "em": Vector2(1460.0, 270.0), "variante": 1 },
+		],
+		"pisos": [["vinil", Rect2(1522.8, 20.0, 1193.2, 584.0)], ["vinil", Rect2(20.0, 20.0, 1482.8, 262.8)], ["vinil", Rect2(20.0, 302.8, 1482.8, 301.2)]],
+	},
 
 	# A Farmacia: a loja branca de barrado verde, com a vitrine saqueada virada
 	# para a avenida, a cruz verde em pe na quina da laje e o letreiro.
@@ -543,7 +658,61 @@ const PREDIOS := [
 			{ "tipo": "vaso", "em": Vector2(1000.0, 96.0), "variante": 1 },
 			{ "tipo": "papeis", "em": Vector2(1040.0, 240.0), "variante": 1 },
 			{ "tipo": "saco_de_lixo", "em": Vector2(1002.0, 452.0) },
-		] },
+		],
+		# Por dentro (01/12/2026). A porta e a leste. De quem entra: a espera, a
+		# balanca e as prateleiras na parede norte; o corredor da porta, livre,
+		# ate o balcao de atendimento, que corta a loja de norte a sul e so abre
+		# no canto sul; as gondolas em duas fileiras; o caixa perto da porta.
+		# Atras do balcao, os armarios de remedio; no fundo sul, atras da meia
+		# parede, o deposito - e nele a prateleira mais longe da porta, que e
+		# onde a missao poe o antiacido. Em px a partir do canto noroeste.
+		"mobilia": [
+			# Atras do balcao: os armarios de remedio e a prateleira, na parede norte.
+			{ "tipo": "armario_de_remedios", "em": Vector2(60.0, 50.0) },
+			{ "tipo": "armario_de_remedios", "em": Vector2(125.0, 50.0) },
+			{ "tipo": "prateleira", "em": Vector2(230.0, 54.0) },
+			{ "tipo": "caixas_de_remedio", "em": Vector2(150.0, 150.0) },
+			{ "tipo": "papeis", "em": Vector2(90.0, 210.0) },
+			# O balcao de atendimento, de norte a sul; a passagem e no canto sul.
+			{ "tipo": "balcao_loja", "em": Vector2(315.0, 170.0), "olhando": "leste", "tamanho": Vector2(30.0, 150.0) },
+			{ "tipo": "balcao_loja", "em": Vector2(315.0, 320.0), "olhando": "leste", "tamanho": Vector2(30.0, 150.0), "variante": 3 },
+			# O deposito: a caixa e a prateleira na meia parede, engradados e lixo.
+			{ "tipo": "caixa", "em": Vector2(50.0, 310.0) },
+			{ "tipo": "prateleira", "em": Vector2(140.0, 304.0) },
+			{ "tipo": "engradado", "em": Vector2(40.0, 452.0), "variante": 1 },
+			{ "tipo": "engradado", "em": Vector2(70.0, 454.0), "variante": 2 },
+			{ "tipo": "saco_de_lixo", "em": Vector2(160.0, 444.0) },
+			{ "tipo": "papeis", "em": Vector2(120.0, 390.0), "variante": 1 },
+			# A loja, parede norte: duas prateleiras, a balanca, a espera, o bebedouro.
+			{ "tipo": "prateleira", "em": Vector2(420.0, 54.0) },
+			{ "tipo": "prateleira", "em": Vector2(540.0, 54.0) },
+			{ "tipo": "balanca", "em": Vector2(640.0, 34.0) },
+			{ "tipo": "cadeiras_espera", "em": Vector2(730.0, 36.0) },
+			{ "tipo": "cadeiras_espera", "em": Vector2(806.0, 36.0) },
+			{ "tipo": "bebedouro", "em": Vector2(880.0, 34.0) },
+			{ "tipo": "vaso", "em": Vector2(940.0, 40.0), "variante": 1 },
+			# As gondolas, em tres fileiras ao sul do corredor da porta.
+			{ "tipo": "gondola", "em": Vector2(480.0, 236.0) },
+			{ "tipo": "gondola", "em": Vector2(720.0, 236.0), "variante": 1 },
+			{ "tipo": "gondola", "em": Vector2(480.0, 330.0), "variante": 2 },
+			{ "tipo": "gondola", "em": Vector2(720.0, 330.0), "variante": 3 },
+			{ "tipo": "gondola", "em": Vector2(480.0, 424.0), "variante": 4 },
+			{ "tipo": "gondola", "em": Vector2(720.0, 424.0), "variante": 5 },
+			# O caixa, perto da porta, e o que o saque deixou pelo chao.
+			{ "tipo": "balcao_loja", "em": Vector2(890.0, 330.0), "tamanho": Vector2(110.0, 28.0) },
+			{ "tipo": "caixas_de_remedio", "em": Vector2(600.0, 160.0), "variante": 1 },
+			{ "tipo": "caixas_de_remedio", "em": Vector2(770.0, 200.0), "variante": 2 },
+			{ "tipo": "caixas_de_remedio", "em": Vector2(600.0, 290.0), "variante": 3 },
+			{ "tipo": "caixas_de_remedio", "em": Vector2(600.0, 452.0), "variante": 4 },
+			{ "tipo": "papeis", "em": Vector2(680.0, 120.0) },
+			{ "tipo": "papeis", "em": Vector2(860.0, 420.0), "variante": 1 },
+			{ "tipo": "engradado", "em": Vector2(940.0, 452.0) },
+			{ "tipo": "saco_de_lixo", "em": Vector2(896.0, 448.0), "variante": 1 },
+			{ "tipo": "vaso", "em": Vector2(352.0, 452.0) },
+		],
+		"paredes": [Rect2(20.0, 250.0, 180.0, 20.0)],
+		"pisos": [["vinil", Rect2(20.0, 20.0, 944.0, 230.0)], ["vinil", Rect2(200.0, 250.0, 764.0, 210.0)], ["cimento", Rect2(20.0, 270.0, 180.0, 190.0)]],
+	},
 
 	# A Igreja: a nave de telha colonial com o oitao para a rua, a rosacea, a
 	# cruz no alto, os vitrais e a porta alta em arco; a torre sineira do lado.
@@ -562,7 +731,37 @@ const PREDIOS := [
 			{ "tipo": "altar", "em": Vector2(504.0, 112.0) },
 			{ "tipo": "vaso", "em": Vector2(286.0, 1746.0) },
 			{ "tipo": "vaso", "em": Vector2(420.0, 1746.0), "variante": 1 },
-		] },
+		],
+		# Por dentro (01/12/2026): a nave de laje de pedra, os bancos em dois
+		# blocos com o corredor central ate o altar, o confessionario e, na
+		# parede do fundo, o armario da sacristia e a caixa de ofertas (os dois
+		# moveis de vasculho que a igreja ja tinha). **Os bancos sao os que a
+		# missao da agua benta nao poe**: ela cria tres bancos em y 729-747,
+		# 1029-1047 e 1329-1347, com os fieis logo ao sul de cada um, e a pia em
+		# (54, 66) (rua/campanha.gd, `_montar_a_igreja`); os daqui ficam nas
+		# faixas entre eles e fora dos corredores laterais (x 20-80 e 928-988),
+		# que sao o caminho de quem vai agachado.
+		"mobilia": [
+			{ "tipo": "armario", "em": Vector2(240.0, 50.0) },
+			{ "tipo": "caixa", "em": Vector2(780.0, 60.0) },
+			{ "tipo": "confessionario", "em": Vector2(884.0, 50.0) },
+			{ "tipo": "vaso", "em": Vector2(360.0, 150.0) },
+			{ "tipo": "vaso", "em": Vector2(648.0, 150.0), "variante": 1 },
+			{ "tipo": "banco_igreja", "em": Vector2(260.0, 470.0) },
+			{ "tipo": "banco_igreja", "em": Vector2(748.0, 470.0) },
+			{ "tipo": "banco_igreja", "em": Vector2(260.0, 610.0) },
+			{ "tipo": "banco_igreja", "em": Vector2(748.0, 610.0) },
+			{ "tipo": "banco_igreja", "em": Vector2(260.0, 900.0) },
+			{ "tipo": "banco_igreja", "em": Vector2(748.0, 900.0) },
+			{ "tipo": "banco_igreja", "em": Vector2(260.0, 1200.0) },
+			{ "tipo": "banco_igreja", "em": Vector2(748.0, 1200.0) },
+			{ "tipo": "banco_igreja", "em": Vector2(260.0, 1500.0) },
+			{ "tipo": "banco_igreja", "em": Vector2(748.0, 1500.0) },
+			{ "tipo": "papeis", "em": Vector2(500.0, 1000.0) },
+			{ "tipo": "papeis", "em": Vector2(520.0, 1600.0), "variante": 1 },
+		],
+		"pisos": [["pedra", Rect2(20.0, 20.0, 968.0, 1688.0)]],
+	},
 
 	# O Bar do Ze: o boteco amarelo de fibrocimento, com o letreiro em pe no
 	# telhado (chega-se pelo norte, de onde a fachada nao aparece) e, no patio
@@ -596,7 +795,37 @@ const PREDIOS := [
 			{ "tipo": "garrafas", "em": Vector2(480.0, 250.0), "variante": 2 },
 			{ "tipo": "lixeira", "em": Vector2(636.0, 252.0), "variante": 2 },
 			{ "tipo": "placa", "em": Vector2(706.0, 20.0), "variante": 3 },
-		] },
+		],
+		# Por dentro (01/12/2026). A porta e a leste. O balcao corta o bar de
+		# norte a sul e so abre no canto sul: atras dele as geladeiras, o armario
+		# das garrafas e a caixa (os quatro moveis de vasculho de antes), e **o
+		# Ze, que a missao da cachaca poe em (187, 108)** (rua/campanha.gd,
+		# `_montar_o_bar`) - nada daqui ocupa esse ponto. Do lado de ca, as
+		# banquetas, a sinuca e as mesas de plastico.
+		"mobilia": [
+			{ "tipo": "geladeira", "em": Vector2(50.0, 50.0) },
+			{ "tipo": "geladeira", "em": Vector2(104.0, 50.0) },
+			{ "tipo": "armario", "em": Vector2(172.0, 50.0) },
+			{ "tipo": "caixa", "em": Vector2(48.0, 192.0) },
+			{ "tipo": "engradado", "em": Vector2(104.0, 190.0), "variante": 1 },
+			{ "tipo": "engradado", "em": Vector2(134.0, 188.0), "variante": 2 },
+			{ "tipo": "garrafas", "em": Vector2(226.0, 176.0), "variante": 1 },
+			{ "tipo": "balcao_loja", "em": Vector2(283.0, 130.0), "olhando": "leste", "tamanho": Vector2(26.0, 110.0), "variante": 2 },
+			{ "tipo": "banqueta", "em": Vector2(308.0, 52.0) },
+			{ "tipo": "banqueta", "em": Vector2(308.0, 84.0), "variante": 1 },
+			{ "tipo": "banqueta", "em": Vector2(308.0, 116.0) },
+			{ "tipo": "freezer", "em": Vector2(372.0, 52.0) },
+			{ "tipo": "mesa_plastico", "em": Vector2(480.0, 58.0), "variante": 1 },
+			{ "tipo": "cadeira_plastico", "em": Vector2(452.0, 60.0), "olhando": "leste" },
+			{ "tipo": "sinuca", "em": Vector2(420.0, 188.0) },
+			{ "tipo": "mesa_plastico", "em": Vector2(540.0, 182.0) },
+			{ "tipo": "cadeira_plastico", "em": Vector2(512.0, 184.0), "olhando": "leste" },
+			{ "tipo": "cadeira_plastico", "em": Vector2(574.0, 186.0), "variante": 4 },
+			{ "tipo": "garrafas", "em": Vector2(500.0, 140.0) },
+			{ "tipo": "garrafas", "em": Vector2(350.0, 150.0), "variante": 2 },
+		],
+		"pisos": [["lajota", Rect2(20.0, 20.0, 584.0, 176.0)]],
+	},
 
 	# O Vendedor de melancia: o barraco de tijolo na beira da estrada, com o
 	# letreiro em pe no telhado (chega-se pelo norte) e, na frente da fachada
@@ -618,7 +847,26 @@ const PREDIOS := [
 			{ "tipo": "melancias", "em": Vector2(250.0, 496.0), "variante": 1 },
 			{ "tipo": "melancias", "em": Vector2(268.0, 262.0), "variante": 2 },
 			{ "tipo": "placa", "em": Vector2(282.0, 30.0), "variante": 0, "olhando": "oeste" },
-		] },
+		],
+		# Por dentro (01/12/2026): o barraco do vendedor. Os cinco moveis de
+		# vasculho de antes (dois armarios, a geladeira e duas caixas), agora de
+		# frente na parede norte e as caixas no fundo sul - e na caixa mais longe
+		# da porta que a missao poe a melancia -, a mesa de venda e as melancias
+		# que sobraram pelo chao.
+		"mobilia": [
+			{ "tipo": "armario", "em": Vector2(55.0, 50.0) },
+			{ "tipo": "armario", "em": Vector2(125.0, 50.0) },
+			{ "tipo": "geladeira", "em": Vector2(190.0, 50.0) },
+			{ "tipo": "balcao_loja", "em": Vector2(110.0, 214.0), "tamanho": Vector2(110.0, 26.0), "variante": 5 },
+			{ "tipo": "caixa", "em": Vector2(50.0, 362.0) },
+			{ "tipo": "caixa", "em": Vector2(112.0, 362.0) },
+			{ "tipo": "melancias", "em": Vector2(180.0, 344.0), "variante": 2 },
+			{ "tipo": "melancias", "em": Vector2(60.0, 280.0) },
+			{ "tipo": "melancias", "em": Vector2(170.0, 250.0), "variante": 1 },
+			{ "tipo": "engradado", "em": Vector2(196.0, 300.0), "variante": 2 },
+		],
+		"pisos": [["cimento", Rect2(20.0, 20.0, 200.0, 344.0)]],
+	},
 ]
 
 # --- o estilo padrao ---------------------------------------------------------

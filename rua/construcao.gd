@@ -318,12 +318,12 @@ const MOVEIS_POR_QUARTO := {
 	"hotel": [["comoda"], ["comoda", "armario"], ["geladeira", "estante"]],
 	"bar": [["geladeira", "geladeira", "caixa", "armario"]],
 	"restaurante": [["geladeira", "geladeira", "prateleira", "caixa"]],
-	# Os mesmos quatro moveis do restaurante, so que cada um no comodo dele: a
-	# geladeira de bebida e a caixa (de pizza) no salao, a outra geladeira na
-	# cozinha, a prateleira no deposito - um por parede, que dois juntos se
-	# encavalam (`posicoes_de_movel`). Mesa, balcao e forno sao enfeite (rua/arquitetura.gd), nao
-	# vasculho - o loot nao muda.
-	"pizzaria": [["geladeira", "caixa"], ["geladeira"], ["prateleira"]],
+	# Os moveis do restaurante, cada um no comodo dele: a caixa (de pizza) no
+	# salao, a geladeira na cozinha, a prateleira no deposito - um por parede,
+	# que dois juntos se encavalam (`posicoes_de_movel`). Mesa, balcao e forno
+	# sao enfeite (rua/arquitetura.gd), nao vasculho. A geladeira de bebida do
+	# salao saiu em 01/12/2026 (Joao: "nao faz sentido isso, tira elas de la").
+	"pizzaria": [["caixa"], ["geladeira"], ["prateleira"]],
 	"lojas": [["armario", "prateleira", "caixa", "armario", "prateleira"]],
 	"predio_em_construcao": [["caixa", "caixa"]],
 	"predio_abandonado": [["caixa"], ["comoda"], ["estante"]],

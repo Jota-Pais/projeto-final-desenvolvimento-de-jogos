@@ -73,13 +73,17 @@ const MUNDO := Rect2(0.0, 0.0, 22008.0, 12720.0)
 ## (rua/detalhes_da_rua.gd), que se pegam para arremessar.
 ## Versão 10 (21/10/2026, noite): mais um monte de pedras, o da aula da pedra
 ## na calçada da avenida (rua/tutorial.gd, o zumbi da porta da pizzaria).
-const VERSAO_DO_MAPA := 10
+## Versão 11 (01/12/2026): a Farmácia, o Hospital, a Igreja, o Bar do Zé e o
+## Vendedor de melancia ganharam mobília escrita à mão (rua/arquitetura.gd) - os móveis de vasculho
+## de lá mudaram de lugar e de chave ("#m") - e a geladeira do salão da Cover
+## Pizzaria saiu.
+const VERSAO_DO_MAPA := 11
 
 ## Hash (8 dígitos hex) da lista de chaves de todo móvel gerado num dia comum,
 ## na ordem em que nascem - comparada pelo conferir_mapa. Recalcula rodando
 ## `conferir_mapa.tscn` e copiando o valor de "IMPRESSAO DIGITAL DOS MOVEIS",
 ## depois de conferir que a mudança foi de propósito.
-const IMPRESSAO_ESPERADA := "cfbd7838"
+const IMPRESSAO_ESPERADA := "834d641f"
 
 ## Os rótulos do desenho: o que cada mancha é.
 ##
