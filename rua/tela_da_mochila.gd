@@ -49,6 +49,15 @@ const LADO_DO_SLOT := 72.0
 const ENTRE_SLOTS := 8.0
 ## A coluna da ficha, a direita.
 const LARGURA_DA_FICHA := 296.0
+## O cinto: quantas armas e quantos slots contados (balas, pedra, garrafa)
+## por linha. Passou disso, o cinto ganha outra linha e o painel cresce
+## (01/12/2026: com as oito armas e os seis calibres a fila unica passava por
+## baixo da ficha e saia do painel).
+const ARMAS_POR_LINHA := 3
+const CONTADOS_POR_LINHA := 6
+const LARGURA_DA_ARMA := 162.0
+const ALTURA_DO_CINTO := 54.0
+const ENTRE_LINHAS_DO_CINTO := 6.0
 
 ## O que a ficha diz de cada item de missao: [o que e, para que serve]. Texto
 ## de jogo, escrito como versao final (01/12/2026); o que nao esta aqui sai
@@ -268,17 +277,17 @@ func _desenhar() -> void:
 	var escala := 0.96 + 0.04 * entrada
 	# Com o radio falando (a caixa dele ocupa o pe da tela e o jogo nao para), o
 	# painel sobe para caber inteiro em cima dela.
+	var entradas := _entradas()
+	_escolhida = clampi(_escolhida, 0, maxi(0, entradas.size() - 1))
+	var tamanho := tamanho_do_painel(entradas)
 	var centro := tela / 2.0
 	if _o_radio_esta_falando():
-		centro.y = 6.0 + TAMANHO.y / 2.0
+		centro.y = 6.0 + tamanho.y / 2.0
 	t.draw_set_transform(centro, 0.0, Vector2(escala, escala))
-	var p := Rect2(-TAMANHO / 2.0, TAMANHO)
+	var p := Rect2(-tamanho / 2.0, tamanho)
 	Interface.painel(t, p, Interface.FUNDO_FORTE, Color(Interface.CREME, 0.28), 1, 10, 14)
 	# A faixa ambar de cima.
 	Interface.painel(t, Rect2(p.position, Vector2(p.size.x, 5.0)), Color(Interface.AMBAR, 0.85), Color(0, 0, 0, 0), 0, 3)
-
-	var entradas := _entradas()
-	_escolhida = clampi(_escolhida, 0, maxi(0, entradas.size() - 1))
 
 	# O cabecalho.
 	Interface.icone(t, "mochila", p.position + Vector2(22.0, 13.0), 3.0)
@@ -311,28 +320,31 @@ func _desenhar() -> void:
 	# O cinto: as armas numa linha, as balas e o que se joga na outra.
 	_rotulo(Vector2(x, y), "NO CINTO", "não ocupa vaga e não se perde", largura)
 	y += 20.0
-	var cx := x
+	var passo_y := ALTURA_DO_CINTO + ENTRE_LINHAS_DO_CINTO
+	var n := 0
 	for i in range(quantos, entradas.size()):
 		var entrada_i: Dictionary = entradas[i]
 		if entrada_i["tipo"] != "arma":
 			continue
-		var r := Rect2(cx, y, 162.0, 54.0)
+		var r := Rect2(x + (n % ARMAS_POR_LINHA) * (LARGURA_DA_ARMA + ENTRE_SLOTS),
+			y + (n / ARMAS_POR_LINHA) * passo_y, LARGURA_DA_ARMA, ALTURA_DO_CINTO)
 		_slot_da_arma(r, entrada_i["nome"], i == _escolhida)
-		cx += 162.0 + ENTRE_SLOTS
-	if cx == x:
+		n += 1
+	if n == 0:
 		Interface.texto(t, Vector2(x, y + 20.0), "sem arma", 13, Interface.ESCURO, 0)
-	y += 54.0 + 6.0
-	cx = x
+	y += _linhas(n, ARMAS_POR_LINHA) * passo_y
+	n = 0
 	for i in range(quantos, entradas.size()):
 		var entrada_i: Dictionary = entradas[i]
 		if entrada_i["tipo"] == "arma":
 			continue
-		var r := Rect2(cx, y, LADO_DO_SLOT, 54.0)
+		var r := Rect2(x + (n % CONTADOS_POR_LINHA) * (LADO_DO_SLOT + ENTRE_SLOTS),
+			y + (n / CONTADOS_POR_LINHA) * passo_y, LADO_DO_SLOT, ALTURA_DO_CINTO)
 		_slot_contado(r, entrada_i, i == _escolhida)
-		cx += LADO_DO_SLOT + ENTRE_SLOTS
-	if cx == x:
+		n += 1
+	if n == 0:
 		Interface.texto(t, Vector2(x, y + 20.0), "sem balas, sem pedra, sem garrafa", 13, Interface.ESCURO, 0)
-	y += 54.0 + 10.0
+	y += _linhas(n, CONTADOS_POR_LINHA) * passo_y + 4.0
 
 	_desenhar_a_receita(Vector2(x, y), largura)
 
@@ -346,6 +358,27 @@ func _desenhar() -> void:
 
 	_desenhar_o_rodape(p)
 	t.draw_set_transform(Vector2.ZERO)
+
+## Quantas linhas `quantos` slots ocupam, `por_linha` em cada (uma, no minimo:
+## a linha vazia tambem tem altura).
+static func _linhas(quantos: int, por_linha: int) -> int:
+	return maxi(1, ceili(quantos / float(por_linha)))
+
+## O tamanho do painel para o que ha para mostrar: o de sempre (TAMANHO) mais
+## o que as linhas a mais da mochila e do cinto pedirem. Na campanha (ate
+## seis itens, duas armas, dois calibres, pedra e garrafa) e sempre o TAMANHO.
+func tamanho_do_painel(entradas: Array[Dictionary]) -> Vector2:
+	var itens := 0
+	var armas := 0
+	var contados := 0
+	for entrada in entradas:
+		match String(entrada["tipo"]):
+			"item": itens += 1
+			"arma": armas += 1
+			_: contados += 1
+	var a_mais := (_linhas(itens, SLOTS_POR_LINHA) - 1) * (LADO_DO_SLOT + ENTRE_SLOTS)
+	a_mais += (_linhas(armas, ARMAS_POR_LINHA) - 1 + _linhas(contados, CONTADOS_POR_LINHA) - 1) * (ALTURA_DO_CINTO + ENTRE_LINHAS_DO_CINTO)
+	return TAMANHO + Vector2(0.0, a_mais)
 
 ## O titulo de uma parte ("NA MOCHILA") e, em letra apagada, a regra dela.
 func _rotulo(onde: Vector2, titulo: String, regra: String, largura: float) -> void:
@@ -437,16 +470,21 @@ func _desenhar_a_ficha(r: Rect2, entrada: Dictionary) -> void:
 
 	# A figura.
 	var quadro := Rect2(dentro.position.x + (dentro.size.x - 72.0) / 2.0, y, 72.0, 72.0)
+	if tipo == "arma":
+		# O desenho da arma e comprido e baixo (ate 46 x 11 px desde
+		# 01/12/2026): no quadro quadrado a arma longa saia em escala 1, um
+		# risco. O quadro dela e largo, e a longa cabe em escala 4.
+		quadro = Rect2(dentro.position.x + (dentro.size.x - 208.0) / 2.0, y, 208.0, 58.0)
 	var pulso := 0.5 + 0.5 * sin(_tempo * 2.5)
 	Interface.painel(t, quadro, Interface.FUNDO_CLARO, Color(cor, 0.45 + 0.3 * pulso), 2, 8)
 	match tipo:
 		"arma":
-			Interface.pixel_em(t, _sprite_da_arma(nome), quadro.grow(-4.0), Color.WHITE, 5.0)
+			Interface.pixel_em(t, _sprite_da_arma(nome), quadro.grow(-6.0), Color.WHITE, 4.0)
 		"municao":
 			Interface.icone(t, "cartucho" if entrada["calibre"] == "12" else "bala", quadro.position + Vector2(4.0, 4.0), 4.0)
 		_:
 			Interface.icone_do_item(t, nome, quadro.position + Vector2(4.0, 4.0), 4.0)
-	y += 72.0 + 8.0
+	y += quadro.size.y + 8.0
 
 	# O nome e o tipo.
 	var titulo := nome.capitalize() if tipo != "arma" else nome
@@ -492,10 +530,9 @@ func _sobre(entrada: Dictionary) -> Array:
 			var o_que := "%s. Usa %s." % [classe, Construcao.MUNICOES.get(ficha.get("municao", ""), "bala")]
 			if int(ficha.get("projeteis", 1)) > 1:
 				o_que += " Cada tiro espalha %d chumbos." % int(ficha["projeteis"])
-			var uso := "Todo zumbi que ouvir o tiro vem ver."
-			if Travessia.armas.size() > 1:
-				uso += " O Q troca de arma."
-			return [o_que, uso]
+			# Uma linha so: com as barras, a ficha da escopeta (que tem a linha
+			# dos chumbos) passava do pe do quadro. A tecla Q esta no slot da HUD.
+			return [o_que, "Todo zumbi que ouvir o tiro vem ver."]
 		_:
 			var armas := PackedStringArray()
 			for arma in _armas():

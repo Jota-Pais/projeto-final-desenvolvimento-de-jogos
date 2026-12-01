@@ -26,6 +26,14 @@ extends CanvasLayer
 ##  - **inferior direito**: a mochila e o mapa como botoes com a tecla
 ##    desenhada, e o que voce carrega da missao empilhado em cima, em ambar.
 ##
+## **A saida** (01/12/2026, rodada 2): dentro de um predio grande (a Farmacia,
+## o Hospital) a porta por onde se entrou pode ficar fora da tela, e o predio
+## por dentro nao diz para que lado ela esta. Com voce dentro de um predio e
+## a porta fora da tela, uma seta clara na beira da tela aponta para ela, com
+## a plaquinha "saida" - a mesma lingua da seta ambar do objetivo
+## (rua/campanha.gd), em outra cor e por dentro dela, para as duas nao se
+## cobrirem. Some quando a porta entra na tela ou voce sai.
+##
 ## Os tres Labels antigos (`Topo`, `Esquerda`, `Direita`) **continuam na cena
 ## e continuam recebendo o texto de antes**, invisiveis: sao a HUD em palavras,
 ## que as ferramentas de conferencia leem (conferir_arma, conferir_mochila,
@@ -47,6 +55,8 @@ const Relogio := preload("res://rua/relogio.gd")
 ## So para o nome da municao do calibre da arma na mao.
 const Construcao := preload("res://rua/construcao.gd")
 const Interface := preload("res://rua/interface.gd")
+## So para a seta de saida: em que predio ele esta e onde fica a porta dele.
+const Mapa := preload("res://rua/mapa.gd")
 
 ## O escurecer da tarde e da noite. **Contido de proposito** (decisao de
 ## direcao, 09/09/2026): a rua tem que ficar noturna sem virar tela preta - da
@@ -94,6 +104,18 @@ const LUZ_NO_FIM := 0.2
 const BALAS_NA_FILA := 15
 ## Abaixo de quanto da vida a barra pulsa.
 const VIDA_NO_FIM := 0.3
+## A seta de saida: a porta conta como "na tela" ate esta distancia da borda,
+## e a seta corre numa moldura por dentro do topo (o dia e o objetivo), dos
+## cantos de baixo e da seta do objetivo, que fica a 46 px da borda.
+const SAIDA_NA_TELA := 36.0
+const SAIDA_DOS_LADOS := 92.0
+const SAIDA_DO_TOPO := 128.0
+const SAIDA_DO_PE := 150.0
+## Com a caixa de fala aberta, o pe da moldura sobe para cima dela.
+const SAIDA_DO_PE_COM_FALA := 266.0
+const COR_DA_SAIDA := Color("e8e2d6")
+## O menor corpo de letra a que o objetivo e o recado encolhem para caber.
+const MENOR_LETRA := 11
 
 @onready var _anoitecer := $Anoitecer as ColorRect
 @onready var _topo := $Topo as Label
@@ -129,6 +151,13 @@ var _balas_vistas := -1
 var _desde_o_tiro := 99.0
 ## O sprite de cada arma, carregado uma vez.
 var _sprites := {}
+## O predio em que ele esta (indice em Mapa.mundo()["construcoes"]; -1 na rua
+## ou em predio sem saida para marcar), a porta dele e onde ele estava na
+## ultima conferencia. E quanto da seta de saida aparece.
+var _predio := -1
+var _porta := Vector2.ZERO
+var _onde_conferi := Vector2.INF
+var _saida_alfa := 0.0
 
 func _ready() -> void:
 	# Os Labels de texto viram dado: continuam com o texto e nao aparecem. E
@@ -348,6 +377,9 @@ func _animar(delta: float, jogador: Node) -> void:
 		_desde_o_tiro = 0.0
 	_balas_vistas = balas
 
+	_conferir_o_predio(jogador)
+	_saida_alfa = move_toward(_saida_alfa, 1.0 if _a_porta_esta_fora_da_tela() else 0.0, delta / 0.25)
+
 	var objetivo := _texto_do_guia("_objetivo")
 	if objetivo != _objetivo_visto:
 		_objetivo_visto = objetivo
@@ -404,6 +436,7 @@ func _desenhar() -> void:
 	var mochila := get_tree().get_first_node_in_group("mochila")
 	var jogador := get_tree().get_first_node_in_group("jogador")
 	_desenhar_o_golpe(tela)
+	_desenhar_a_saida(tela)
 	var y := _desenhar_o_topo(tela, relogio, mochila)
 	y = _desenhar_o_objetivo(tela, y)
 	y = _desenhar_o_recado(tela, y)
@@ -605,7 +638,8 @@ func _desenhar_o_objetivo(tela: Vector2, y: float) -> float:
 	if _objetivo_visto == "":
 		return y
 	var t := _tela
-	var tamanho := 16
+	# Objetivo comprido encolhe a letra ate caber na tela (com a folga do pulo).
+	var tamanho := _letra_que_cabe(_objetivo_visto, 16, (tela.x - 2.0 * MARGEM) / 1.14 - 58.0)
 	var largura := 42.0 + Interface.largura_do_texto(_objetivo_visto, tamanho) + 16.0
 	var altura := 30.0
 	var novo := clampf(_desde_o_objetivo / 0.45, 0.0, 1.0)
@@ -618,7 +652,7 @@ func _desenhar_o_objetivo(tela: Vector2, y: float) -> float:
 	var borda := Color(Interface.AMBAR, 0.45 + 0.55 * aceso)
 	Interface.painel(t, r, Interface.FUNDO, borda, 1 if aceso < 0.05 else 2, 15, 5)
 	Interface.icone(t, "alvo", r.position + Vector2(6.0, -1.0), 2.0)
-	Interface.texto(t, r.position + Vector2(42.0, 4.0), _objetivo_visto, tamanho, Interface.AMBAR_CLARO, 3)
+	Interface.texto(t, r.position + Vector2(42.0, 4.0 + (16 - tamanho) * 0.7), _objetivo_visto, tamanho, Interface.AMBAR_CLARO, 3)
 	if novo < 1.0:
 		Interface.painel(t, r, Color(Interface.AMBAR_CLARO, 0.55 * (1.0 - novo)), Color(0, 0, 0, 0), 0, 15)
 	t.draw_set_transform(Vector2.ZERO)
@@ -629,12 +663,20 @@ func _desenhar_o_recado(tela: Vector2, y: float) -> float:
 	if _recado == "" or _recado_alfa <= 0.01:
 		return y
 	var t := _tela
-	var tamanho := 14
+	var tamanho := _letra_que_cabe(_recado, 14, tela.x - 2.0 * MARGEM - 28.0)
 	var largura := Interface.largura_do_texto(_recado, tamanho) + 28.0
 	var r := Rect2(roundf((tela.x - largura) / 2.0), y - 6.0 * (1.0 - _recado_alfa), largura, 24.0)
 	Interface.painel(t, r, Color(Interface.FUNDO, Interface.FUNDO.a * _recado_alfa), Color(Interface.CREME, 0.25 * _recado_alfa), 1, 12)
-	Interface.texto(t, r.position + Vector2(14.0, 3.0), _recado, tamanho, Color(Color("d8e0c8"), _recado_alfa), 0)
+	Interface.texto(t, r.position + Vector2(14.0, 3.0 + (14 - tamanho) * 0.7), _recado, tamanho, Color(Color("d8e0c8"), _recado_alfa), 0)
 	return y + 30.0
+
+## O maior corpo de letra, de `maior` para baixo, em que `texto` cabe em
+## `largura`. Os textos do jogo cabem todos no maior; isto e para o que vier.
+func _letra_que_cabe(texto: String, maior: int, largura: float) -> int:
+	var tamanho := maior
+	while tamanho > MENOR_LETRA and Interface.largura_do_texto(texto, tamanho) > largura:
+		tamanho -= 1
+	return tamanho
 
 ## A placa por tras do aviso da noite, que e um Label (as ferramentas leem o
 ## texto dele): a HUD so o poe no lugar e pinta o fundo, pulsando.
@@ -658,6 +700,8 @@ func _desenhar_o_corpo(tela: Vector2, jogador: Node) -> void:
 	var x := MARGEM
 	var y := tela.y - MARGEM - ALTURA_DO_SLOT
 	_desenhar_a_mao(Vector2(x, y))
+	if _maos_ocupadas(jogador):
+		_desenhar_as_maos_ocupadas(Rect2(x, y, LARGURA_DO_CANTO, ALTURA_DO_SLOT))
 	if jogador != null and "vida" in jogador and _vida_vista >= 0.0:
 		_desenhar_a_vida(Vector2(x, y - 30.0))
 	_desenhar_as_dicas(Vector2(x, y - 56.0), jogador)
@@ -791,23 +835,46 @@ func _desenhar_o_arremessavel(r: Rect2, qual: String, aceso: bool) -> void:
 	Interface.texto(t, Vector2(r.position.x, r.end.y - 21.0), "×%d" % quantos, 14,
 		Interface.CREME if aceso else Interface.APAGADO, 3, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 6.0)
 
+## Com a melancia nos bracos (rua/jogador.gd, `carregando_peso`) nao ha arma,
+## pedra nem garrafa na mao. Ate 01/12/2026 a HUD so apagava os tres slots, e
+## parecia defeito; agora um veu cobre os tres e diz o que houve e como sair.
+func _maos_ocupadas(jogador: Node) -> bool:
+	return jogador != null and jogador.has_method("carregando_peso") and bool(jogador.carregando_peso())
+
+func _desenhar_as_maos_ocupadas(r: Rect2) -> void:
+	var t := _tela
+	Interface.painel(t, r, Color(0.05, 0.04, 0.035, 0.82), Color(Interface.AMBAR, 0.75), 2, 6, 4)
+	var mochila := get_tree().get_first_node_in_group("mochila")
+	var peso := "melancia" if mochila != null and mochila.tem("melancia") else "caixa"
+	Interface.icone_do_item(t, peso, r.position + Vector2(10.0, 14.0), 2.0)
+	Interface.texto(t, r.position + Vector2(52.0, 9.0), "mãos ocupadas", 15, Interface.AMBAR_CLARO, 0)
+	var fim := r.position.x + 52.0 + Interface.tecla(t, r.position + Vector2(52.0, 32.0), "Tab", 10)
+	Interface.texto(t, Vector2(fim + 6.0, r.position.y + 34.0), "para largar no chão", 11, Interface.APAGADO, 0)
+
 ## A linha de cima do canto: o que as maos fazem agora. Agachado, a dica do
 ## arremesso, e a roda do mouse que troca o que esta na mao.
 func _desenhar_as_dicas(onde: Vector2, jogador: Node) -> void:
 	var t := _tela
 	var x := onde.x
-	if jogador != null and jogador.get("agachado"):
+	var agachado := jogador != null and bool(jogador.get("agachado"))
+	var jogando: bool = Travessia.na_mao in Travessia.ARREMESSAVEIS
+	if agachado:
 		var largura := 20.0 + Interface.largura_do_texto("agachado", 12) + 34.0
 		Interface.painel(t, Rect2(x, onde.y, largura, 22.0), Interface.FUNDO, Color(Interface.AZUL, 0.6), 1, 11, 3)
 		Interface.icone(t, "agachado", Vector2(x + 4.0, onde.y + 3.0), 1.0, Interface.AZUL)
 		Interface.texto(t, Vector2(x + 23.0, onde.y + 3.0), "agachado", 12, Interface.AZUL, 0)
 		Interface.tecla(t, Vector2(x + largura - 25.0, onde.y + 1.0), "C", 10)
 		x += largura + 6.0
-	elif Travessia.na_mao in Travessia.ARREMESSAVEIS:
-		Interface.texto(t, Vector2(x, onde.y + 4.0), "segure e solte para jogar", 12, Interface.AMBAR_CLARO, 3)
-		return
-	# A roda do mouse, a direita, se ha o que trocar.
-	if Travessia.opcoes_na_mao().size() > 1:
+	if jogando:
+		# A dica do arremesso: na linha, ou na de cima quando ele tambem esta
+		# agachado (01/12/2026: agachado com a pedra na mao, que e como o
+		# tutorial ensina a jogar, a dica sumia).
+		var sobe := 22.0 if agachado else 0.0
+		Interface.texto(t, Vector2(onde.x, onde.y + 4.0 - sobe), "segure e solte para jogar", 12, Interface.AMBAR_CLARO, 3)
+		if not agachado:
+			return
+	# A roda do mouse, a direita, se ha o que trocar (e maos para trocar).
+	if Travessia.opcoes_na_mao().size() > 1 and not _maos_ocupadas(jogador):
 		var fim := onde.x + LARGURA_DO_CANTO
 		var texto := "troca"
 		var largura_do_texto := Interface.largura_do_texto(texto, 11)
@@ -816,6 +883,94 @@ func _desenhar_as_dicas(onde: Vector2, jogador: Node) -> void:
 		Interface.painel(t, rato, Color(0.0, 0.0, 0.0, 0.6), Color(Interface.CREME, 0.7), 1, 6)
 		var roda := 2.0 * sin(_tempo * 4.0)
 		t.draw_line(rato.position + Vector2(6.0, 4.0 + roda), rato.position + Vector2(6.0, 8.0 + roda), Interface.AMBAR, 2.0)
+
+# --- a saida ------------------------------------------------------------------
+
+## Em que predio ele esta e onde fica a porta dele. Conferido quando ele anda
+## um pouco, nao a cada quadro. A sua casa (entra-se pela porta, com o E) e a
+## casa selada nao tem saida para marcar.
+func _conferir_o_predio(jogador: Node) -> void:
+	var corpo := jogador as Node2D
+	if corpo == null:
+		_predio = -1
+		return
+	if corpo.global_position.distance_squared_to(_onde_conferi) < 16.0 * 16.0:
+		return
+	_onde_conferi = corpo.global_position
+	_predio = Mapa.construcao_em(corpo.global_position)
+	if _predio < 0:
+		return
+	var construcao: Dictionary = Mapa.mundo()["construcoes"][_predio]
+	if construcao.get("sua", false) or construcao.get("selada", false):
+		_predio = -1
+		return
+	_porta = Construcao.porta_de(construcao)
+
+## A porta do predio em que ele esta, na tela.
+func _porta_na_tela() -> Vector2:
+	return get_viewport().get_canvas_transform() * _porta
+
+func _a_porta_esta_fora_da_tela() -> bool:
+	if _predio < 0:
+		return false
+	var tela := _tamanho()
+	return not Rect2(Vector2.ONE * SAIDA_NA_TELA, tela - Vector2.ONE * SAIDA_NA_TELA * 2.0).has_point(_porta_na_tela())
+
+## Onde a seta de saida esta na tela agora (a ponta dela), ou INF se ela nao
+## esta aparecendo. As ferramentas de conferencia leem.
+func ponta_da_saida() -> Vector2:
+	if _saida_alfa <= 0.01 or _predio < 0:
+		return Vector2.INF
+	return _ponta_e_rumo(_tamanho())[0]
+
+## [a ponta da seta, para onde ela aponta]: no cruzamento da moldura com a
+## linha que vai do meio dela ate a porta.
+func _ponta_e_rumo(tela: Vector2) -> Array:
+	var pe := SAIDA_DO_PE_COM_FALA if _a_caixa_de_fala_esta_aberta() else SAIDA_DO_PE
+	var moldura := Rect2(SAIDA_DOS_LADOS, SAIDA_DO_TOPO, tela.x - SAIDA_DOS_LADOS * 2.0, tela.y - SAIDA_DO_TOPO - pe)
+	var centro := moldura.get_center()
+	var rumo := _porta_na_tela() - centro
+	if rumo.length() < 1.0:
+		return [centro, Vector2.UP]
+	rumo = rumo.normalized()
+	var alcance := INF
+	if absf(rumo.x) > 0.001:
+		alcance = minf(alcance, (moldura.size.x / 2.0) / absf(rumo.x))
+	if absf(rumo.y) > 0.001:
+		alcance = minf(alcance, (moldura.size.y / 2.0) / absf(rumo.y))
+	return [centro + rumo * alcance, rumo]
+
+func _a_caixa_de_fala_esta_aberta() -> bool:
+	var pai := get_parent()
+	var caixa := pai.get_node_or_null("CaixaDeFala") if pai != null else null
+	return caixa != null and caixa.has_method("aberta_na_tela") and caixa.aberta_na_tela()
+
+## A seta clara e a plaquinha "saida" atras dela.
+func _desenhar_a_saida(tela: Vector2) -> void:
+	if _saida_alfa <= 0.01 or _predio < 0:
+		return
+	var t := _tela
+	var par := _ponta_e_rumo(tela)
+	var ponta: Vector2 = par[0]
+	var rumo: Vector2 = par[1]
+	var lado := Vector2(-rumo.y, rumo.x)
+	var alfa := _saida_alfa
+	# A seta vai e volta um nada no rumo da porta. Cheia e de contorno grosso:
+	# o piso da farmacia e o do hospital sao claros, e seta clara meio
+	# transparente sumia neles.
+	ponta += rumo * 3.0 * sin(_tempo * 4.0)
+	var fundo := ponta - rumo * 20.0
+	t.draw_colored_polygon(PackedVector2Array([ponta + rumo * 6.0, fundo - rumo * 4.0 + lado * 16.0, fundo - rumo * 4.0 - lado * 16.0]),
+		Color(0.05, 0.04, 0.035, 0.9 * alfa))
+	t.draw_colored_polygon(PackedVector2Array([ponta, fundo + lado * 10.0, fundo - lado * 10.0]), Color(COR_DA_SAIDA, alfa))
+	# A plaquinha: a porta e a palavra, atras da seta.
+	var palavra := "saída"
+	var tamanho := Vector2(28.0 + Interface.largura_do_texto(palavra, 13) + 12.0, 26.0)
+	var recuo := 30.0 + absf(rumo.x) * tamanho.x / 2.0 + absf(rumo.y) * tamanho.y / 2.0
+	var r := Rect2((ponta - rumo * recuo - tamanho / 2.0).round(), tamanho)
+	Interface.painel(t, r, Color(Interface.FUNDO_FORTE, Interface.FUNDO_FORTE.a * alfa), Color(COR_DA_SAIDA, 0.8 * alfa), 1, 13, 5)
+	Interface.icone(t, "porta", r.position + Vector2(7.0, 5.0), 1.0, Color(1.0, 1.0, 1.0, alfa))
+	Interface.texto(t, r.position + Vector2(28.0, 4.0), palavra, 13, Color(COR_DA_SAIDA, alfa), 0)
 
 # --- o canto de baixo a direita: a mochila e o mapa ----------------------------
 

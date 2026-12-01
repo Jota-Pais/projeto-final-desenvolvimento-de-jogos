@@ -29,6 +29,7 @@ const ICONE := {
 	"mapa": 6, "sol": 7, "lua": 8, "casa": 9, "alvo": 10, "radio": 11,
 	"antiacido": 12, "agua_benta": 13, "cachaca": 14, "melancia": 15, "cura": 16,
 	"pepperoni": 17, "caixa": 18, "mao": 19, "agachado": 20, "caveira": 21,
+	"porta": 22,
 }
 
 ## O icone de cada coisa que se carrega, pelo nome que o jogo usa. O que nao

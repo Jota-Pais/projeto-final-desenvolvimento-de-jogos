@@ -352,6 +352,23 @@ const ICONES = [
     '..kwkwkwkwk',
     '...kkkkkkk',
   ]],
+  // A porta da seta de saida da HUD (01/12/2026, rodada 2).
+  ['porta', [
+    '.kkkkkkkkkk',
+    'kwwwwwwwwwwk',
+    'kwkkkkkkkkwk',
+    'kwkooooobkwk',
+    'kwkoaaaobkwk',
+    'kwkoaaaobkwk',
+    'kwkooooobkwk',
+    'kwkooooobkwk',
+    'kwkoooyobkwk',
+    'kwkooooobkwk',
+    'kwkoaaaobkwk',
+    'kwkoaaaobkwk',
+    'kwkooooobkwk',
+    'kkkkkkkkkkkk',
+  ]],
 ];
 
 const W = CELULA * ICONES.length, H = CELULA;
