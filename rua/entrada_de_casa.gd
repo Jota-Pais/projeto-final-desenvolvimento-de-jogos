@@ -93,6 +93,13 @@ const NORMAIS := { "norte": Vector2(0.0, -1.0), "sul": Vector2(0.0, 1.0), "leste
 ## So para perguntar se o E agora e de um movel (20/10/2026): zona de E que
 ## cruza a de um movel fica com o movel. Ver Vasculhavel._com_o_jogador.
 const Vasculhavel := preload("res://rua/vasculhavel.gd")
+## So para a guarda do `aberta`/`aberto` (01/12/2026, achado da revisao): com
+## a mochila aberta, o E larga o item escolhido, e com o mapa aberto ele nao e
+## para fazer nada. Sem a guarda, quem largava coisa encostado na porta enchia
+## a barra dela junto e, 1,2 s depois, entrava em casa e acabava o dia com a
+## tela aberta. E a mesma guarda do rua/vasculhavel.gd.
+const TelaDaMochila := preload("res://rua/tela_da_mochila.gd")
+const TelaDoMapa := preload("res://rua/tela_do_mapa.gd")
 
 var _progresso := 0.0
 var _jogador_dentro := false
@@ -132,7 +139,10 @@ func _process(delta: float) -> void:
 
 	var antes := _progresso
 	var estava_livre := _livre
-	_livre = _jogador_dentro and not Vasculhavel.ha_o_que_vasculhar_aqui()
+	# Com a mochila ou o mapa na frente a porta nao esta livre: o segurar zera
+	# (logo abaixo), e o E dessas telas nao conta para entrar em casa.
+	_livre = _jogador_dentro and not Vasculhavel.ha_o_que_vasculhar_aqui() \
+		and not TelaDaMochila.aberta and not TelaDoMapa.aberto
 	if _livre and Input.is_action_just_pressed("vasculhar"):
 		_segurando = true
 	if not _livre or not Input.is_action_pressed("vasculhar"):
