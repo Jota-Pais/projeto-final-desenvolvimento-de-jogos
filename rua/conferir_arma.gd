@@ -95,6 +95,7 @@ func _physics_process(_delta: float) -> void:
 		15: pass
 		16:
 			_conferir_as_armas()
+			_conferir_a_postura()
 			_o_tiro_chama_a_horda()
 			_o_baleado_nao_renasce()
 			_feito = true
@@ -560,6 +561,95 @@ func _conferir_as_armas() -> void:
 	# O cinto e as armas de volta ao comeco, para os testes seguintes.
 	Travessia.balas = Travessia.balas_de_comeco()
 	_ter_so(PackedStringArray([Travessia.ARMA_DE_COMECO]))
+
+# --- 8. a postura ------------------------------------------------------------
+
+## Poe o jogador mirando parado para `direcao`, com a arma erguida e a troca
+## de mao ja terminada, e refaz a pose.
+func _mirar_parado(bracos: Node, direcao: Vector2) -> void:
+	var d := direcao.normalized()
+	_jogador._olhando = d
+	_arma._mira = d
+	_arma._angulo_da_mira = d.angle()
+	_arma._apontada = d
+	_arma.erguer = true
+	_arma._erguida = 1.0
+	bracos.posar()
+	bracos._lado_suave = bracos._lado
+	bracos.posar()
+	_arma._posar()
+
+## O que se ve da arma na mao (rodada 2, 01/12/2026). Mirando reto para o
+## norte a mao tem que ficar **ao lado do capuz** (12 px de meia largura), e
+## nao atras dele, onde a arma sumia; perto da vertical uma tremida da mira nao
+## troca a arma de mao, e passar com folga para o outro lado troca; agachado a
+## mao erguida desce com os ombros; e a Doze de dois canos abre depois do
+## segundo tiro de cada par, e so dele, levando a boca do cano e a mao de apoio
+## junto, e fecha.
+func _conferir_a_postura() -> void:
+	print("\n8. a postura")
+	var bracos := _jogador.get_node("Boneco/Bracos")
+	_arma.trocar(Travessia.ARMA_DE_COMECO)
+	_mirar_parado(bracos, Vector2.UP)
+	var ao_norte: Vector2 = _arma.mao_na_folha
+	if absf(ao_norte.x) < 14.0:
+		_erro("mirando para o norte a mao da arma fica atras do capuz (x %.1f)" % ao_norte.x)
+	var lado: float = bracos._lado
+	_mirar_parado(bracos, Vector2(-0.15 * lado, -1.0))
+	if bracos._lado != lado:
+		_erro("uma tremida de 8 graus perto da vertical trocou a arma de mao")
+	_mirar_parado(bracos, Vector2(-0.6 * lado, -1.0))
+	if bracos._lado == lado:
+		_erro("a mira passou 30 graus para o outro lado e a arma nao trocou de mao")
+	elif signf(_arma.mao_na_folha.x) != -signf(ao_norte.x):
+		_erro("a arma trocou de mao e a mao nao mudou de lado (x %.1f)" % _arma.mao_na_folha.x)
+	_mirar_parado(bracos, Vector2.RIGHT)
+	var de_pe: float = _arma.mao_na_folha.y
+	bracos._agachou = bracos.OMBRO_AGACHADO
+	_mirar_parado(bracos, Vector2.RIGHT)
+	var agachado: float = _arma.mao_na_folha.y
+	bracos._agachou = 0.0
+	if agachado - de_pe < 12.0:
+		_erro("agachado a mao erguida so desce %.1f px: a pistola fica na cara dele" % (agachado - de_pe))
+	else:
+		print("  ao norte a mao fica a %.0f px do meio; agachado desce %.0f px" % [absf(ao_norte.x), agachado - de_pe])
+
+	_arma.trocar("Doze 2 canos")
+	Travessia.balas["12"] = 9
+	var canos := _arma.get_node("Desenho/Canos") as Sprite2D
+	_mirar_parado(bracos, Vector2.RIGHT)
+	_arma._tiros_no_cano = 0
+	_arma._quebra = 0.0
+	_arma._espera = 0.0
+	_arma._atirar()
+	if _arma._quebra > 0.0:
+		_erro("a Doze abriu ja no primeiro tiro")
+	_arma._espera = 0.0
+	_arma._atirar()
+	if _arma._quebra <= 0.0:
+		_erro("a Doze nao abriu depois do segundo tiro")
+	elif Arma.SEGUNDOS_DA_QUEBRA >= float(Arma.ARMAS["Doze 2 canos"]["espera"]):
+		_erro("o gesto de abrir a Doze dura mais que a espera entre tiros dela")
+	else:
+		var boca_fechada: Vector2 = _arma.boca_do_cano()
+		_arma._quebra = Arma.SEGUNDOS_DA_QUEBRA * 0.5
+		_arma._posar()
+		var boca_aberta: Vector2 = _arma.boca_do_cano()
+		if _arma.abertura_da_quebra() < 0.9 or not canos.visible:
+			_erro("no meio do gesto a Doze devia estar aberta (%.2f, canos %s)" % [_arma.abertura_da_quebra(), canos.visible])
+		elif boca_aberta.y - boca_fechada.y < 8.0:
+			_erro("a Doze abriu e a boca do cano nao desceu (%.1f px)" % (boca_aberta.y - boca_fechada.y))
+		_arma._quebra = 0.0
+		_arma._posar()
+		if canos.visible or (_arma.get_node("Desenho") as Sprite2D).region_enabled:
+			_erro("a Doze fechou e o desenho continua partido em dois")
+		else:
+			print("  a Doze abre no segundo tiro (a boca desce %.0f px) e fecha em %.2f s" % [
+				boca_aberta.y - boca_fechada.y, Arma.SEGUNDOS_DA_QUEBRA])
+	_arma._tiros_no_cano = 0
+	_arma.erguer = false
+	_arma.trocar(Travessia.ARMA_DE_COMECO)
+	Travessia.balas = Travessia.balas_de_comeco()
 
 ## `Q` (30/11/2026): com uma arma so nao troca; com duas, vai e volta; com as
 ## oito, da a volta inteira na ordem em que foram ganhas. E `ganhar_arma` poe
