@@ -131,7 +131,7 @@ const ARMAS := {
 		"classe": "escopeta", "dano": 12.0, "projeteis": 6, "abertura": 16.0,
 		"espera": 1.2, "automatica": false, "alcance": 225.0, "estrondo": 1100.0,
 		"municao": "12", "desenho": "doze-2-canos", "mao": Vector2(10.0, 5.0), "cano": 29.0, "coice": 6.0,
-		"apoio": Vector2(19.0, 5.0), "boca": Vector2(39.0, 2.0),
+		"apoio": Vector2(19.0, 5.0), "boca": Vector2(39.0, 2.0), "dobra": Vector2(13.0, 5.0),
 		"som": "12", "estojo": false,
 	},
 	"Benelli semiauto": {
@@ -232,6 +232,21 @@ const SEGUNDOS_DA_TROCA := 0.34
 const GIRO_DA_TROCA := 1.2
 const DESCIDA_DA_TROCA := 6.0
 
+## **A Doze abre** (rodada 2, 01/12/2026). A de dois canos tem `dobra` na
+## ficha: o pixel da dobradica, de onde os canos caem. Depois do segundo tiro
+## de cada par ela **quebra** - os canos descem ANGULO_DA_QUEBRA em volta da
+## dobradica, os dois cartuchos vazios saltam, e ela fecha de volta, tudo em
+## SEGUNDOS_DA_QUEBRA, dentro da `espera` dela (1,2 s) - com o som de carregar
+## (`armas/carregando_12`, o mesmo do `Q`), que e so para o jogador e nao
+## chama zumbi. **Nao muda regra**: a espera entre tiros e a municao sao as de
+## antes; e o gesto que faz a espera longa da Doze ter cara de recarga. As
+## outras armas nao tem momento de recarga no jogo (as balas sao um numero
+## so), entao nao ganharam gesto.
+const SEGUNDOS_DA_QUEBRA := 0.95
+const ANGULO_DA_QUEBRA := 0.8
+const ESPERA_DA_QUEBRA := 0.16
+const TIROS_POR_QUEBRA := 2
+
 ## A linha de mira e mais fraca com a arma baixa e firma quando ele ergue.
 const COR_DA_MIRA := Color(0.85, 0.35, 0.3, 0.3)
 const MIRA_BAIXA := 0.5
@@ -288,10 +303,23 @@ var _textura: Texture2D
 var _textura_de_antes: Texture2D
 var _mao_de_antes := Vector2.ZERO
 var _estava_na_mao := false
+## A quebra da Doze: quanto falta do gesto, quantos tiros desde a ultima, se
+## os cartuchos ja saltaram, e o pedaco dos canos (um segundo sprite, filho do
+## desenho, que so aparece durante o gesto).
+var _quebra := 0.0
+var _tiros_no_cano := 0
+var _cartuchos_fora := true
+var _canos: Sprite2D
 
 @onready var _desenho: Sprite2D = $Desenho
 
 func _ready() -> void:
+	_canos = Sprite2D.new()
+	_canos.name = "Canos"
+	_canos.centered = false
+	_canos.region_enabled = true
+	_canos.visible = false
+	_desenho.add_child(_canos)
 	trocar(Travessia.arma)
 	_estava_na_mao = Travessia.armado and Travessia.na_mao == "arma"
 
@@ -429,6 +457,12 @@ func _mexer(delta: float) -> void:
 		_vel_da_subida += (-MOLA * _subida - AMORTECIMENTO * _vel_da_subida) * passo
 		_subida += _vel_da_subida * passo
 	_troca = maxf(0.0, _troca - delta)
+	if _quebra > 0.0:
+		_quebra = maxf(0.0, _quebra - delta)
+		# Aberta: os dois cartuchos vazios saltam da culatra, uma vez.
+		if not _cartuchos_fora and abertura_da_quebra() > 0.7:
+			_cartuchos_fora = true
+			_cuspir_os_cartuchos()
 	_posar()
 
 ## Poe o sprite na mao, no angulo da postura. O pivo e o cabo; virada para a
@@ -454,11 +488,44 @@ func _posar() -> void:
 	_desenho.position = (mao_na_folha - cano * _recuo + Vector2(0.0, DESCIDA_DA_TROCA * gesto)).round()
 	_desenho.rotation = angulo - lado * _subida
 	_desenho.scale = Vector2(comprimento, lado)
+	# A Doze aberta: o desenho fica so com a coronha (ate a dobradica) e os
+	# canos sao o segundo sprite, girado em volta dela.
+	var aberta := abertura_da_quebra()
+	if aberta > 0.0 and f.has("dobra") and not de_antes and _textura != null:
+		var dobra: Vector2 = f["dobra"]
+		var tamanho := _textura.get_size()
+		_desenho.region_enabled = true
+		_desenho.region_rect = Rect2(0.0, 0.0, dobra.x, tamanho.y)
+		_canos.texture = _textura
+		_canos.region_rect = Rect2(dobra.x, 0.0, tamanho.x - dobra.x, tamanho.y)
+		_canos.offset = Vector2(0.0, -dobra.y)
+		_canos.position = dobra + _desenho.offset
+		_canos.rotation = ANGULO_DA_QUEBRA * aberta
+		_canos.visible = true
+	else:
+		_desenho.region_enabled = false
+		_canos.visible = false
+
+## Quanto a Doze esta aberta, de 0 a 1: espera o coice, abre depressa, fica
+## aberta e fecha num tranco.
+func abertura_da_quebra() -> float:
+	if _quebra <= 0.0:
+		return 0.0
+	var t := SEGUNDOS_DA_QUEBRA - _quebra
+	var dura := SEGUNDOS_DA_QUEBRA
+	return smoothstep(ESPERA_DA_QUEBRA, ESPERA_DA_QUEBRA + 0.14, t) * (1.0 - smoothstep(dura - 0.2, dura - 0.04, t))
 
 ## Um pixel do desenho da arma (a boca, a janela, o apoio da ficha), neste
-## espaco, com o sprite onde esta agora.
+## espaco, com o sprite onde esta agora. Na Doze aberta, o que fica para la
+## da dobradica gira com os canos - a mao de apoio vai junto.
 func ponto_do_desenho(pixel: Vector2) -> Vector2:
-	return _desenho.transform * (pixel - (ficha()["mao"] as Vector2) + Vector2(0.5, 0.5))
+	var f := ficha()
+	var p := pixel
+	var aberta := abertura_da_quebra()
+	if aberta > 0.0 and f.has("dobra") and pixel.x > (f["dobra"] as Vector2).x:
+		var dobra: Vector2 = f["dobra"]
+		p = dobra + (pixel - dobra).rotated(ANGULO_DA_QUEBRA * aberta)
+	return _desenho.transform * (p - (f["mao"] as Vector2) + Vector2(0.5, 0.5))
 
 ## A boca do cano, neste espaco.
 func boca_do_cano() -> Vector2:
@@ -544,6 +611,15 @@ func _atirar() -> void:
 	_boca = boca_do_cano()
 	if f["estojo"]:
 		_cuspir_o_estojo()
+	# A de dois canos abre depois do segundo tiro de cada par.
+	if f.has("dobra"):
+		_tiros_no_cano += 1
+		if _tiros_no_cano >= TIROS_POR_QUEBRA:
+			_tiros_no_cano = 0
+			_quebra = SEGUNDOS_DA_QUEBRA
+			_cartuchos_fora = false
+			get_tree().create_timer(ESPERA_DA_QUEBRA + 0.1).timeout.connect(
+				Som.tocar.bind("armas/carregando_12", 1.0, 1))
 
 ## O estojo voa da janela da arma para o lado de fora dela e fica no chao um
 ## pouco. Vai para o mundo (o pai do jogador), nao fica na mao.
@@ -557,6 +633,22 @@ func _cuspir_o_estojo() -> void:
 	var janela := to_global(ponto_do_desenho(ficha().get("janela", ficha()["mao"])))
 	estojo.montar(Vector2(janela.x, jogador.global_position.y + 4.0), jogador.global_position.y + 4.0 - janela.y,
 		(lado_de_fora - _mira * 0.4).normalized())
+
+## Os dois cartuchos vazios da Doze, quando ela abre: saltam da culatra para
+## tras e para o lado, vermelhos, e ficam no chao um pouco como os estojos.
+func _cuspir_os_cartuchos() -> void:
+	var jogador := get_parent() as Node2D
+	if jogador == null or jogador.get_parent() == null:
+		return
+	var culatra := to_global(_desenho.transform * ((ficha()["dobra"] as Vector2) - (ficha()["mao"] as Vector2)))
+	var para_tras := -Vector2.from_angle(_desenho.rotation)
+	for desvio in [-0.5, 0.5]:
+		var cartucho := Estojo.new()
+		cartucho.cor = Estojo.CARTUCHO
+		cartucho.cor_escura = Estojo.CARTUCHO_ESCURO
+		jogador.get_parent().add_child(cartucho)
+		cartucho.montar(Vector2(culatra.x, jogador.global_position.y + 4.0),
+			jogador.global_position.y + 4.0 - culatra.y, para_tras.rotated(desvio))
 
 func _o_estrondo_chama() -> void:
 	# A arma conhece o grupo "zumbi" de proposito: o trabalho dela e sobre
@@ -618,6 +710,10 @@ class Estojo extends Node2D:
 	const SUMINDO := 0.5
 	const LATAO := Color("c9a03a")
 	const LATAO_ESCURO := Color("7a5a1e")
+	const CARTUCHO := Color("c0463c")
+	const CARTUCHO_ESCURO := Color("7a2a22")
+	var cor := LATAO
+	var cor_escura := LATAO_ESCURO
 	var _velocidade := Vector2.ZERO
 	var _altura := 0.0
 	var _subida := 60.0
@@ -652,5 +748,5 @@ class Estojo extends Node2D:
 
 	func _draw() -> void:
 		draw_set_transform(Vector2(0.0, -_altura), _angulo)
-		draw_rect(Rect2(-1.5, -0.5, 3.0, 1.0), LATAO_ESCURO)
-		draw_rect(Rect2(-1.0, -0.5, 1.5, 1.0), LATAO)
+		draw_rect(Rect2(-1.5, -0.5, 3.0, 1.0), cor_escura)
+		draw_rect(Rect2(-1.0, -0.5, 1.5, 1.0), cor)

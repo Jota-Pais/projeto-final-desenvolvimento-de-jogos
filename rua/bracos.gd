@@ -39,8 +39,10 @@ extends Node2D
 ## ## O arremesso
 ##
 ## A pedra e a garrafa ficam na mao. Mirando o arremesso, a mao sobe para tras
-## do ombro com ela (a mao desenhada some debaixo da manga) e, ao soltar, passa
-## para a frente e volta.
+## do ombro com ela (a mao desenhada some debaixo da manga), puxando mais
+## conforme a carga cresce (rua/mao.gd, `carga`), e, ao soltar, passa para a
+## frente de braco esticado e volta. Desde a rodada 2 (01/12/2026) e o mesmo
+## braco de dois ossos da arma, com cotovelo, e nao mais um risco fino.
 ##
 ## Filho do boneco: herda a escala, o agachar e o passo do recuo do tiro, e
 ## desenha logo depois dele. Coordenadas em px do desenho, como as do boneco.
@@ -85,6 +87,26 @@ const ABAIXO_DO_OMBRO := 5.0
 const ACHATAMENTO_DE_FRENTE := 0.35
 const PARA_O_MEIO := 0.6
 const LONGA_DE_FRENTE := 7.0
+## **Mirando para longe da camera** (rodada 2, 01/12/2026). Reto para o norte
+## a mao ficava em cima do ombro, atras do capuz (o capuz tem 12 px de meia
+## largura, o ombro fica a 11), e a arma, que nessa hora e desenhada atras do
+## corpo, sumia inteira - justo na direcao em que mais se atira num mapa visto
+## de cima. Agora, quanto mais para o norte a mira, mais a mao sai **para o
+## lado do capuz** (AO_LADO_DO_CAPUZ, a x do meio) e sobe para a altura da
+## orelha (ALTURA_DE_COSTAS, a partir do ombro): o cano passa ao lado da
+## cabeca, a mao aparece, e o corpo so tapa o braco e a coronha.
+const AO_LADO_DO_CAPUZ := 19.0
+const AO_LADO_DO_CAPUZ_LONGA := 17.0
+const ALTURA_DE_COSTAS := -6.0
+const ALTURA_DE_COSTAS_LONGA := -5.0
+## **A troca de mao** (rodada 2). A arma fica na mao do lado para onde aponta;
+## mirando perto da vertical, qualquer tremida do mouse trocava a arma de mao,
+## de um quadro para o outro. Agora a mira tem que passar TROCA_DE_LADO para o
+## outro lado (uns 15 graus) para a arma trocar, e a troca leva
+## SEGUNDOS_DA_TROCA_DE_MAO: a mao atravessa por tras da cabeca (ou pela
+## frente do peito) e o desenho espelha no meio do caminho.
+const TROCA_DE_LADO := 0.26
+const SEGUNDOS_DA_TROCA_DE_MAO := 0.14
 ## Baixa, a arma longa: a mao do cabo na altura da barriga, puxada para o lado
 ## da arma.
 const BAIXA_LONGA := Vector2(0.0, -9.0)
@@ -92,13 +114,23 @@ const BAIXA_LONGA := Vector2(0.0, -9.0)
 ## para a longa baixa.
 const BALANCO_ERGUIDA := 0.15
 const BALANCO_LONGA := 0.4
-## Agachado, os ombros descem isto.
-const OMBRO_AGACHADO := 9.0
+## Agachado, os ombros descem isto e vao isto para a frente (ele se dobra).
+## Eram 9 px ate a rodada 2: medido na folha, o capuz agachado vai de -35 a
+## -11 (de pe, de -52 a -28), 17 px mais baixo - com 9 a pistola erguida de
+## lado ficava em cima da boca dele.
+const OMBRO_AGACHADO := 17.0
+const INCLINA_AGACHADO := 4.0
 ## A partir de quanto erguida o braco da curta passa a ser desenhado (antes,
 ## vale o braco do desenho).
 const MOSTRA_O_BRACO := 0.12
 ## Quanto a mao leva para passar para a frente ao soltar o arremesso.
-const BALANCO := 0.2
+const BALANCO := 0.24
+## O arremesso armado (rodada 2, 01/12/2026): a mao sobe para tras do ombro no
+## primeiro terco da carga (SOBE_ATE) e dali em diante so puxa mais um pouco
+## para tras (PUXA_MAIS px no fim da carga), tremendo de leve com a carga
+## cheia - e o botao segurado que se ve no braco.
+const SOBE_ATE := 0.3
+const PUXA_MAIS := 4.0
 
 static var _tabela := {}
 
@@ -116,8 +148,10 @@ var _maos: Array[Vector2] = []
 var _maos_paradas: Array[Vector2] = []
 var _desenhadas := true
 ## O lado da arma (ver o cabecalho), os dois ombros e a mao dela, neste
-## espaco: o `posar` acha, o desenho usa.
+## espaco: o `posar` acha, o desenho usa. `_lado` e para onde a arma vai
+## (1 ou -1) e `_lado_suave` onde ela esta no caminho da troca de mao.
 var _lado := 1.0
+var _lado_suave := 1.0
 var _ombro_da_arma := OMBRO
 var _ombro_do_apoio := OMBRO
 var _agachou := 0.0
@@ -158,6 +192,7 @@ func _process(delta: float) -> void:
 	if _boneco == null:
 		return
 	_agachou = move_toward(_agachou, OMBRO_AGACHADO if _jogador.get("agachado") else 0.0, 60.0 * delta)
+	_lado_suave = move_toward(_lado_suave, _lado, 2.0 * delta / SEGUNDOS_DA_TROCA_DE_MAO)
 	posar()
 	queue_redraw()
 	_mangas.queue_redraw()
@@ -165,7 +200,8 @@ func _process(delta: float) -> void:
 
 func _ao_arremessar(_qual: String, _onde: Vector2) -> void:
 	_balanco = BALANCO
-	_saiu_de = _atras_do_ombro(_jogador.para_onde_olha())
+	var olhando: Vector2 = _jogador.para_onde_olha()
+	_saiu_de = _atras_do_ombro(olhando) - Vector2(olhando.x, olhando.y * 0.5) * PUXA_MAIS
 
 func _com_a_arma() -> bool:
 	return Travessia.armado and Travessia.na_mao == "arma" and _arma.visible
@@ -212,7 +248,7 @@ func _mao_direita(olhando: Vector2) -> Vector2:
 ## os dois aparecem, um de cada lado; de lado, o de ca fica um pouco abaixo e
 ## o de la um pouco acima.
 func _ombro(olhando: Vector2, lado: float) -> Vector2:
-	return OMBRO + Vector2(-lado * olhando.y * MEIO_OMBRO, lado * olhando.x * OMBRO_DE_CA + _agachou)
+	return OMBRO + Vector2(-lado * olhando.y * MEIO_OMBRO, lado * olhando.x * OMBRO_DE_CA + _agachou) 		+ Vector2(olhando.x * INCLINA_AGACHADO * _agachou / OMBRO_AGACHADO, 0.0)
 
 # --- a arma ---------------------------------------------------------------------
 
@@ -225,17 +261,23 @@ func posar() -> void:
 	if _maos.is_empty() or not _com_a_arma():
 		return
 	var olhando: Vector2 = _jogador.para_onde_olha()
-	# Reto para cima ou para baixo nao ha lado: fica o de antes.
-	if absf(olhando.x) > 0.08:
-		_lado = signf(olhando.x)
-	_arma.lado = _lado
+	# Perto da vertical nao ha lado: fica o de antes, ate a mira passar com
+	# folga para o outro (TROCA_DE_LADO).
+	if olhando.x * _lado < -TROCA_DE_LADO:
+		_lado = -_lado
+	var lado := _lado_suave
+	# O desenho espelha no meio do caminho da troca de mao.
+	_arma.lado = signf(lado) if absf(lado) > 0.001 else _lado
 	var longa: bool = _arma.ficha().has("apoio")
 	var e: float = _arma.erguida()
 	var mira := Vector2.from_angle(_arma.angulo_da_mira())
-	_ombro_da_arma = _ombro(olhando, _lado)
-	_ombro_do_apoio = _ombro(olhando, -_lado)
-	var da_folha := _mao_do_lado(_maos, olhando, _lado)
-	var passo := da_folha - _mao_do_lado(_maos_paradas, olhando, _lado) if not _maos_paradas.is_empty() else Vector2.ZERO
+	_ombro_da_arma = _ombro(olhando, lado)
+	_ombro_do_apoio = _ombro(olhando, -lado)
+	var peso_do_lado := (lado + 1.0) / 2.0
+	var da_folha := _mao_do_lado(_maos, olhando, -1.0).lerp(_mao_do_lado(_maos, olhando, 1.0), peso_do_lado)
+	var passo := Vector2.ZERO
+	if not _maos_paradas.is_empty():
+		passo = da_folha - _mao_do_lado(_maos_paradas, olhando, -1.0).lerp(_mao_do_lado(_maos_paradas, olhando, 1.0), peso_do_lado)
 	var baixa := da_folha
 	if longa:
 		baixa = BAIXA_LONGA + Vector2((_ombro_da_arma.x - OMBRO.x) * 0.5, _agachou * 0.6) \
@@ -248,6 +290,12 @@ func posar() -> void:
 		# A coronha da longa fica para cima da mao: sem descer, ela tapa o rosto.
 		if longa:
 			alta.y += LONGA_DE_FRENTE * mira.y
+	else:
+		# De costas para a camera: a mao sai para o lado do capuz (ver
+		# AO_LADO_DO_CAPUZ), senao a arma some atras da cabeca.
+		var longe := mira.y * mira.y
+		alta.x = lerpf(alta.x, lado * (AO_LADO_DO_CAPUZ_LONGA if longa else AO_LADO_DO_CAPUZ), longe)
+		alta.y = lerpf(alta.y, OMBRO.y + _agachou + (ALTURA_DE_COSTAS_LONGA if longa else ALTURA_DE_COSTAS), longe)
 	# Erguida ela ainda vive: respira parada e acompanha um pouco o passo.
 	alta += Vector2(0.0, sin(_tempo * 2.4) * 0.6) + passo * BALANCO_ERGUIDA
 	_arma.mao_na_folha = _para_a_arma() * baixa.lerp(alta, e)
@@ -313,11 +361,22 @@ func _ombro_direito(olhando: Vector2) -> Vector2:
 	var direita := olhando.rotated(PI / 2.0)
 	return Vector2(0.0, -24.0) + Vector2(direita.x * 8.0, direita.y * 4.0)
 
-## A mao erguida para jogar: para fora do ombro, acima e um pouco para tras -
-## de frente, ao lado do capuz (em cima dele, escuro no escuro, nao se ve).
+## A mao erguida para jogar: para fora do ombro, acima e para tras - de
+## frente, ao lado do capuz (em cima dele, escuro no escuro, nao se ve). Mais
+## alta e mais para tras desde a rodada 2 (eram 6 px para cima e 7 para
+## tras): de lado ela ficava colada na nuca, sem se ler.
 func _atras_do_ombro(olhando: Vector2) -> Vector2:
 	var direita := olhando.rotated(PI / 2.0)
-	return Vector2(0.0, -24.0) + Vector2(direita.x * 15.0, direita.y * 6.0) - Vector2(olhando.x * 7.0, olhando.y * 3.5) + Vector2(0.0, -6.0)
+	return Vector2(0.0, -24.0) + Vector2(direita.x * 15.0, direita.y * 6.0) - Vector2(olhando.x * 10.0, olhando.y * 5.0) + Vector2(0.0, -10.0)
+
+## A mao no arremesso armado, com `carga` de 0 a 1 (ver SOBE_ATE).
+func _armado(mao_da_folha: Vector2, olhando: Vector2, carga: float) -> Vector2:
+	var atras := _atras_do_ombro(olhando)
+	var onde := mao_da_folha.lerp(atras, smoothstep(0.0, SOBE_ATE, carga))
+	onde -= Vector2(olhando.x, olhando.y * 0.5) * PUXA_MAIS * carga
+	if carga >= 1.0:
+		onde += Vector2(0.0, sin(_tempo * 38.0) * 0.6)
+	return onde
 
 func _draw() -> void:
 	if _boneco == null or _maos.is_empty():
@@ -330,19 +389,23 @@ func _draw() -> void:
 	var mao := _mao_direita(olhando)
 	var ombro := _ombro_direito(olhando)
 	if _balanco > 0.0:
-		# Soltou: a mao vai de tras do ombro para a frente e volta para baixo.
-		var frente := ombro + Vector2(olhando.x * 12.0, olhando.y * 6.0)
+		# Soltou: a mao chicoteia de tras do ombro para a frente, de braco
+		# esticado, no primeiro terco, e volta para baixo devagar.
+		var frente := ombro + Vector2(olhando.x * 20.0, olhando.y * 9.0 + 3.0)
 		var s := 1.0 - _balanco / BALANCO
-		var onde := _saiu_de.lerp(frente, s * 2.0) if s < 0.5 else frente.lerp(mao, (s - 0.5) * 2.0)
+		var onde := _saiu_de.lerp(frente, ease(s / 0.35, 0.5)) if s < 0.35 \
+			else frente.lerp(mao, smoothstep(0.0, 1.0, (s - 0.35) / 0.65))
 		_braco_erguido(mao, ombro, onde)
 		return
 	if qual == "":
 		return
 	if _mao.mirando():
-		var atras := _atras_do_ombro(olhando)
+		var carga: float = _mao.carga()
+		var atras := _armado(mao, olhando, carga)
 		_braco_erguido(mao, ombro, atras)
-		_coisa(qual, atras + Vector2(0.0, -2.0))
-		_punho(self, atras)
+		# A coisa por cima do punho, e nao debaixo dele: e ela que diz o que
+		# vai ser jogado.
+		_coisa(qual, atras + Vector2(0.0, -4.0))
 		return
 	# Parado com ela na mao.
 	_coisa(qual, mao + Vector2(0.0, 1.0))
@@ -356,9 +419,10 @@ func _esconder_as_maos_da_folha(olhando: Vector2) -> void:
 	var longa: bool = _arma.ficha().has("apoio")
 	if not longa and _arma.erguida() <= MOSTRA_O_BRACO:
 		return
-	_remendo(_mao_do_lado(_maos, olhando, _lado))
+	var lado := signf(_lado_suave) if absf(_lado_suave) > 0.001 else _lado
+	_remendo(_mao_do_lado(_maos, olhando, lado))
 	if longa and _maos.size() > 1:
-		_remendo(_mao_do_lado(_maos, olhando, -_lado))
+		_remendo(_mao_do_lado(_maos, olhando, -lado))
 
 func _remendo(mao_da_folha: Vector2) -> void:
 	var c := mao_da_folha.round()
@@ -372,13 +436,7 @@ func _braco_erguido(mao_da_folha: Vector2, ombro: Vector2, onde: Vector2) -> voi
 	if _desenhadas:
 		var c := mao_da_folha.round()
 		draw_rect(Rect2(c - Vector2(2.0, 2.0), Vector2(5.0, 4.0)), MANGA)
-	var a := ombro.round()
-	var b := onde.round()
-	var passos := maxi(1, int(a.distance_to(b)))
-	for k in passos + 1:
-		draw_rect(Rect2(a.lerp(b, float(k) / passos).round() - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), CONTORNO)
-	for k in passos + 1:
-		draw_rect(Rect2(a.lerp(b, float(k) / passos).round() - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), MANGA)
+	_braco(self, ombro, onde)
 	_punho(self, onde)
 
 func _punho(no: CanvasItem, p: Vector2) -> void:

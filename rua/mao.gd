@@ -44,6 +44,13 @@ func _ready() -> void:
 func mirando() -> bool:
 	return _carregando
 
+## Quanto do arremesso ja esta armado, de 0 a 1 (rodada 2, 01/12/2026): os
+## bracos leem para puxar a mao para tras conforme o botao e segurado.
+func carga() -> float:
+	if not _carregando or not Travessia.na_mao in ALCANCE:
+		return 0.0
+	return clampf((_carga - MINIMO) / (float(ALCANCE[Travessia.na_mao]) - MINIMO), 0.0, 1.0)
+
 func _unhandled_input(evento: InputEvent) -> void:
 	var botao := evento as InputEventMouseButton
 	if botao == null or not botao.pressed:
