@@ -179,6 +179,11 @@ func calar_a_voz() -> void:
 		return
 	if _calando != null:
 		_calando.kill()
+	# Com o tempo parado (a pausa zera o Engine.time_scale) o tween nao anda,
+	# e a voz seguiria falando por cima do menu: ai ela para na hora.
+	if Engine.time_scale <= 0.0:
+		_voz.stop()
+		return
 	_calando = create_tween()
 	_calando.tween_property(_voz, "volume_db", -40.0, SEGUNDOS_PARA_CALAR)
 	_calando.tween_callback(_voz.stop)

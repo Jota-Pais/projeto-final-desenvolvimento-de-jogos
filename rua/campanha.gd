@@ -286,14 +286,14 @@ func _manha() -> void:
 		if _missao == "farmacia":
 			_avisar(Falas.AVISOS["saida"])
 	elif int(avisos[chave]) != Travessia.dia:
-		var vez := int(avisos.get("de_novo", 0))
-		var fala: Array = Falas.DE_NOVO[mini(vez, Falas.DE_NOVO.size() - 1)]
+		var vez := mini(int(avisos.get("de_novo", 0)), Falas.DE_NOVO.size() - 1)
 		# O doutor so fala com ele depois do hospital (01/12/2026, quando a
-		# transmissao saiu da primeira noite): antes disso a manha repetida e
-		# sempre a do Antonio.
-		if not _conhece_o_doutor() and (fala[0] as Array)[0] == Falas.QUEM_E_O_DOUTOR:
-			fala = Falas.DE_NOVO[0]
-		_radio(fala)
+		# transmissao saiu da primeira noite): antes disso a manha repetida
+		# pula a fala dele e vai para a seguinte do Antonio.
+		while not _conhece_o_doutor() and vez < Falas.DE_NOVO.size() - 1 \
+				and ((Falas.DE_NOVO[vez] as Array)[0] as Array)[0] == Falas.QUEM_E_O_DOUTOR:
+			vez += 1
+		_radio(Falas.DE_NOVO[vez])
 		avisos["de_novo"] = vez + 1
 	# O aviso do prazo e do doutor ("pelo que voce me contou da sua moca"): so
 	# faz sentido para quem ja conversou com ele.

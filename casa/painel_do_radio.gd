@@ -50,6 +50,9 @@ var _ao_fechar := Callable()
 var _t := 0.0
 var _entrada := 0.0
 var _falando := false
+## Se a pausa estava aberta no quadro anterior: ela cala a voz (pausa.gd), e
+## ao fechar a linha que ainda esta sendo escrita volta a falar.
+var _na_pausa := false
 var _linha: Label
 var _fonte: Font
 var _retratos := {}
@@ -145,6 +148,11 @@ func _calar() -> void:
 func _process(delta: float) -> void:
 	if not aberto:
 		return
+	if Pausa.aberta != _na_pausa:
+		_na_pausa = Pausa.aberta
+		var quem: String = falas[qual][0]
+		if not _na_pausa and _falando and VOZES.has(quem):
+			Som.falar(VOZES[quem])
 	_t += delta
 	_entrada = minf(1.0, _entrada + delta / SEGUNDOS_DE_ENTRADA)
 	if _letras < _total():

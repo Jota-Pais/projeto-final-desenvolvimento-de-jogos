@@ -58,6 +58,7 @@ const ZOOM_DA_CAMERA := 2.0
 ## So para a guarda do `aberta`: com a tela da mochila na frente, WASD escolhe
 ## linha em vez de andar.
 const TelaDaMochila := preload("res://rua/tela_da_mochila.gd")
+const TelaDoMapa := preload("res://rua/tela_do_mapa.gd")
 
 ## O boneco e o no que desenha o jogador (rua/boneco.gd); ver _animar().
 const Boneco := preload("res://rua/boneco.gd")
@@ -308,7 +309,8 @@ func _soar(direcao: Vector2, correndo: bool) -> void:
 func _animar(direcao: Vector2, velocidade: float, delta: float) -> void:
 	var com_a_arma := Travessia.armado and Travessia.na_mao == "arma" \
 		and (Input.is_action_pressed("atirar") or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
-	if (com_a_arma or (_mao != null and _mao.mirando())) and not TelaDaMochila.aberta and not no_roteiro:
+	if (com_a_arma or (_mao != null and _mao.mirando())) and not TelaDaMochila.aberta \
+			and not TelaDoMapa.aberto and not no_roteiro:
 		_mirando = SEGUNDOS_DE_MIRA
 	else:
 		_mirando = maxf(0.0, _mirando - delta)

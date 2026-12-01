@@ -86,6 +86,7 @@ extends Node2D
 
 ## So para a guarda do `aberta`: nao se atira com a mochila aberta.
 const TelaDaMochila := preload("res://rua/tela_da_mochila.gd")
+const TelaDoMapa := preload("res://rua/tela_do_mapa.gd")
 
 ## As camadas de colisao (rua/camadas.gd): o tiro para em muro e passa por
 ## grade, alambrado, tabua e chapa fina.
@@ -346,8 +347,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	if not visible:
 		return
-	# Com a mochila aberta ele esta com as duas maos no saco, nao no gatilho.
-	if TelaDaMochila.aberta:
+	# Com a mochila aberta ele esta com as duas maos no saco, nao no gatilho;
+	# com o mapa aberto, o clique e do mapa (01/12/2026: atirava por baixo dele).
+	if TelaDaMochila.aberta or TelaDoMapa.aberto:
 		return
 
 	# Automatica atira enquanto o botao esta apertado; as outras, um tiro por
