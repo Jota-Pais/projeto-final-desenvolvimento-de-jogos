@@ -57,10 +57,18 @@ const OLHO_MAGICO := Vector2(164, 35)
 const TELA_DA_TV := [Vector2(98.6, 75.8), Vector2(183.1, 74), Vector2(184.4, 139.9), Vector2(100.4, 127.3)]
 ## O radio, desenhado em cima do rack, a esquerda da TV - a foto nao tem radio.
 const RADIO := Rect2(64, 129, 24, 11)
-## Onde os papeis da pesquisa ficam: a frente da bancada da cozinha, onde o
-## granito esta livre (as coisas da foto ficam atras, acima de y 140). Um papel
-## por documento.
-const BANCADA := Rect2(128, 140, 120, 22)
+## Onde cada ingrediente da cura fica na bancada da cozinha, quando ja chegou
+## em casa (30/11/2026): o meio da base de cada desenho, no granito livre da
+## frente - as coisas da foto ficam atras, acima de y 140, e a quina da frente
+## da bancada e em (200, 179), com a beirada subindo dela para os dois lados
+## (para a esquerda ate (85, 105); para a direita ate (320, 140)). Conferido
+## olhando a tela, com os tres no lugar. Ate entao eram os papeis da pesquisa,
+## um por documento, num retangulo `BANCADA`.
+const INGREDIENTES_NA_BANCADA := {
+	"água benta": Vector2(176, 157),
+	"cachaça": Vector2(191, 166),
+	"melancia": Vector2(240, 161),
+}
 ## O tamanho do pixel das fotos na tela: 207 colunas de bloco em 320 unidades.
 ## O que o codigo desenha em pixel (ela) usa este bloco, para casar com a foto.
 const BLOCO_DA_FOTO := 320.0 / 207.0
@@ -122,7 +130,7 @@ const COMODOS := {
 		"pontos": [
 			{ "id": "geladeira", "nome": "geladeira", "rect": Rect2(68.3, 31, 50.2, 133),
 				"contorno": [Vector2(68.3, 31), Vector2(118.5, 32), Vector2(118.5, 98), Vector2(115.6, 97.5), Vector2(115.3, 94.8), Vector2(115, 89.5), Vector2(111.5, 89.3), Vector2(111, 85.5), Vector2(108.7, 85.5), Vector2(108, 86.3), Vector2(105.5, 87.5), Vector2(105.5, 94), Vector2(102.5, 94.8), Vector2(100.5, 96.5), Vector2(99.5, 100.5), Vector2(84, 103.7), Vector2(84.8, 164), Vector2(73.3, 164), Vector2(72.4, 130), Vector2(71, 100), Vector2(69.6, 60)] },
-			{ "id": "pesquisa", "nome": "a pesquisa", "rect": Rect2(84, 85.5, 236, 94.5),
+			{ "id": "bancada", "nome": "bancada", "rect": Rect2(84, 85.5, 236, 94.5),
 				"contorno": [Vector2(84, 103.7), Vector2(99.5, 100.5), Vector2(100.5, 96.5), Vector2(102.5, 94.8), Vector2(105.5, 94), Vector2(105.5, 87.5), Vector2(108, 86.3), Vector2(108.7, 85.5), Vector2(111, 85.5), Vector2(111.5, 89.3), Vector2(115, 89.5), Vector2(115.3, 94.8), Vector2(115.6, 97.5), Vector2(118.5, 98), Vector2(121, 98), Vector2(123.5, 97), Vector2(131, 97), Vector2(132.2, 98.3), Vector2(132.2, 101), Vector2(210, 101), Vector2(320, 102), Vector2(320, 180), Vector2(200.5, 180), Vector2(200.5, 162), Vector2(120, 162), Vector2(120, 180), Vector2(85.2, 180), Vector2(84.8, 164)] },
 			{ "id": "ir_corredor", "nome": "voltar para o corredor", "rect": VOLTAR, "vai": "corredor" },
 		],

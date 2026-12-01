@@ -246,8 +246,9 @@ var vida := VIDA_CHEIA
 var morto := false
 ## O que ele carrega. Um corpo com algo aqui fica ate o fim do dia em vez de
 ## sumir em SEGUNDOS_NO_CHAO (Joao, 05/10/2026), e e isto que sai quando se
-## vascula o corpo. **Nada enche isto ainda**: o que um zumbi carrega e
-## decisao de mesa.
+## vascula o corpo. Desde 30/11/2026 quem enche e a campanha, e so o de um: o
+## Ze do Bar do Ze carrega a cachaca da cura (rua/campanha.gd). Os outros
+## continuam de bolso vazio.
 var inventario: Array[String] = []
 var _recuo := Vector2.ZERO
 var _clarao_do_dano: Tween
@@ -302,6 +303,8 @@ func _physics_process(delta: float) -> void:
 	if _proximo_gemido <= 0.0 and _estado != Estado.PERSEGUINDO:
 		_gemer()
 	queue_redraw()
+	if _traje != null:
+		_traje.queue_redraw()
 
 func _gemer() -> void:
 	_proximo_gemido = randf_range(GEMIDO_MINIMO, GEMIDO_MAXIMO)
@@ -491,6 +494,9 @@ func _morrer(direcao_do_tiro: Vector2) -> void:
 	velocity = Vector2.ZERO
 	set_physics_process(false)
 	queue_redraw()
+	if _traje != null:
+		# O avental e o nome nao deitam com o corpo: somem.
+		_traje.queue_redraw()
 	var corpo := CENA_DO_VASCULHAVEL.instantiate()
 	corpo.name = "Corpo"
 	corpo.rotulo = "corpo"
@@ -504,7 +510,8 @@ func _morrer(direcao_do_tiro: Vector2) -> void:
 	if _clarao_do_dano != null:
 		_clarao_do_dano.kill()
 	var queda := create_tween()
-	if not _boneco.tocar("morrer", _olhando):
+	var com_a_folha := _boneco.tocar("morrer", _olhando)
+	if not com_a_folha:
 		# Sem `morrer` na folha, o corpo para na pose parada antes de tombar:
 		# tombar com o `vagar` rodando deixava o morto "caminhando de lado no
 		# chao" (Joao, 05/10/2026).
@@ -512,6 +519,11 @@ func _morrer(direcao_do_tiro: Vector2) -> void:
 		_cair(queda, direcao_do_tiro)
 		queda.tween_callback(_deitar)
 	if not inventario.is_empty():
+		# O corpo que carrega algo fica: sem a espera e o sumico. Com a queda da
+		# folha o tween ficaria sem passo nenhum, e tween vazio e erro no console
+		# (30/11/2026: o Ze foi o primeiro zumbi a morrer carregando alguma coisa).
+		if com_a_folha:
+			queda.kill()
 		return
 	queda.tween_interval(SEGUNDOS_NO_CHAO)
 	queda.tween_property(_boneco, "modulate:a", 0.0, SEGUNDOS_SUMINDO)
@@ -585,6 +597,48 @@ func guardar(onde: Vector2, olhando: Vector2) -> void:
 
 func de_posto() -> bool:
 	return not is_nan(posto.x)
+
+## O zumbi com nome (30/11/2026, a campanha): o Ze do Bar do Ze, que carrega a
+## cachaca da cura no `inventario`. Tem o mesmo corpo dos outros - a folha e
+## uma so - e o que o separa da horda e o avental por cima do boneco e o nome
+## em cima da cabeca, para o jogador saber em quem o objetivo esta apontando.
+## Desenhado num filho depois do boneco (o `_draw` deste no sai por baixo do
+## desenho dele); de costas o avental nao aparece, e no chao some.
+var nome_proprio := ""
+var _traje: Node2D
+var _cor_do_avental := Color("d8d2c2")
+
+func vestir(nome: String, cor_do_avental := Color("d8d2c2")) -> void:
+	nome_proprio = nome
+	_cor_do_avental = cor_do_avental
+	if _traje != null:
+		return
+	_traje = Node2D.new()
+	_traje.name = "Traje"
+	add_child(_traje)
+	_traje.draw.connect(_desenhar_o_traje)
+
+func _desenhar_o_traje() -> void:
+	if morto:
+		return
+	# De frente ou de lado: o avental cobre o peito e a cintura (o boneco tem
+	# uns 37 px de altura no mundo e o pe em +11).
+	if _olhando.y > -0.3:
+		var lado := clampf(_olhando.x, -1.0, 1.0) * 2.0
+		_traje.draw_rect(Rect2(-4.0 + lado, -13.0, 8.0, 12.0), _cor_do_avental)
+		_traje.draw_rect(Rect2(-4.0 + lado, -13.0, 8.0, 12.0), Color(0.07, 0.06, 0.05, 0.8), false, 0.5)
+		_traje.draw_line(Vector2(-3.0 + lado, -13.0), Vector2(-2.0 + lado, -18.0), _cor_do_avental, 1.0)
+		_traje.draw_line(Vector2(3.0 + lado, -13.0), Vector2(2.0 + lado, -18.0), _cor_do_avental, 1.0)
+	if nome_proprio == "":
+		return
+	# O nome, na escala dos avisos do mundo (fonte 14 a 0,5: nitido no zoom 2).
+	var fonte := ThemeDB.fallback_font
+	var largura := fonte.get_string_size(nome_proprio, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	_traje.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.5)
+	var em := Vector2(-largura / 2.0, -78.0)
+	_traje.draw_string_outline(fonte, em, nome_proprio, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.85))
+	_traje.draw_string(fonte, em, nome_proprio, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e8d6a8"))
+	_traje.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 ## Arrasta-se sem rumo, mudando de alvo de vez em quando ou quando trava. Sem
 ## caminho: zumbi vagando esbarrar na parede e virar e o comportamento certo.

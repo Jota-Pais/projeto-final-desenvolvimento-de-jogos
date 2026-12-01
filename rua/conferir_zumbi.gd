@@ -495,7 +495,7 @@ func _o_toque_tira_vida_e_zerar_acaba_o_dia(zumbi: Node) -> void:
 	else:
 		print("  campanha: zerar a vida acabou o dia na forca, e a vida voltou cheia")
 	Travessia.fim_do_dia = Travessia.FimDoDia.PELA_PORTA
-	Travessia.documentos_perdidos = 0
+	Travessia.ficou_na_rua.clear()
 
 	# No hardcore (Joao, 15/10/2026) cair e o fim da partida: a Travessia vai
 	# para a tela do fim com o desfecho CAIU_NA_RUA, e nao para a casa.

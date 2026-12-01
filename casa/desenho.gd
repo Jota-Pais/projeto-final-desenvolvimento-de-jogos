@@ -2,9 +2,9 @@ extends Node2D
 ## Desenha o comodo atual na tela baixa da casa: a foto da equipe
 ## (`res://casa/arte/<comodo>.png`, 1280 x 720, cortada em 16:9 por
 ## design/casa_fotos.js) e, por cima, o que a foto nao tem ou o que muda
-## durante a noite - o olho magico, o radio, a TV ligada, os papeis da
-## pesquisa, ela no quarto -, o destaque sob o mouse e o close do exame. A foto
-## entra como e, sem filtro (21/10/2026).
+## durante a noite - o olho magico, o radio, a TV ligada, os ingredientes da
+## cura na bancada, ela no quarto -, o destaque sob o mouse e o close do exame.
+## A foto entra como e, sem filtro (21/10/2026).
 ##
 ## Ate 16/10/2026 havia aqui um greybox de poligono e traco para cada comodo;
 ## com as seis fotos no lugar ele saiu. Sem a foto de um comodo a tela fica
@@ -28,8 +28,9 @@ var close_up := ""
 var estagio := 0
 var olho_magico := false
 var zumbis_na_rua := 1
-var documentos := 0
-var lidos := 0
+## Os ingredientes da cura que ja estao em casa, pelo nome
+## (Travessia.ingredientes): cada um aparece na bancada da cozinha.
+var ingredientes: Array = []
 var tv_ligada := false
 
 var _t := 0.0
@@ -167,20 +168,69 @@ func _na_sala() -> void:
 	draw_rect(Rect2(tela[0] + Vector2(6, 7), Vector2(30, 4)), Color("d8e0d8"))
 	_brilho((tela[0] + tela[2]) / 2.0, 70.0, Color(0.8, 1.0, 0.95, 0.2))
 
-## Os papeis da pesquisa na bancada da cozinha: um por documento que chegou em
-## casa, riscado de vermelho o que ja foi estudado. Era o quadro do greybox.
+## Os ingredientes da cura na bancada da cozinha (30/11/2026): o frasco de
+## agua benta, a garrafa de cachaca e a melancia, cada um quando ja chegou em
+## casa, no lugar dele (Comodos.INGREDIENTES_NA_BANCADA). Ate entao eram os
+## papeis da pesquisa, um por documento. Do fundo para a frente, para o de
+## tras nao tapar o da frente.
 func _na_cozinha() -> void:
-	var b := Comodos.BANCADA
-	for i in mini(documentos, 8):
-		var linha := floori(i / 4.0)
-		var p := b.position + Vector2((i % 4) * 30.0 + linha * 8.0, linha * 12.0 + (i % 2) * 2.0)
-		var folha := [p, p + Vector2(15, -1), p + Vector2(17, 8), p + Vector2(2, 9)]
-		_poli(folha, Color("cfc8b0"))
-		_contorno_de(folha, TRACO, 1.0, 59 + i, 0.2)
-		for k in 3:
-			draw_line(p + Vector2(3, 2.5 + k * 2), p + Vector2(13, 2 + k * 2), Color("8a8474"), 1.0)
-		if i < lidos:
-			_traco(p + Vector2(2, 8), p + Vector2(15, 0), Color("9a2a22"), 1.0, 70 + i, 0.2)
+	var ordem: Array = []
+	for nome in Comodos.INGREDIENTES_NA_BANCADA:
+		if nome in ingredientes:
+			ordem.append(nome)
+	ordem.sort_custom(func(a: String, b: String) -> bool:
+		return Comodos.INGREDIENTES_NA_BANCADA[a].y < Comodos.INGREDIENTES_NA_BANCADA[b].y)
+	for nome in ordem:
+		var p: Vector2 = Comodos.INGREDIENTES_NA_BANCADA[nome]
+		match nome:
+			"água benta": _frasco(p)
+			"cachaça": _garrafa(p)
+			"melancia": _melancia(p)
+
+## A sombra de um objeto pousado no granito.
+func _sombra(p: Vector2, meia_largura: float) -> void:
+	_poli(Array(_elipse(p + Vector2(1.0, 0.5), meia_largura, 1.8, 16)), Color(0, 0, 0, 0.4))
+
+## O frasco de agua benta: vidro claro, rolha, e a cruz no rotulo, que e o
+## que diz de onde ele veio.
+func _frasco(p: Vector2) -> void:
+	_sombra(p, 4.5)
+	_bloco(Rect2(p + Vector2(-3.5, -9), Vector2(7, 9)), Color("7d8a80"), 60)
+	draw_rect(Rect2(p + Vector2(-2.5, -3), Vector2(5, 2)), Color("98a79c"))
+	_bloco(Rect2(p + Vector2(-1.5, -12), Vector2(3, 3)), Color("7d8a80"), 61)
+	draw_rect(Rect2(p + Vector2(-1.5, -14), Vector2(3, 2)), Color("6a4c30"))
+	draw_rect(Rect2(p + Vector2(-2.5, -8), Vector2(5, 5)), Color("c4bca4"))
+	draw_rect(Rect2(p + Vector2(-0.5, -7.5), Vector2(1, 4)), Color("33241d"))
+	draw_rect(Rect2(p + Vector2(-1.5, -6.5), Vector2(3, 1)), Color("33241d"))
+
+## A garrafa do Ze: vidro escuro, rotulo claro e tampa vermelha.
+func _garrafa(p: Vector2) -> void:
+	_sombra(p, 5.0)
+	_bloco(Rect2(p + Vector2(-3.5, -15), Vector2(7, 15)), Color("474a2c"), 62)
+	_poli([p + Vector2(-3.5, -15), p + Vector2(3.5, -15), p + Vector2(1.5, -18), p + Vector2(-1.5, -18)], Color("474a2c"))
+	_bloco(Rect2(p + Vector2(-1.5, -23), Vector2(3, 5)), Color("474a2c"), 63)
+	draw_rect(Rect2(p + Vector2(-2, -24.5), Vector2(4, 1.5)), Color("7a2620"))
+	draw_rect(Rect2(p + Vector2(-3.5, -11), Vector2(7, 6)), Color("b8a97e"))
+	for k in 2:
+		draw_line(p + Vector2(-2, -9 + k * 2), p + Vector2(2, -9 + k * 2), Color("5a4a34"), 1.0)
+	draw_line(p + Vector2(-2.5, -14), p + Vector2(-2.5, -1.5), Color(1, 1, 1, 0.15), 1.0)
+
+## A melancia: inteira, com as listras escuras de ponta a ponta.
+func _melancia(p: Vector2) -> void:
+	var rx := 12.0
+	var ry := 8.5
+	var c := p + Vector2(0, -ry)
+	_sombra(p, rx * 0.9)
+	_poli(Array(_elipse(c, rx, ry)), Color("2b4129"))
+	# As listras sao os meridianos dela: mais juntas na beira, como numa bola.
+	for k in range(-2, 3):
+		var listra := PackedVector2Array()
+		for i in 9:
+			var t := -0.94 + 1.88 * i / 8.0
+			listra.append(c + Vector2(rx * sin(k * 0.5) * sqrt(1.0 - t * t), ry * t))
+		draw_polyline(listra, Color("1a2d1c"), 1.4)
+	_poli(Array(_elipse(c + Vector2(-4, -3.5), 3.5, 1.6, 12)), Color(1, 1, 1, 0.1))
+	_contorno_de(Array(_elipse(c, rx, ry, 18)), TRACO, 1.0, 64, 0.3)
 
 ## Ela, no quarto: ajoelhada na cama, entre as pontas das correntes da foto, um
 ## pulso preso em cada uma.

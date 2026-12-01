@@ -283,8 +283,7 @@ const UM_QUARTO_SO := {
 ## Que movel entra em cada quarto, por tipo de construcao.
 ##
 ## A ordem importa: o primeiro quarto e a sala, onde a porta da rua da, e o
-## **ultimo e o mais fundo** - o que custa mais para chegar. E onde vai o
-## documento, quando o lugar tem um.
+## **ultimo e o mais fundo** - o que custa mais para chegar.
 ##
 ## Desde 30/09/2026 todo movel rende a mesma coisa (balas), entao o que
 ## diferencia um lugar do outro e quantos moveis ele tem e quanto cada um
@@ -367,11 +366,14 @@ const MOVEIS := {
 	"armario_de_bombeiro": { "rotulo": "Armário de bombeiro", "duracao": 4.0, "tamanho": Vector2(104.0, 48.0), "cor": Color("6b3f3a"), "desenho": "armario-de-metal" },
 }
 
-## O que sai de um movel, desde 30/09/2026: **balas, e so balas** - mais o
-## documento, onde o mapa declarou um. O Joao tirou o loot generico do jogo
-## (lata de comida, pilha, pano sujo, as tabelas por tipo de movel) para
-## enxugar: voce comeca com a Beretta, e o que o vasculho rende e municao. A
-## tabela CONTEUDO que vivia aqui esta no git.
+## O que sai de um movel, desde 30/09/2026: **balas** (e, desde 21/10/2026,
+## garrafa e pedra - ver RENDE). O Joao tirou o loot generico do jogo (lata de
+## comida, pilha, pano sujo, as tabelas por tipo de movel) para enxugar: voce
+## comeca com a Beretta, e o que o vasculho rende e municao. A tabela CONTEUDO
+## que vivia aqui esta no git. Os seis documentos da cura, que saiam de seis
+## moveis marcados no mapa, sairam do jogo em 30/11/2026 ("mata esse esquema
+## de documentos"): o item de missao nao e sorteado aqui - quem o poe no movel
+## e a campanha (rua/campanha.gd, `movel.receber`).
 ##
 ## As balas sao **equipamento e nao loot**: nao ocupam vaga na mochila e nao se
 ## perdem no dia que deu errado. Ver rua/mochila.gd.
@@ -380,8 +382,9 @@ const MOVEIS := {
 ## municao pra cada"): calibre -> o nome do achado que sai do movel. Cada arma
 ## usa a municao do calibre dela (`municao` na ficha, rua/arma.gd): a Beretta
 ## e a Fireagle dividem o 9mm, a Doze e a Benelli o calibre 12. Cada caixinha
-## do vasculho sai de um calibre sorteado com peso igual (rua/cenario.gd) -
-## raridade por calibre e decisao de mesa.
+## do vasculho sai de um calibre sorteado com peso igual **entre os das armas
+## que ele tem** (rua/cenario.gd, `_calibres_do_vasculho`) - raridade por
+## calibre e decisao de mesa.
 const MUNICOES := {
 	".38": "balas .38",
 	"9mm": "balas 9mm",
@@ -430,37 +433,21 @@ static func calibre_de(achado: String) -> String:
 			return calibre
 	return ""
 
+## Se um achado e **item de missao**: tudo o que nao e municao nem coisa de
+## arremessar (30/11/2026). E a mesma conta que a mochila faz ao guardar
+## (rua/mochila.gd: bala vai para o cinto, pedra e garrafa para a mao, e o que
+## sobra e o que a campanha pos ali) - o vasculhavel pergunta aqui para saber
+## qual achado desenhar com destaque. Ate 30/11/2026 a pergunta era
+## `e_documento`, contra a lista dos seis placeholders.
+static func e_item_de_missao(achado: String) -> bool:
+	return not e_municao(achado) and not achado in ARREMESSAVEIS
 
-
-## Os documentos - o item que o vasculho entrega para a pesquisa da cura.
-##
-## **Sao placeholders, e nada neles foi decidido pela equipe**: nem o nome, nem
-## o que cada um diz, nem que lugar do mapa guarda qual. O que existe aqui e a
-## quantidade de itens distintos que o mapa precisa distribuir para a partida ter
-## como ser ganha - a historia que eles eventualmente contem e conversa da mesa,
-## e ate la nao ha nenhuma pendurada neles.
-##
-## Sao seis porque seis predios estao marcados com "documento": true no
-## `rua/lugares.gd`. Sao distintos entre si so para o conferir_mapa conseguir
-## acusar documento repetido.
-const DOCUMENTOS := [
-	"documento 1",
-	"documento 2",
-	"documento 3",
-	"documento 4",
-	"documento 5",
-	"documento 6",
-]
+## O que o vasculho rende e vai para a mao, e nao para a mochila - os mesmos de
+## Travessia.ARREMESSAVEIS, repetidos aqui porque este arquivo e so tabela e
+## conta (o Travessia e que o le, e nao o contrario).
+const ARREMESSAVEIS := ["pedra", "garrafa"]
 
 # ------------------------------------------------------------------ geometria
-
-## Se um achado e documento e nao comida.
-##
-## Documento conta separado da comida e e o que a casa soma na pesquisa - entao
-## alguem precisa saber distinguir os dois. Fica aqui, e pela propria lista,
-## para nao existir uma segunda fonte de verdade sobre o que e documento.
-static func e_documento(achado: String) -> bool:
-	return DOCUMENTOS.has(achado)
 
 ## Casca de compatibilidade: `porta == "sul"`. A geometria de verdade nao
 ## pergunta mais isso a ninguem - ela pergunta `construcao["porta"]` direto -,

@@ -13,7 +13,9 @@ extends Node
 ##  3. a chegada na pizzaria, e o vasculho do movel entrega o item e manda
 ##     voltar ao portao;
 ##  4. no portao, a entrega da a 9mm (armado, a Beretta na mao, um pente), o
-##     Antonio agradece pela beta e o tutorial acaba.
+##     tutorial acaba e a campanha comeca: o objetivo e voltar para casa, e o
+##     dia seguinte e o da primeira missao (rua/campanha.gd), com as saidas
+##     do bairro abertas.
 ##
 ## Espera por condicao com limite de tempo real, e nao por quadro: em headless
 ## o quadro e muito mais rapido que no jogo.
@@ -21,6 +23,7 @@ extends Node
 const CENA_DA_RUA := preload("res://rua/rua.tscn")
 const Mapa := preload("res://rua/mapa.gd")
 const Falas := preload("res://rua/falas_do_tutorial.gd")
+const FalasDaCampanha := preload("res://rua/falas_da_campanha.gd")
 const CaixaDeFala := preload("res://rua/caixa_de_fala.gd")
 
 var _rua: Node
@@ -33,11 +36,18 @@ func _ready() -> void:
 	Travessia.tutorial_avisos.clear()
 	Travessia.armado = false
 	Travessia.moveis_vazios.clear()
+	Travessia.campanha = ""
+	Travessia.missao_feita = false
+	Travessia.campanha_avisos.clear()
 	_montar_a_rua()
 	await _conferir()
 	print("\n%s" % ("SEM PROBLEMAS" if _falhas == 0 else "%d PROBLEMA(S)" % _falhas))
 	Travessia.tutorial = ""
 	Travessia.armado = true
+	Travessia.campanha = ""
+	Travessia.campanha_avisos.clear()
+	Mapa.cerco_aberto = false
+	Mapa.remontar()
 	get_tree().paused = false
 	get_tree().quit(0 if _falhas == 0 else 1)
 
@@ -149,25 +159,43 @@ func _conferir() -> void:
 		await _passar_as_falas(2.0)
 		await get_tree().process_frame
 	if Travessia.tutorial != "fim":
-		_erro("a entrega e o fim da beta nao fecharam o tutorial (etapa '%s')" % Travessia.tutorial)
+		_erro("a entrega nao fechou o tutorial (etapa '%s')" % Travessia.tutorial)
 	elif not Travessia.armado or Travessia.arma != Travessia.ARMA_DE_COMECO \
 			or Travessia.balas.get(Travessia.CALIBRE_DE_COMECO, 0) < Travessia.BALAS_DE_COMECO:
 		_erro("a recompensa nao deu a Beretta com um pente (armado %s, %s, %d balas)" % [
 			Travessia.armado, Travessia.arma, Travessia.balas.get(Travessia.CALIBRE_DE_COMECO, 0)])
 	else:
-		print("  armado: %s com %d balas; o fim da beta fechou o tutorial: '%s'" % [Travessia.arma,
+		print("  armado: %s com %d balas; o tutorial fechou: '%s'" % [Travessia.arma,
 			Travessia.balas[Travessia.CALIBRE_DE_COMECO], tutorial._objetivo.text])
 	if jogador.no_roteiro:
-		_erro("depois do fim da beta o jogador continua sob roteiro")
-	# O dia seguinte nao tem mais tutorial.
+		_erro("depois da entrega o jogador continua sob roteiro")
+	# O fim do tutorial comeca a campanha (30/11/2026): a primeira missao fica
+	# para amanha, e o resto do dia 1 e voltar para casa.
+	if Travessia.campanha != Travessia.MISSOES[0] or Travessia.missao_feita:
+		_erro("o fim do tutorial nao comecou a campanha pela primeira missao ('%s')" % Travessia.campanha)
+	if tutorial._objetivo.text != FalasDaCampanha.OBJETIVOS["voltar"] \
+			or tutorial.alvo_do_objetivo().distance_to(Mapa.onde_fica_a_porta_de_casa()) > 200.0:
+		_erro("depois da 9mm o objetivo devia mandar voltar para casa, com a seta na porta: '%s'" % tutorial._objetivo.text)
+	var mochila := _rua.get_node("Mochila")
+	if mochila.tem(Falas.ITEM_DO_FAVOR):
+		_erro("o %s continua na mochila depois da entrega" % Falas.ITEM_DO_FAVOR)
+	# O dia seguinte nao tem mais tutorial: tem a missao da farmacia, com as
+	# saidas do bairro abertas, como o Travessia abre ao sair de casa.
 	Travessia.dia = 2
+	Mapa.cerco_aberto = true
+	Mapa.remontar()
 	_montar_a_rua()
 	await get_tree().process_frame
 	var seguinte := _rua.get_node_or_null("Tutorial")
+	var campanha := _rua.get_node_or_null("Campanha")
 	if seguinte != null and not seguinte.is_queued_for_deletion():
-		_erro("o dia seguinte ao fim da beta ainda tem tutorial")
+		_erro("o dia seguinte ao tutorial ainda tem tutorial")
+	elif campanha == null or not await _esperar(func() -> bool: return campanha._pronta, 30.0):
+		_erro("o dia seguinte ao tutorial nao abriu a campanha")
+	elif campanha._objetivo.text != FalasDaCampanha.OBJETIVOS["farmacia_ir"]:
+		_erro("o dia seguinte devia abrir na missao da farmacia: '%s'" % campanha._objetivo.text)
 	else:
-		print("  o dia seguinte e livre")
+		print("  o dia seguinte e o da primeira missao: '%s'" % campanha._objetivo.text)
 
 ## Os zumbis de posto (rua/tutorial.gd, OBSTACULOS e o da porta): cada um no
 ## lugar, longe da porta de casa, longe dos outros obstaculos (para um nao

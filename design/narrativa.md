@@ -55,8 +55,20 @@ sofá da sala.
 namorada dele. Os nomes entraram na cena inicial (`cena_inicial/`); as falas do
 jogo continuam chamando ele de "Você".
 
-⬜ Nenhum dos dois tem profissão, e não se sabe por que ele saberia trabalhar
-numa cura.
+**30/11/2026, decisão do João:** *"mata esse esquema de documentos"*. O
+Fabiano não desenvolve cura nenhuma: quem diz saber a cura é um **doutor
+maluco no hospital**, e o jogo passa a ser guiado — depois do dia 1, o jogador
+é levado até o hospital, e de lá o doutor *"vai ir dando a missão pro jogador
+ir indo atrás de cada item da criação da cura (pode ser coisas bem cômicas e
+aleatórias) e ele vai ir guiando a aventura do jogador, o jogo vai acabar sendo
+menos livre, mas é o jeito que a gente tem de conseguir finalizar ele a
+tempo"*. O doutor também precisa da cura, para a "esposa" — *"que no futuro o
+jogador vai descobrir que a esposa é só uma vassoura"*.
+
+Em uma frase: **Fabiano quer curar a namorada, que foi mordida, e a única
+receita que existe é a de um médico louco que manda buscar água benta, cachaça
+e melancia.** Com isso o Fabiano não precisa de profissão nem de saber fazer
+cura: ele só precisa das pernas.
 
 ## 2. Ideia controle
 
@@ -64,8 +76,21 @@ numa cura.
 
 O material está nos dois finais, que já são decisão de 03/09 e estão
 implementados: a cura a tempo, ou o prazo esgotado com a derrota apresentada em
-paródia de final feliz de casal. O que ainda não existe é a frase que diz o que
-o jogo pensa sobre isso.
+paródia de final feliz de casal.
+
+**30/11/2026 — a frase, proposta junto com a estrutura da campanha e aprovada
+pelo João no mesmo dia:** *o amor que nega a realidade vira loucura; o que a
+enfrenta, salva.* O doutor é o espelho do Fabiano: os dois guardam em casa uma
+"esposa" que já não é quem era, e os dois se recusam a ir embora. O doutor é o
+que o Fabiano vira se ficar só negando; o que separa um do outro é que o
+Fabiano atravessa a cidade para mudar o que está acontecendo.
+
+- **Carga inicial:** negativa. Ela mordida e acorrentada, ele sem saber o que
+  fazer, sozinho.
+- **Carga final:** positiva na vitória (a cura absurda funciona); na derrota, a
+  paródia: ele vira o doutor, "felizes para sempre" do mesmo lado da porta.
+- **A fala que carrega a ideia** é do doutor, no último dia: *"E se ela não
+  melhorar?" — "Aí você faz o que eu faço, rapaz: fica do lado dela."*
 
 ## 3. Ambiente do jogo
 
@@ -83,17 +108,45 @@ mercado no centro; prisão, delegacia e campo ao sul. Descrito em
 
 ## 4. Incidente incitante
 
-⬜ O que tira o protagonista da zona de conforto. Na prática: como, onde e
-quando ela foi mordida — e por que ele ficou.
+**A mordida**, contada na cena inicial (21/10/2026, texto aprovado pelo João):
+os dois fogem por um túnel, um zumbi rastejante morde a Letícia, o Fabiano a
+leva no colo até em casa e promete, ao lado da cama, achar uma cura. Ele fica
+porque prometeu.
+
+O segundo empurrão é do dia 1 para o dia 2 (30/11/2026): na noite em que o
+tutorial acaba, o rádio que o Antônio deu pega **a transmissão do doutor** —
+*"eu tenho a cura"*. É o que dá ao Fabiano um lugar aonde ir.
 
 ## 5. Fluxo narrativo
 
-⬜ História resumida marcando incidente incitante, pontos de virada, cargas,
-clímax e fechamento, mais o **gráfico de tensão** por fase. Nada disso existe.
+**A campanha, decidida pelo João em 30/11/2026** (a estrutura dia a dia é
+proposta minha, aprovada por ele no mesmo dia; as falas estão em
+`rua/falas_da_campanha.gd` e `casa/falas_da_casa.gd`, escritas como versão
+final a pedido dele, para ele ajustar). O prazo é de **10 dias** (eram 30); o
+caminho usa sete, e os três de folga são os dias que podem dar errado. Cada
+**dia é uma fase**, com uma missão só.
 
-Complicador conhecido: no jogo cada **dia é uma fase**, e são 30. Um gráfico de
-tensão por fase não vai ser trinta colunas — é assunto da equipe decidir se o
-gráfico é por dia, por semana ou por ato.
+| Dia | Missão | Lugar | O que a história faz | Tensão (1 a 5) |
+|---|---|---|---|---|
+| — | cena inicial | o túnel, a casa | **incidente incitante**: a mordida e a promessa | 4 |
+| 1 | o favor do Antônio (tutorial) | Cover Pizzaria | ele conhece o Antônio e ganha a 9mm | 2 |
+| noite 1 | — | casa | **o gancho**: a transmissão do doutor | 3 |
+| 2 | o antiácido do Antônio | Farmácia | ele conta da Letícia; primeira saída do bairro | 2 |
+| 3 | achar o doutor | Hospital | **primeira virada**: existe uma receita. A "esposa" fica atrás do biombo | 3 |
+| 4 | o santo: água benta | Igreja | os dois dividem o rádio e brigam | 3 |
+| 5 | o forte: cachaça | Bar do Zé | a garrafa está com o Zé; a primeira vez que ele precisa matar | 4 |
+| 6 | o doce: melancia | banca do vendedor | a volta mais longa, de mãos ocupadas | 4 |
+| 7 | a entrega | Hospital, depois casa | **clímax**: a esposa é uma vassoura. Ele leva a cura assim mesmo | 5 |
+| noite 7 | — | o quarto | **fechamento**: ele dá a cura a ela | 3 |
+
+Entre um dia e outro, a casa é o vale da curva: o estágio dela andando, o
+rádio, a TV. Se o prazo estoura antes da cura, o fechamento é o outro, a
+paródia de final feliz.
+
+**As pistas da vassoura** estão plantadas desde a primeira conversa, para a
+revelação pagar: ela "fala baixo", "sempre foi discreta", está "calada, dura,
+magra que nem um cabo de vassoura", "nunca mexe as peças" do xadrez — e o nome
+dela é **Vassília**.
 
 ## 6. Personagens e design de elenco
 
@@ -228,16 +281,63 @@ vez, ou simplesmente continua no rádio até o fim? Em aberto.
 o que foi dito; cena marcada é um roteiro que dispara num dia e sai barato. A
 equipe decide o que quer, e daí sai o que eu programo.
 
+**30/11/2026, com a campanha:** o Antônio continua no rádio até o fim, e é
+quem traduz o doutor para o jogador ("tradução: você não corre e não atira").
+O Fabiano conta da namorada **em cena marcada**, na manhã do dia 2 (*"E você tá
+com ela DENTRO DE CASA?" — "Acorrentada na cama." — "Ah, bom. Acorrentada. Aí
+muda tudo."*). Os favores dele são sempre miúdos e para ele mesmo: o pepperoni
+no dia 1, o antiácido no dia 2, porque comeu o pepperoni inteiro.
+
+### O doutor do hospital — **Dr. Anderson Farias** (João, 30/11/2026)
+
+O personagem da pasta `personagens/dr_AF` do Drive da equipe: quarentão, cabelo
+curto, jaqueta de couro com gola de pelo. O retrato da caixa de fala é a
+própria arte da equipe, reduzida.
+
+- **Médico de verdade, louco de verdade.** Entocado no hospital desde o surto,
+  transmite pelo rádio que tem a cura. Recebe o Fabiano mandando mostrar os
+  dentes ("zumbi não tem gengiva boa").
+- **A medicina dele é "avançada"**: o apocalipse desequilibra os três humores
+  do corpo — o santo, o forte e o doce —, e a cura são **água benta, cachaça e
+  melancia**, batidas juntas.
+- **Fala com a esposa o tempo todo**, e responde por ela: "Não é, querida?
+  ... Ela gostou de você."
+- **É gentil.** Cura os arranhões do Fabiano, entra no rádio para guiar, fez
+  dose de sobra "pra tomar com a Vassília no nosso aniversário".
+- **É o espelho do Fabiano** (ver a ideia controle): a diferença entre os dois
+  é o que o jogo tem a dizer.
+
+### A Vassília
+
+A "esposa" do doutor, trinta anos de casados: **uma vassoura de peruca**,
+deitada numa maca atrás de um biombo, com o rosto que ele pintou na piaçava.
+O jogador só a vê no último dia. O nome passa por nome de gente até a
+revelação; depois, a piada está nele (o Antônio: *"Vassília. VASSília. Como é
+que eu não peguei essa?"*).
+
+### O Zé
+
+O dono do Bar do Zé, agora zumbi, de avental atrás do balcão — ainda agarrado
+à garrafa especial que "não largava por nada". Devia quarenta reais ao
+Antônio. Não fala: é o primeiro zumbi com nome, e a cachaça só sai dele morto.
+
 ### Os outros NPCs
 
-⬜ Vão existir — ainda não se sabe quem, quantos, nem onde. **Consequência
-técnica:** se são vários, a conversa vira um sistema só, usado por todos (porta,
-rádio, o que vier), e não um caso especial por personagem.
+Com a campanha (30/11/2026) o elenco que fala fechou em três: o Fabiano, o
+Antônio e o doutor. A conversa já é um sistema só, usado pelos três — de
+perto, com o jogo parado, e pelo rádio, com o jogo andando
+(`rua/caixa_de_fala.gd`). Sobram duas vozes gravadas sem dono em
+`som/personagens/` ("mulher" e "velho"), para quando houver quem fale.
 
 ### Design de elenco
 
-⬜ Como eles se relacionam para a história acontecer. É item do GDD, e hoje só
-dá para dizer que o elenco é pequeno.
+**30/11/2026:** um homem comum entre dois lunáticos. O Fabiano é o sério da
+dupla cômica duas vezes — com o Antônio, que se preparou a vida inteira e só
+pensa em pepperoni, e com o doutor, que tem a resposta e é casado com uma
+vassoura. Os dois lunáticos não se suportam e dividem o mesmo canal de rádio
+("Eu estou ouvindo, senhor do porão." — "É BUNKER!"), e é dessa briga que sai
+a orientação do jogador: o doutor diz o que buscar, o Antônio diz como
+sobreviver à busca. Ela, a Letícia, não fala: é o prazo.
 
 *Leitura do João, ainda não levada à mesa:* o sobrevivente do búnquer é o
 contraste do protagonista — um se preparou e sobreviveu sozinho, o outro não se
@@ -246,8 +346,16 @@ trancou alguém atrás de uma e não vai embora.
 
 ## O que a narrativa ainda não tem, e é bom não esquecer
 
-- **Os documentos da rua estão vazios de propósito.** São placeholders numerados
-  no jogo, e o que eles são — se é que continuam sendo documentos — está em
-  aberto desde 15/09/2026. É o espaço mais óbvio para lore que existe hoje.
-- **A casa é onde a narrativa acontece** pelo High Concept, e ainda é uma tela
-  de texto reservada. A frente começa em 23/09.
+- **Os documentos saíram do jogo em 30/11/2026**, a pedido do João. Eram
+  placeholders numerados desde 15/09; no lugar deles entraram os três
+  ingredientes da cura.
+- **A casa é onde a narrativa acontece** pelo High Concept: desde 30/11/2026
+  cada noite tem o rádio (a transmissão do doutor, os dois brigando no canal),
+  o boletim da TV, a foto do casal e os ingredientes se juntando na bancada.
+  O desenho dela no quarto continua provisório, feito em código.
+- ⬜ **Época, país e o que aconteceu no mundo** continuam em aberto. As falas
+  não dão nome à cidade.
+- ⬜ **O hospital por dentro.** A equipe desenhou no Drive um hospital de ponto
+  e clique (corredores, quartos, cantina, um porão "trancado até o Dr. F dar a
+  chave"). Não entrou: no jogo o hospital é o prédio da rua, e o doutor está
+  num cômodo dele.

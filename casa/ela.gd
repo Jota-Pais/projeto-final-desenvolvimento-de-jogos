@@ -7,10 +7,10 @@ extends RefCounted
 ## **quanto dela ainda sobra**. E o prazo da cura em forma de pessoa: a HUD da
 ## rua diz em numero quantos dias faltam, o quarto diz com o corpo dela.
 ##
-## **Proposta, nao decisao.** O que a equipe de narrativa decidir sobre ela
-## (nome, como foi mordida, o que ela ainda lembra) nao esta aqui, e nada daqui
-## pre-decide isso: os laudos descrevem so o corpo, e sao placeholder de texto
-## que existe para o exame ter o que mostrar.
+## Ela e a Leticia (Joao, 21/10/2026). Os laudos descrevem so o corpo, e nada
+## aqui diz como foi mordida nem o que ela ainda lembra - isso e da cena
+## inicial e da narrativa. Ficaram como texto do jogo em 30/11/2026, quando o
+## Joao pediu as frases "como se fosse versao final".
 
 const PARTES := ["olhos", "dentes", "pele", "maos"]
 
@@ -26,12 +26,19 @@ const NOME_DA_PARTE := {
 const ESTAGIOS := 4
 
 ## O estagio de hoje. Linear no prazo: sem regra escondida, o corpo dela e um
-## relogio que anda no mesmo ritmo do calendario.
+## relogio que anda no mesmo ritmo do calendario - o prazo cortado em
+## ESTAGIOS fatias iguais.
+##
+## **Refeito para o prazo de 10 dias (30/11/2026).** A conta de antes
+## (`(dia - 1) / (prazo - 1)`, pensada para 30) punha o ultimo estagio ja no
+## dia 8 de 10: tres noites seguidas no pior dela, e o fim do prazo sem nada
+## para piorar. Agora sao os dias 1-3, 4-5, 6-8 e 9-10: quem faz a campanha
+## sem perder dia (sete dias) da a cura com ela no terceiro estagio, e o
+## ultimo so aparece nas duas noites finais, que sao a folga acabando.
 static func estagio(dia: int, prazo: int) -> int:
-	if prazo <= 1:
+	if prazo <= 1 or dia >= prazo:
 		return ESTAGIOS - 1
-	var fracao := float(dia - 1) / float(prazo - 1)
-	return clampi(int(fracao * ESTAGIOS), 0, ESTAGIOS - 1)
+	return clampi(int(float(dia - 1) * ESTAGIOS / float(prazo)), 0, ESTAGIOS - 1)
 
 ## O que se ve em cada parte, estagio a estagio.
 const LAUDO := {

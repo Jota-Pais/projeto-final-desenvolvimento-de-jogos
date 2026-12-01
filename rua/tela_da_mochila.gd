@@ -1,14 +1,15 @@
 extends CanvasLayer
-## A mochila aberta: a tela onde o jogador ve os documentos que carrega e
+## A mochila aberta: a tela onde o jogador ve os itens de missao que carrega e
 ## decide se larga algum.
 ##
 ## **Tab abre e fecha. W/S escolhem a linha, E larga no chao.**
 ##
 ## Nasceu em 15/09/2026 como a tela da escolha de carga, com 12 vagas e loot
-## de todo tipo. Desde 30/09/2026 a mochila so carrega documento (ver
-## rua/mochila.gd): a tela ficou menor, e continua existindo pelo que ela faz
-## de unico - largar um documento no chao e pegar de volta depois - e pelo
-## cinto, que e onde a Beretta e as balas aparecem.
+## de todo tipo. De 30/09 a 30/11/2026 a mochila so carregava documento; desde
+## entao, os itens das missoes da campanha (ver rua/mochila.gd). A tela
+## continua existindo pelo que ela faz de unico - largar uma coisa no chao e
+## pegar de volta depois, que com a melancia e a saida de quem precisa das
+## maos - e pelo cinto, que e onde as armas e as balas aparecem.
 ##
 ## ## O mundo nao para
 ##
@@ -31,9 +32,9 @@ const Mochila := preload("res://rua/mochila.gd")
 ## So para os nomes das municoes no cinto.
 const Construcao := preload("res://rua/construcao.gd")
 
-## O ambar do documento, o mesmo do movel e da HUD. Em hexadecimal porque a
-## lista e BBCode.
-const HEX_DOCUMENTO := "e8b061"
+## O ambar do item de missao, o mesmo da marca do movel
+## (Vasculhavel.COR_DO_ITEM). Em hexadecimal porque a lista e BBCode.
+const HEX_DO_ITEM := "e8b061"
 const HEX_ESCOLHIDA := "f2ede2"
 const HEX_APAGADO := "8a857c"
 
@@ -141,18 +142,18 @@ func _linha_do_titulo() -> String:
 	var quantos := _mochila.quantos()
 	if quantos == 0:
 		return "MOCHILA   vazia"
-	return "MOCHILA   %d documento%s" % [quantos, "" if quantos == 1 else "s"]
+	return "MOCHILA   %d ite%s" % [quantos, "m" if quantos == 1 else "ns"]
 
-## Um documento por linha, em ambar; a escolhida em claro.
+## Um item por linha, em ambar; a escolhida em claro.
 func _texto_da_lista() -> String:
 	var tudo := _mochila.tudo()
 	if tudo.is_empty():
-		return "[color=#%s]vazia — você não está carregando documento nenhum[/color]" % HEX_APAGADO
+		return "[color=#%s]vazia — você não está carregando nada[/color]" % HEX_APAGADO
 
 	var linhas := PackedStringArray()
 	for i in tudo.size():
 		var linha := ("›  " if i == _escolhida else "    ") + tudo[i]
-		var cor := HEX_ESCOLHIDA if i == _escolhida else HEX_DOCUMENTO
+		var cor := HEX_ESCOLHIDA if i == _escolhida else HEX_DO_ITEM
 		linhas.append("[color=#%s]%s[/color]" % [cor, linha])
 	return "\n".join(linhas)
 
@@ -164,15 +165,23 @@ func _texto_do_rodape() -> String:
 
 	# O cinto existe para explicar por que a arma nao aparece na lista: ela e
 	# as balas nao ocupam vaga e nao se perdem no dia que deu errado.
-	# Todos os calibres, nao so o da arma na mao: e aqui que se ve o que se
-	# juntou para as outras armas.
+	# Todas as armas que ele tem (30/11/2026: arma se ganha em missao, e o Q
+	# troca entre elas) e todos os calibres, nao so o da arma na mao: e aqui
+	# que se ve o que se juntou para a outra.
 	var cinto := PackedStringArray()
 	for calibre in Travessia.balas:
 		var quantas: int = Travessia.balas[calibre]
 		if quantas > 0:
 			cinto.append("%d %s" % [quantas, Construcao.MUNICOES[calibre]])
+	var armas := PackedStringArray()
+	for arma in Travessia.armas:
+		armas.append(arma)
+	if not Travessia.arma in Travessia.armas:
+		armas.append(Travessia.arma)
 	linhas.append("no cinto: %s · %s — não ocupa vaga" % [
-		Travessia.arma, " · ".join(cinto) if not cinto.is_empty() else "sem balas"])
+		" e ".join(armas), " · ".join(cinto) if not cinto.is_empty() else "sem balas"])
+	if armas.size() > 1:
+		linhas.append("Q troca de arma")
 
 	linhas.append("W/S escolher   ·   E largar no chão   ·   Tab fechar")
 	linhas.append("o dia continua correndo enquanto você escolhe")

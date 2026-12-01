@@ -47,9 +47,12 @@ func _vitoria() -> void:
 	titulo.text = "A CURA FICOU PRONTA"
 	titulo.add_theme_color_override("font_color", COR_CURA)
 
+	# A ultima linha e do doutor (30/11/2026): a cura e a receita dele, e a
+	# "esposa" dele e uma vassoura - a piada fecha junto com a partida.
 	($Conteudo/Corpo as Label).text = (
 		"Ela abriu os olhos e chamou você pelo nome.\n\n"
-		+ "Lá fora o bairro continua sendo o que é. Aqui dentro, não."
+		+ "Lá fora o bairro continua sendo o que é. Aqui dentro, não.\n\n"
+		+ "No hospital, o doutor jura que a Vassília também melhorou."
 	)
 
 	var rodape := $Conteudo/Rodape as Label
@@ -91,10 +94,17 @@ func _caiu_na_rua_em_parodia() -> void:
 	rodape.text = "game over — você caiu na rua, e no modo hardcore ninguém acorda em casa"
 	rodape.add_theme_color_override("font_color", COR_GAME_OVER)
 
+## Os numeros da partida: os dias, ate onde a receita chegou e as balas que
+## sobraram. Com a cura em casa a receita esta fechada, e e ela que aparece;
+## senao, quantos dos tres ingredientes chegaram (ate 30/11/2026 eram os
+## documentos da pesquisa).
 func _os_numeros() -> String:
-	return "%d dias   ·   %d de %d documentos   ·   %d balas no cinto" % [
+	var receita := "a cura"
+	if not Travessia.tem_a_cura:
+		receita = "%d de %d ingredientes" % [Travessia.ingredientes.size(), Travessia.INGREDIENTES.size()]
+	return "%d dia%s   ·   %s   ·   %d balas no cinto" % [
 		Travessia.dia,
-		Travessia.documentos.size(),
-		Travessia.DOCUMENTOS_PARA_A_CURA,
+		"" if Travessia.dia == 1 else "s",
+		receita,
 		Travessia.total_de_balas(),
 	]

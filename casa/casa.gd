@@ -6,8 +6,8 @@ extends Control
 ##
 ##  - **comodos fixos, e os objetos acendem sob o mouse.** Nao se anda: se clica
 ##    no que se quer usar, e numa porta para ir ao comodo dela;
-##  - **energia por noite** (as bolinhas do canto). Cada exame e cada documento
-##    estudado gasta uma; dormir encerra a noite com o que sobrou;
+##  - **energia por noite** (as bolinhas do canto). Cada exame gasta uma;
+##    dormir encerra a noite com o que sobrou;
 ##  - **o exame por parte do corpo**, com close recortado - la, para saber se a
 ##    visita e gente; aqui, para ver quanto dela ainda sobra (ver ela.gd);
 ##  - **a televisao, o radio e o olho magico** da porta da rua;
@@ -19,30 +19,44 @@ extends Control
 ## entao um shader (filtro.gdshader) lavava a tela num verde-azulado de noite,
 ## com grao e vinheta; saiu inteiro.
 ##
-## **E beta, e quase tudo aqui e proposta**: os 3 pontos de energia, o que
-## custa energia e o que nao custa. A planta e das fotos da equipe e foi
-## decidida em 16/10/2026 (ver comodos.gd): ela fica presa no quarto e ele
-## dorme no sofa da sala. O que e da narrativa (o que o noticiario diz, o que
-## cada documento conta, quem e o casal da foto) aparece na tela entre
-## colchetes, para ninguem confundir placeholder com texto.
+## A planta e das fotos da equipe e foi decidida em 16/10/2026 (ver
+## comodos.gd): ela fica presa no quarto e ele dorme no sofa da sala. **Os 3
+## pontos de energia continuam proposta**; so o exame dela gasta.
 ##
-## **As regras que fecham a partida continuam no Travessia, sem mudar**: a cura
-## fica pronta com DOCUMENTOS_PARA_A_CURA entregues, e o prazo acaba no ultimo
-## dia. Estudar um documento nao e exigido para a cura - se a equipe quiser que
-## seja, e uma linha em Travessia.a_cura_esta_pronta().
+## **A noite da campanha (30/11/2026).** O Joao tirou os documentos do jogo
+## ("mata esse esquema de documentos") e a cura passou a sair de tres
+## ingredientes que o doutor do hospital manda buscar, um por dia. A casa e
+## onde isso se le: a noite abre dizendo o que entrou pela porta (ou o que
+## ficou na rua), o radio do Antonio pega a transmissao do doutor na noite em
+## que o tutorial acaba - e ela que manda o jogador ao hospital, entao toca
+## sozinha -, a bancada da cozinha junta os ingredientes, e com a cura em casa
+## o quarto oferece da-la. Sairam o estudo de documento (e a energia que ele
+## gastava) e os textos entre colchetes, que marcavam o que era da equipe de
+## narrativa: **o texto esta escrito, e mora em casa/falas_da_casa.gd** -
+## aqui e so quando cada um aparece.
+##
+## **A casa so le o Travessia**: `campanha`, `missao_feita`, `campanha_avisos`,
+## `ingredientes`, `tem_a_cura`, `chegou_hoje`, `ficou_na_rua`. As regras que
+## fecham a partida continuam la, sem mudar de ordem: a cura em casa e
+## vitoria, e o prazo acaba no ultimo dia.
 
 const Comodos := preload("res://casa/comodos.gd")
 const Ela := preload("res://casa/ela.gd")
 const Desenho := preload("res://casa/desenho.gd")
+const Falas := preload("res://casa/falas_da_casa.gd")
 
-## **Proposta.** Tres coisas por noite: da para examinar ela e estudar, mas nao
-## tudo - e a mesma pressao de escolha das vagas da mochila, do lado de dentro.
+## **Proposta.** Tres exames por noite, de quatro partes: nao da para ver ela
+## inteira numa noite so. (Ate 30/11/2026 estudar documento tambem gastava.)
 const ENERGIA_POR_NOITE := 3
 
 const COR_TEXTO := Color("e3ebe7")
 const COR_APAGADA := Color("5f6b67")
 const COR_ESCOLHA := Color("4fd8c4")
 const COR_CAIXA := Color(0.0, 0.0, 0.0, 0.9)
+## Onde a caixa de fala comeca (px da janela de 1280 x 720), e quanto ela
+## fica longe do pe da tela quando precisa subir para caber.
+const TOPO_DA_CAIXA := 414.0
+const FOLGA_DA_CAIXA := 16.0
 
 var comodo := "entrada"
 var energia := ENERGIA_POR_NOITE
@@ -59,6 +73,8 @@ var _pips: Pips
 var _fonte: SystemFont
 ## O que acontece quando uma fala SEM escolhas e fechada com um clique.
 var _ao_fechar := Callable()
+## Se o pensamento de quem sai do quarto ja apareceu nesta noite (uma vez so).
+var _saiu_do_quarto := false
 
 ## As bolinhas de energia, no canto de cima.
 class Pips extends Control:
@@ -85,7 +101,21 @@ func _ready() -> void:
 	_desenho.estagio = Ela.estagio(Travessia.dia, Travessia.PRAZO_DA_CURA)
 	_desenho.zumbis_na_rua = _zumbis_na_rua()
 	_atualizar()
-	_falar(_linha_do_dia() + "\n\n" + o_que_voltou())
+	_falar(_linha_do_dia() + "\n\n" + o_que_voltou(), [], _depois_da_abertura)
+
+## Fechada a abertura da noite: na noite em que o tutorial acabou, a
+## transmissao do doutor entra sozinha, uma vez so na partida. Nao depende de
+## clicar no radio, porque e ela que diz aonde ir amanha - objetivo que se
+## perde num clique opcional deixa o jogador sem saber o que fazer.
+func _depois_da_abertura() -> void:
+	if toca_a_transmissao():
+		Travessia.campanha_avisos["transmissao"] = true
+		_falar(Falas.TRANSMISSAO)
+
+## Se esta e a noite da transmissao: a campanha acabou de comecar (o tutorial
+## fechou hoje, a primeira missao e a de amanha) e ela ainda nao tocou.
+func toca_a_transmissao() -> bool:
+	return Travessia.campanha == "farmacia" and not Travessia.campanha_avisos.has("transmissao")
 
 # ------------------------------------------------------------------ a tela
 
@@ -147,7 +177,7 @@ func _montar() -> void:
 
 	_caixa = PanelContainer.new()
 	_caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_caixa.position = Vector2(756, 414)
+	_caixa.position = Vector2(756, TOPO_DA_CAIXA)
 	_caixa.custom_minimum_size = Vector2(484, 0)
 	var fundo := StyleBoxFlat.new()
 	fundo.bg_color = COR_CAIXA
@@ -177,8 +207,7 @@ func _rotulo(tamanho: int, cor: Color) -> Label:
 
 func _atualizar() -> void:
 	_desenho.comodo = comodo
-	_desenho.documentos = Travessia.documentos.size()
-	_desenho.lidos = Travessia.documentos_lidos.size()
+	_desenho.ingredientes = Travessia.ingredientes.duplicate()
 	_pips.energia = energia
 	_pips.queue_redraw()
 	var faltam := Travessia.dias_restantes()
@@ -201,6 +230,10 @@ func _falar(texto: String, opcoes: Array = [], ao_fechar := Callable()) -> void:
 	_ao_fechar = ao_fechar
 	_caixa.visible = true
 	_caixa.reset_size()
+	# A caixa sobe quando nao cabe embaixo: com a cura em casa o quarto tem
+	# uma escolha a mais, e sem energia o texto tem um paragrafo a mais - as
+	# duas coisas juntas passavam do pe da tela.
+	_caixa.position.y = minf(TOPO_DA_CAIXA, Comodos.TELA.y * 4.0 - FOLGA_DA_CAIXA - _caixa.size.y)
 	_legenda.text = ""
 	_desenho.destaque = ""
 
@@ -288,10 +321,10 @@ func _clicar(ponto: Dictionary) -> void:
 		"porta_da_rua": _porta_da_rua()
 		"olho_magico": _olho_magico()
 		"tv": _televisao()
-		"radio": _falar("Só estática.")
+		"radio": _falar(o_radio_diz())
 		"geladeira": _geladeira()
-		"pesquisa": _pesquisa()
-		"foto": _falar("Uma foto de vocês dois.\n\n[Quem são os dois é da equipe de narrativa.]")
+		"bancada": _bancada()
+		"foto": _falar(Falas.FOTO)
 		"sofa": _sofa()
 		"ela": _ela()
 
@@ -301,12 +334,18 @@ func _ir(destino: String) -> void:
 	# cozinha e do quarto, sim.
 	if destino in COMODOS_COM_PORTA or comodo in COMODOS_COM_PORTA:
 		Som.tocar("porta", randf_range(0.95, 1.05), 1)
+	var saindo_do_quarto := comodo == "quarto" and destino != "quarto"
 	comodo = destino
 	_desenho.destaque = ""
 	_legenda.text = ""
 	_atualizar()
 	_escuro.modulate.a = 1.0
 	create_tween().tween_property(_escuro, "modulate:a", 0.0, 0.3)
+	# O que ele pensa ao fechar a porta dela: uma vez por noite, e so
+	# enquanto a cura nao veio.
+	if saindo_do_quarto and not _saiu_do_quarto and not Travessia.tem_a_cura:
+		_saiu_do_quarto = true
+		_falar(Falas.SAINDO_DO_QUARTO)
 
 # ------------------------------------------------------------ os objetos
 
@@ -323,46 +362,97 @@ func _olho_magico() -> void:
 	var n := _zumbis_na_rua()
 	_falar("Pelo olho mágico, a rua. Dá para contar %d deles daqui." % n)
 
+## O boletim da noite, um por dia; o ultimo fica.
 func _televisao() -> void:
 	_desenho.tv_ligada = true
-	_falar("O boletim da noite, dia %d.\n\n[O que o noticiário diz é da equipe de narrativa.]" % Travessia.dia)
+	_falar(a_tv_diz())
+
+func a_tv_diz() -> String:
+	return Falas.TV[clampi(Travessia.dia - 1, 0, Falas.TV.size() - 1)]
+
+## Se ele ja conhece o doutor: a missao do hospital fechou (hoje ou antes).
+## Dai em diante ele sabe a receita, e o doutor divide o radio com o Antonio.
+func conhece_o_doutor() -> bool:
+	var hospital := Travessia.MISSOES.find("hospital")
+	var agora := Travessia.MISSOES.find(Travessia.campanha)
+	return agora > hospital or (agora == hospital and Travessia.missao_feita)
+
+## Se o doutor ja ficou com os tres ingredientes: a missao da entrega so vira
+## a corrente com os tres em casa, entao na entrega sem eles (e sem a cura) e
+## porque ele ja os recebeu - e a dose que fez se perdeu no caminho.
+func _o_doutor_ja_recebeu() -> bool:
+	return Travessia.campanha == "entrega" and not Travessia.tem_os_ingredientes() \
+		and not Travessia.tem_a_cura
+
+## O radio da sala, conforme onde a campanha esta: so chiado antes dela (ele
+## nem tem o radio do Antonio), a gravacao do doutor ate conhece-lo, os dois
+## dividindo o canal nas noites dos ingredientes (um trecho por ingrediente
+## que ja chegou; o ultimo fica), a vespera com os tres em casa, e a cura.
+func o_radio_diz() -> String:
+	if not Travessia.em_campanha():
+		return Falas.RADIO_ESTATICA
+	if Travessia.tem_a_cura:
+		return Falas.RADIO_COM_A_CURA
+	if Travessia.tem_os_ingredientes() or Travessia.campanha == "entrega":
+		return Falas.RADIO_VESPERA
+	if not conhece_o_doutor():
+		return Falas.RADIO_ANTES_DO_DOUTOR[Travessia.dia % Falas.RADIO_ANTES_DO_DOUTOR.size()]
+	return Falas.RADIO_DOS_DOIS[mini(Travessia.ingredientes.size(), Falas.RADIO_DOS_DOIS.size() - 1)]
 
 ## A geladeira. Ate 30/09/2026 listava o que veio da rua e ficou guardado;
-## desde que a rua so rende balas e documentos, nao chega nada para guardar
-## aqui. Fica clicavel porque a casa e ponto e clique, e o que ela diz e
-## [texto da narrativa].
+## desde 30/11/2026 so muda com a melancia em casa.
 ## O som da geladeira e o mesmo ao abrir e ao fechar: fecha quando a fala
 ## fecha.
 func _geladeira() -> void:
 	Som.tocar("geladeira")
-	_falar("Vazia.", [], Som.tocar.bind("geladeira"))
+	_falar(a_geladeira_diz(), [], Som.tocar.bind("geladeira"))
 
-func _pesquisa() -> void:
-	var tem := Travessia.documentos.size()
-	var texto := "A pesquisa. %d de %d documentos na bancada." % [tem, Travessia.DOCUMENTOS_PARA_A_CURA]
-	if tem == 0:
-		texto += "\n\nNada para estudar ainda. Os documentos estão na rua."
-	var opcoes := []
-	if oferece_terminar_a_cura():
-		opcoes.append({ "texto": "Terminar a cura", "acao": _terminar_a_cura })
-	for documento in Travessia.documentos:
-		if documento in Travessia.documentos_lidos:
-			continue
-		opcoes.append({
-			"texto": "Estudar o %s  (1 de energia)" % documento,
-			"acao": _estudar.bind(documento),
-			"apagada": energia <= 0,
-		})
-	if not opcoes.is_empty():
-		opcoes.append({ "texto": "Deixar para depois", "acao": _nada })
-	_falar(texto, opcoes)
+func a_geladeira_diz() -> String:
+	return Falas.GELADEIRA_COM_A_MELANCIA if "melancia" in Travessia.ingredientes else Falas.GELADEIRA_VAZIA
 
-func _estudar(documento: String) -> void:
-	energia -= 1
-	Travessia.documentos_lidos.append(documento)
-	_atualizar()
-	_falar("Você estuda o %s de ponta a ponta.\n\n[O que ele diz é da equipe de narrativa.]" % documento,
-		[], _pesquisa)
+## A bancada da cozinha, onde os ingredientes esperam o dia da entrega. Era
+## "a pesquisa", com os documentos para estudar, ate 30/11/2026. Nao custa
+## energia e nao tem escolha: e so olhar o que ja chegou e o que falta.
+func _bancada() -> void:
+	_falar(a_bancada_diz())
+
+func a_bancada_diz() -> String:
+	if Travessia.tem_a_cura:
+		return Falas.BANCADA_COM_A_CURA
+	if not Travessia.em_campanha():
+		return Falas.BANCADA_VAZIA
+	if _o_doutor_ja_recebeu():
+		return Falas.BANCADA_DEPOIS_DA_ENTREGA
+	if not conhece_o_doutor():
+		return Falas.BANCADA_SEM_RECEITA
+	if Travessia.tem_os_ingredientes():
+		return Falas.BANCADA_COMPLETA
+	var faltam := _lista(Travessia.ingredientes_que_faltam())
+	if Travessia.ingredientes.is_empty():
+		return Falas.BANCADA_COM_A_RECEITA % faltam
+	# Na ordem da receita, e nao na que chegaram.
+	var tem: Array[String] = []
+	for ingrediente in Travessia.INGREDIENTES:
+		if ingrediente in Travessia.ingredientes:
+			tem.append(ingrediente)
+	return Falas.BANCADA_COM_INGREDIENTES % [_lista(tem), faltam]
+
+## Uma lista de itens numa frase: "a agua benta, a cachaca do Ze e a
+## melancia". O item sem nome de frase (nao deveria haver) sai como e.
+func _lista(itens: Array) -> String:
+	var nomes := PackedStringArray()
+	for item in itens:
+		nomes.append(Falas.NOME_NA_FRASE.get(item, item))
+	if nomes.size() <= 1:
+		return "" if nomes.is_empty() else nomes[0]
+	return ", ".join(nomes.slice(0, nomes.size() - 1)) + " e " + nomes[nomes.size() - 1]
+
+## Dar a cura a ela: do quarto ou do sofa, que leva ao quarto. O texto, e no
+## clique que o fecha, a vitoria.
+func _dar_a_cura() -> void:
+	if comodo != "quarto":
+		_ir("quarto")
+	_falar(Falas.CURA_DADA, [], _terminar_a_cura)
 
 func _terminar_a_cura() -> void:
 	Travessia.acabar_o_jogo(Travessia.Desfecho.VITORIA)
@@ -373,8 +463,8 @@ func _sofa() -> void:
 	if energia > 0:
 		sobra = "\n\nAinda daria para fazer %d coisa%s hoje." % [energia, "" if energia == 1 else "s"]
 	if oferece_terminar_a_cura():
-		_falar("A cura está pronta na bancada da cozinha.", [
-			{ "texto": "Terminar a cura", "acao": _terminar_a_cura },
+		_falar(Falas.SOFA_COM_A_CURA, [
+			{ "texto": Falas.DAR_A_CURA, "acao": _dar_a_cura },
 			{ "texto": "Ainda não", "acao": _nada },
 		])
 		return
@@ -394,6 +484,9 @@ func _ela() -> void:
 	if energia <= 0:
 		texto += "\n\nSem energia para mais nada hoje."
 	var opcoes := []
+	# A cura nao custa energia: e para ela que a noite inteira existe.
+	if oferece_terminar_a_cura():
+		opcoes.append({ "texto": Falas.DAR_A_CURA, "acao": _dar_a_cura })
 	for parte in Ela.PARTES:
 		opcoes.append({
 			"texto": "Examinar %s  (1 de energia)" % Ela.NOME_DA_PARTE[parte],
@@ -411,7 +504,8 @@ func _examinar(parte: String) -> void:
 
 # ------------------------------------------------------ as regras da noite
 
-## Se a casa oferece terminar a cura agora. A regra e do Travessia.
+## Se a casa oferece dar a cura agora: ela ja entrou em casa. A regra e do
+## Travessia.
 func oferece_terminar_a_cura() -> bool:
 	return Travessia.a_cura_esta_pronta()
 
@@ -445,18 +539,32 @@ func _linha_do_dia() -> String:
 	return "Dia %d. %s %s" % [Travessia.dia, como, quanto]
 
 ## O que entrou em casa hoje - ou o que ficou na rua, se o dia acabou mal.
+## So le o Travessia (as ferramentas chamam sem a casa estar na arvore).
+##
+## O que fica na rua volta para onde estava: no dia seguinte a missao repete
+## e o item esta de novo no lugar dele (rua/campanha.gd) - e o que o texto
+## avisa, para o dia perdido nao parecer partida perdida.
 func o_que_voltou() -> String:
 	if Travessia.fim_do_dia != Travessia.FimDoDia.PELA_PORTA:
-		if Travessia.documentos_perdidos == 0:
-			return "Você não estava carregando documento nenhum. Não havia o que perder."
-		var um := Travessia.documentos_perdidos == 1
-		return "Ficou na rua: %d documento%s. Nada disso entrou em casa. %s" % [
-			Travessia.documentos_perdidos,
-			"" if um else "s",
-			"Ele continua onde você o achou." if um else "Eles continuam onde você os achou.",
-		]
-	if Travessia.documentos.is_empty():
-		return "Da rua não veio nada."
-	return "%d documento%s na bancada da pesquisa." % [
-		Travessia.documentos.size(), "" if Travessia.documentos.size() == 1 else "s"
-	]
+		if Travessia.ficou_na_rua.is_empty():
+			return Falas.FICOU_NA_RUA_NADA
+		return Falas.FICOU_NA_RUA % _lista(Travessia.ficou_na_rua)
+	if Travessia.CURA in Travessia.chegou_hoje:
+		return Falas.VOLTOU_COM_A_CURA
+	var trouxe: Array[String] = []
+	for item in Travessia.chegou_hoje:
+		if item in Travessia.INGREDIENTES:
+			trouxe.append(item)
+	# Mais de um de uma vez so acontece no dia da entrega, quando ele sai com
+	# os tres e volta sem chegar ao doutor.
+	if trouxe.size() > 1:
+		return Falas.VOLTOU_COM_OS_INGREDIENTES
+	if trouxe.size() == 1:
+		return Falas.VOLTOU_COM % _lista(trouxe)
+	# As missoes que fecham longe de casa: nada entra pela porta, mas o dia
+	# valeu.
+	if Travessia.missao_feita:
+		match Travessia.campanha:
+			"farmacia": return Falas.VOLTOU_DA_FARMACIA
+			"hospital": return Falas.VOLTOU_DO_HOSPITAL
+	return Falas.VOLTOU_SEM_NADA

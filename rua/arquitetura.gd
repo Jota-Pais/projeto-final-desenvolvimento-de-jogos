@@ -376,7 +376,8 @@ const PREDIOS := [
 			{ "tipo": "vaso", "em": Vector2(1520.0, 600.0), "variante": 1 },
 			{ "tipo": "vaso", "em": Vector2(40.0, 970.0), "variante": 2 },
 			{ "tipo": "vaso", "em": Vector2(1100.0, 970.0) },
-			# Carceragem e armas (fundo leste): duas celas com a porta aberta, o armario de armas com o documento.
+			# Carceragem e armas (fundo leste): duas celas com a porta aberta e o armario de armas
+			# (que guardava o documento da Delegacia ate 30/11/2026, quando os documentos sairam do jogo).
 			{ "tipo": "grade_cela", "em": Vector2(822.0, 200.0), "variante": 1, "tamanho": Vector2(196.0, 6.0) },
 			{ "tipo": "grade_cela", "em": Vector2(1010.0, 200.0), "variante": 1, "tamanho": Vector2(180.0, 6.0) },
 			{ "tipo": "grade_cela", "em": Vector2(920.0, 194.0), "tamanho": Vector2(6.0, 174.0) },
@@ -384,7 +385,7 @@ const PREDIOS := [
 			{ "tipo": "vaso_sanitario", "em": Vector2(880.0, 44.0) },
 			{ "tipo": "colchao", "em": Vector2(990.0, 130.0), "tamanho": Vector2(40.0, 70.0) },
 			{ "tipo": "vaso_sanitario", "em": Vector2(1070.0, 44.0) },
-			{ "tipo": "armario_de_armas", "em": Vector2(1300.0, 50.0), "documento": true },
+			{ "tipo": "armario_de_armas", "em": Vector2(1300.0, 50.0) },
 			{ "tipo": "mesa_escritorio", "em": Vector2(1450.0, 56.0) },
 			{ "tipo": "engradado", "em": Vector2(1400.0, 500.0), "variante": 2 },
 			{ "tipo": "engradado", "em": Vector2(1430.0, 504.0), "variante": 1 },

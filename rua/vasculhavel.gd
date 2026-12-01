@@ -8,19 +8,20 @@ extends Area2D
 ##
 ## O que diferencia uma lata de lixo de uma porta de casa e so a "duracao" e o
 ## que sai de dentro - e desde 30/09/2026 o que sai e sempre a mesma coisa,
-## balas para a arma (mais o documento, onde o mapa pos um). Mesmo verbo,
-## custos diferentes - e isso que a Alfa cobra como "aplicabilidade da core
-## mechanic". Desde 05/10/2026 o corpo de um zumbi tambem e um destes
+## balas para a arma (mais o item da missao, onde a campanha pos um). Mesmo
+## verbo, custos diferentes - e isso que a Alfa cobra como "aplicabilidade da
+## core mechanic". Desde 05/10/2026 o corpo de um zumbi tambem e um destes
 ## (zumbi.gd): sem caixa desenhada, com o inventario dele como `achados`.
 
-## Le so a tabela de documentos, para saber qual achado desenhar com destaque.
+## So para saber o que e bala e o que e item de missao, que se desenha com
+## destaque.
 const Construcao := preload("res://rua/construcao.gd")
 ## So para a guarda do `aberta`: com a tela da mochila na frente, o E que larga
 ## uma coisa nao pode vasculhar o movel encostado ao mesmo tempo.
 const TelaDaMochila := preload("res://rua/tela_da_mochila.gd")
 
 ## Emitido quando o vasculho termina. Quem escuta e a mochila da rua, e e ela
-## quem separa documento de balas.
+## quem separa bala, pedra e garrafa do item de missao.
 signal vasculhado(rotulo: String, achados: Array[String])
 
 ## Emitido enquanto o vasculho avanca, com quanto ele avancou neste quadro.
@@ -34,8 +35,8 @@ signal vasculhando(segundos: float)
 @export var rotulo := "Caixa"
 ## Segundos de vasculho ininterrupto para esvaziar.
 @export var duracao := 3.0
-## O que sai daqui: balas (Construcao.MUNICAO, uma entrada por caixinha) e o
-## documento, onde o mapa declarou um.
+## O que sai daqui: balas (Construcao.MUNICOES, uma entrada por caixinha),
+## garrafa, pedra e o item de missao, onde a campanha pos um (`receber`).
 @export var achados: Array[String] = []
 ## Se ele ja foi vasculhado num dia anterior. O mundo nao repoe, entao um
 ## movel esvaziado ontem nasce vazio hoje - quem sabe disso e o cenario, que le
@@ -115,10 +116,12 @@ const FOLGA_SOBRE_A_PAREDE := 20.0
 const COR_BARRA := Color("c8b78a")
 const COR_FUNDO_DA_BARRA := Color("22201e")
 const COR_DO_AVISO := Color("e8e2d6")
-## O documento tem cor propria, e a mesma do modo Casa. O one-pager pede que
-## ele seja "visualmente distinto dos outros itens, com brilho": e o que a cura
-## conta, e tem que dar para ver de longe qual movel valeu a pena.
-const COR_DO_DOCUMENTO := Color("e8b061")
+## O item de missao tem cor propria, o ambar que era do documento ate
+## 30/11/2026. O one-pager pedia que ele fosse "visualmente distinto dos outros
+## itens, com brilho": e o que a cura conta, e tem que dar para ver de longe
+## qual movel o guarda (a marca em cima dele, antes do vasculho) e qual valeu a
+## pena (o nome, depois).
+const COR_DO_ITEM := Color("e8b061")
 
 var _progresso := 0.0
 var _jogador_dentro := false
@@ -205,13 +208,14 @@ func interromper() -> void:
 	_progresso = 0.0
 	queue_redraw()
 
-## Fim do vasculho: quem escuta leva tudo - balas para o cinto, documento para
-## a mochila -, e o movel fica vazio. Para o dia seguinte ele conta como
-## vasculhado: quem anota e o cenario, no sinal, e o mundo nao repoe.
+## Fim do vasculho: quem escuta leva tudo - balas para o cinto, pedra e garrafa
+## para a mao, o item de missao para a mochila -, e o movel fica vazio. Para o
+## dia seguinte ele conta como vasculhado: quem anota e o cenario, no sinal, e
+## o mundo nao repoe.
 ##
 ## Ate 30/09/2026 existia "sobra": o que nao cabia na mochila de 12 vagas
-## ficava aqui e dava para voltar buscar. Sem vaga que falte (so documento
-## entra, e balas vao para o cinto), nao ha o que sobrar.
+## ficava aqui e dava para voltar buscar. Sem vaga que falte (a mochila nao
+## tem capacidade, e balas vao para o cinto), nao ha o que sobrar.
 func _esvaziar() -> void:
 	_saiu = achados.duplicate()
 	vasculhado.emit(rotulo, achados)
@@ -222,11 +226,13 @@ func _esvaziar() -> void:
 	_progresso = duracao
 	queue_redraw()
 
-## Poe uma coisa dentro deste ponto depois de ele ja existir na cena.
+## Poe uma coisa dentro deste ponto depois de ele ja existir na cena - mesmo
+## que ele ja tenha sido vasculhado: volta a ter o que render.
 ##
-## Quem chama e o cenario, quando o jogador larga um documento no chao: a pilha
-## do chao e um vasculhavel como outro qualquer, e e assim que pegar de volta
-## funciona sem inventar um segundo tipo de objeto.
+## Quem chama e o cenario, quando o jogador larga um item no chao (a pilha do
+## chao e um vasculhavel como outro qualquer, e e assim que pegar de volta
+## funciona sem inventar um segundo tipo de objeto), e a campanha, que poe o
+## item da missao no movel dela a cada dia (rua/campanha.gd).
 func receber(achado: String) -> void:
 	achados.append(achado)
 	_saiu = []
@@ -235,33 +241,55 @@ func receber(achado: String) -> void:
 	_progresso = 0.0
 	queue_redraw()
 
-## O que saiu do movel, escrito em cima dele depois de vasculhado. Documento em
-## cima, na cor dele e com uma marca ao lado; as balas embaixo, contadas por
-## calibre.
-func _desenhar_o_que_saiu(fonte: Font, esquerda: float, base: float) -> void:
-	var por_calibre := {}
-	var achou_documento := false
-	for achado in _saiu:
-		if Construcao.e_documento(achado):
-			achou_documento = true
-			draw_string(fonte, Vector2(esquerda + 16.0, base - 18.0), achado,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, COR_DO_DOCUMENTO)
-		elif Construcao.e_municao(achado):
-			por_calibre[achado] = por_calibre.get(achado, 0) + Construcao.MUNICAO_POR_ACHADO
+## Se ha item de missao aqui dentro, esperando o vasculho (30/11/2026): e o
+## que acende a marca em cima do movel.
+func guarda_item_de_missao() -> bool:
+	if _vazio:
+		return false
+	for achado in achados:
+		if Construcao.e_item_de_missao(achado):
+			return true
+	return false
 
-	if achou_documento:
-		# A "marca com brilho" do one-pager, na medida do greybox: um quadrado
-		# na cor do documento com um halo em volta.
-		var marca := Rect2(esquerda, base - 28.0, 11.0, 11.0)
-		draw_rect(marca.grow(4.0), Color(COR_DO_DOCUMENTO, 0.22))
-		draw_rect(marca, COR_DO_DOCUMENTO)
+## A "marca com brilho" do one-pager, na medida do greybox: um quadrado na cor
+## do item com um halo em volta. `canto` e o de cima, a esquerda.
+func _desenhar_a_marca(canto: Vector2) -> void:
+	var marca := Rect2(canto, Vector2(11.0, 11.0))
+	draw_rect(marca.grow(4.0), Color(COR_DO_ITEM, 0.22))
+	draw_rect(marca, COR_DO_ITEM)
+
+## O que saiu do movel, escrito em cima dele depois de vasculhado. O item de
+## missao em cima, na cor dele e com a marca ao lado (um por linha, se veio
+## mais de um - a pilha do chao pode ter os tres ingredientes); embaixo, as
+## balas contadas por calibre e, desde 30/11/2026, as garrafas e as pedras
+## (o movel que so rendia garrafa dizia "vazio").
+func _desenhar_o_que_saiu(fonte: Font, esquerda: float, base: float) -> void:
+	var por_nome := {}
+	var itens := 0
+	for achado in _saiu:
+		if Construcao.e_municao(achado):
+			por_nome[achado] = por_nome.get(achado, 0) + Construcao.MUNICAO_POR_ACHADO
+		elif Construcao.e_item_de_missao(achado):
+			var linha := base - 18.0 - 16.0 * float(itens)
+			_desenhar_a_marca(Vector2(esquerda, linha - 10.0))
+			draw_string(fonte, Vector2(esquerda + 16.0, linha), achado,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, COR_DO_ITEM)
+			itens += 1
+		else:
+			por_nome[achado] = por_nome.get(achado, 0) + 1
 
 	var saldo := "vazio"
-	if not por_calibre.is_empty():
+	if not por_nome.is_empty():
 		var partes := PackedStringArray()
-		for achado in por_calibre:
-			partes.append("%d %s" % [por_calibre[achado], achado])
+		for achado in por_nome:
+			# "6 balas 9mm" ja vem no plural; "3 pedras" ganha o dele.
+			var nome: String = achado
+			if not Construcao.e_municao(achado) and por_nome[achado] > 1:
+				nome += "s"
+			partes.append("%d %s" % [por_nome[achado], nome])
 		saldo = " · ".join(partes)
+	elif itens > 0:
+		saldo = ""
 	draw_string(fonte, Vector2(esquerda, base), saldo,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(COR_DO_AVISO, 0.5))
 
@@ -411,4 +439,9 @@ func _draw() -> void:
 	if _mostrando_o_aviso:
 		draw_string(fonte, Vector2(esquerda, -26.0), "E  vasculhar %s (%.1fs)" % [rotulo, duracao],
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, COR_DO_AVISO)
+	# O movel que guarda o item da missao tem a marca em cima, acima do aviso
+	# (30/11/2026): e o que diz, de longe, em qual dos armarios da farmacia o
+	# antiacido esta - e onde ficou a melancia que voce largou no chao.
+	if guarda_item_de_missao():
+		_desenhar_a_marca(Vector2(-5.5, -56.0))
 	draw_set_transform(Vector2.ZERO)

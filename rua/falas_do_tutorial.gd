@@ -19,8 +19,11 @@
 ## "explicitamente, 'ah, tem zumbis ali bloqueando o caminho, faz o
 ## seguinte...'". Sao as RADIO_ de 4a a 4j e a RADIO_PIZZARIA - para ele
 ## reescrever. Elas tocam uma de cada vez (rua/tutorial.gd, AULAS). Tambem sao
-## minhas, no tom da conversa dele, a volta (RADIO_PEGOU), a entrega da 9mm
-## (PORTAO_VOLTA) e as palavras do fim da beta (FIM_DA_BETA).
+## minhas, no tom da conversa dele, a volta (RADIO_PEGOU) e a entrega da 9mm
+## (PORTAO_VOLTA). Depois da 9mm vinha o fim da beta ("valeu por jogar a beta
+## do jogo"); desde 30/11/2026 o tutorial acaba comecando a campanha, e a
+## fala que fecha o dia 1 esta com as dela (rua/falas_da_campanha.gd,
+## DEPOIS_DA_9MM).
 
 ## O que o Antonio pede para buscar na pizzaria (o roteiro: "eu esqueci de
 ## reabastecer meu estoque de pepperoni").
@@ -164,13 +167,4 @@ const PORTAO_VOLTA: Array = [
 	["Você", "Tá aqui. Agora cadê a arma que você prometeu?"],
 	["Antônio", "Promessa é promessa. Toma: uma Beretta 9mm, com um pente cheio."],
 	["Antônio", "Mas não sai gastando bala à toa, que o tiro faz barulho e chama os outros."],
-]
-
-## 8. Logo depois da 9mm: o fim da beta (Joao, 21/10/2026: "faz o antonio
-## agradecer ele por jogar a beta do jogo e que e isso por enquanto, mas ele
-## pode se sentir livre pra jogar e explorar o espaco quanto quiser" - o
-## conteudo e dele, as palavras sao proposta).
-const FIM_DA_BETA: Array = [
-	["Antônio", "Ah, e valeu por jogar a beta do jogo, viu?"],
-	["Antônio", "Por enquanto é isso. Mas fica à vontade pra jogar e explorar o bairro o quanto quiser."],
 ]

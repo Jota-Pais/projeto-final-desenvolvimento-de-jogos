@@ -48,21 +48,24 @@ const COR_DO_AVISO_GRAVE := Color("c0463c")
 @onready var _aviso := $Aviso as Label
 @onready var _esquerda := $Esquerda as Label
 @onready var _direita := $Direita as Label
-@onready var _documentos := $Documentos as Label
+## O Label acima da mochila, que se chama `Documentos` na cena desde quando
+## documento era contado a parte (ate 30/09/2026). Vazio desde entao; continua
+## na cena para quem quiser por outra coisa nele.
+@onready var _acima_da_mochila := $Documentos as Label
 
 func _process(_delta: float) -> void:
 	var relogio := get_tree().get_first_node_in_group("relogio") as Relogio
 	var mochila := get_tree().get_first_node_in_group("mochila")
 
-	_topo.text = _linha_do_topo(relogio)
+	_topo.text = _linha_do_topo(relogio, mochila)
 	_esquerda.text = _linha_da_esquerda(get_tree().get_first_node_in_group("jogador"))
 	_direita.text = _linha_da_direita(mochila)
-	_documentos.text = _linha_dos_documentos(mochila)
+	_acima_da_mochila.text = ""
 	_anoitecer.color.a = _quanto_escuro(relogio)
 	_avisar(relogio)
 
-## "Dia 3 de 10  ·  faltam 7 dias  ·  21:30"
-func _linha_do_topo(relogio: Relogio) -> String:
+## "Dia 3 de 10  ·  faltam 7 dias  ·  21:30  ·  ingredientes 1/3"
+func _linha_do_topo(relogio: Relogio, mochila: Node = null) -> String:
 	var pedacos := ["Dia %d de %d" % [Travessia.dia, Travessia.PRAZO_DA_CURA]]
 
 	var faltam := Travessia.dias_restantes()
@@ -76,13 +79,30 @@ func _linha_do_topo(relogio: Relogio) -> String:
 	if relogio != null:
 		pedacos.append(relogio.hora_texto())
 
-	# O objetivo principal, no lugar mais lido da tela. Sao os documentos que
-	# JA CHEGARAM em casa - o que esta na mochila ainda nao conta, e essa
-	# diferenca e o jogo inteiro.
-	pedacos.append("cura %d/%d" % [
-		Travessia.documentos.size(), Travessia.DOCUMENTOS_PARA_A_CURA
-	])
+	var cura := _linha_da_cura(mochila)
+	if cura != "":
+		pedacos.append(cura)
 	return "   ·   ".join(pedacos)
+
+## O objetivo principal, no lugar mais lido da tela: quanto da cura ja esta
+## **em casa** - o que esta na mochila ainda nao conta, e essa diferenca e o
+## jogo inteiro. Desde 30/11/2026 sao os tres ingredientes do doutor (eram os
+## documentos). So aparece depois que ele deu a receita: nos dias do tutorial,
+## da farmacia e do hospital o jogador ainda nao sabe que sao tres, e a HUD nao
+## conta antes da historia. Sem campanha (a rua aberta direto), nada.
+func _linha_da_cura(mochila: Node) -> String:
+	if Travessia.tem_a_cura:
+		return "a cura está em casa"
+	if mochila != null and mochila.tem(Travessia.CURA):
+		return "a cura está na mochila"
+	var onde := Travessia.MISSOES.find(Travessia.campanha)
+	if onde < 0 or onde < Travessia.MISSOES.find("agua_benta"):
+		return ""
+	# No dia da entrega os tres saem de casa na mochila e ficam com o doutor:
+	# a conta so vale enquanto eles estao na bancada.
+	if Travessia.campanha == "entrega" and not Travessia.tem_os_ingredientes():
+		return ""
+	return "ingredientes %d/%d" % [Travessia.ingredientes.size(), Travessia.INGREDIENTES.size()]
 
 ## O canto inferior esquerdo: o que voce leva no corpo. **A vida** (saiu em
 ## 16/09/2026 por decisao de mesa e voltou em 30/09/2026 a pedido do Joao;
@@ -117,6 +137,11 @@ func _linha_da_esquerda(jogador: Node) -> String:
 			_nome_na_mao(outras, qual)
 	if not outras.is_empty():
 		linhas.append("[scroll] " + "  ".join(outras))
+	# Com mais de uma arma (30/11/2026: arma se ganha em missao), a pista de
+	# que o Q troca, com o nome da proxima - a mesma conta de Arma.proxima_arma.
+	if Travessia.na_mao == "arma" and Travessia.armas.size() > 1:
+		var i := Travessia.armas.find(Travessia.arma)
+		linhas.append("[Q] " + Travessia.armas[(i + 1) % Travessia.armas.size()])
 	if jogador != null and jogador.get("agachado"):
 		linhas.append("agachado   [C]")
 	return "\n".join(linhas)
@@ -129,27 +154,21 @@ func _nome_na_mao(lista: PackedStringArray, qual: String) -> void:
 		lista.append("%s x%d" % [qual, int(Travessia.arremessaveis[qual])])
 
 ## A mochila e a do DIA - o que voce esta carregando, e nao o que ja entregou.
-## Some tudo se voce nao voltar pela porta de casa. Desde 30/09/2026 ela so
-## carrega documento, entao a linha da mochila e a linha dos documentos viraram
-## uma so: e a unica coisa que voce traz que faz a historia andar.
+## Some tudo se voce nao voltar pela porta de casa. Desde 30/11/2026 ela
+## carrega os itens das missoes (o antiacido, a agua benta, a cachaca, a
+## melancia, a cura), e a linha diz quais, pelo nome: e uma coisa por dia, e
+## saber que ela esta ali e o que faz a volta para casa valer.
 ##
 ## O "[Tab]" fica sempre na linha: e a unica pista de que existe uma tela para
-## abrir, e o jogo nao tem tutorial.
+## abrir.
 func _linha_da_direita(mochila: Node) -> String:
 	if mochila == null:
 		return "mochila   —"
-	var quantos: int = mochila.quantos()
+	var tudo: Array[String] = mochila.tudo()
 	# O mapa (21/10/2026) ganha a pista dele embaixo, pelo mesmo motivo.
-	if quantos == 0:
+	if tudo.is_empty():
 		return "mochila   vazia   [Tab]\nmapa   [M]"
-	return "mochila   %d documento%s   [Tab]\nmapa   [M]" % [quantos, "" if quantos == 1 else "s"]
-
-## A linha propria do documento, acima da mochila, ficou vazia desde que a
-## mochila so carrega documento (30/09/2026): dizer duas vezes a mesma conta
-## nao e "conta separado". O Label continua na cena para quem quiser por outra
-## coisa nele.
-func _linha_dos_documentos(_mochila: Node) -> String:
-	return ""
+	return "mochila   %s   [Tab]\nmapa   [M]" % ", ".join(tudo)
 
 ## O aviso vai piorando com a noite, e e ele que responde "e agora, o que eu
 ## faco?". Sem isso a noite so fica dificil e o jogador nao sabe por que.

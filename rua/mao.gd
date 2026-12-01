@@ -53,13 +53,30 @@ func _unhandled_input(evento: InputEvent) -> void:
 	# Com o mapa aberto o scroll aproxima o mapa (rua/tela_do_mapa.gd).
 	if TelaDaMochila.aberta or _jogador.get("no_roteiro") or TelaDoMapa.aberto:
 		return
+	# Com as duas maos na melancia nao ha o que trocar (ver `_maos_ocupadas`).
+	if _maos_ocupadas():
+		return
 	Travessia.passar_a_mao(-1 if botao.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	_carregando = false
 	queue_redraw()
 	get_viewport().set_input_as_handled()
 
+## **As duas maos ocupadas** (30/11/2026, a campanha): carregando a melancia
+## (rua/jogador.gd, `carregando_peso`) a mao fica vazia - a arma some da mao e
+## nao atira (rua/arma.gd so desenha e dispara com "arma" na mao), e pedra e
+## garrafa nao se arremessam. Largada a melancia, o `conferir_a_mao` devolve o
+## que ele tiver.
+func _maos_ocupadas() -> bool:
+	return _jogador != null and _jogador.has_method("carregando_peso") and _jogador.carregando_peso()
+
 func _process(delta: float) -> void:
 	_espera = maxf(0.0, _espera - delta)
+	if _maos_ocupadas():
+		Travessia.na_mao = ""
+		if _carregando:
+			_carregando = false
+			queue_redraw()
+		return
 	Travessia.conferir_a_mao()
 	var qual := Travessia.na_mao
 	if not qual in Travessia.ARREMESSAVEIS or TelaDaMochila.aberta or _jogador.get("no_roteiro"):

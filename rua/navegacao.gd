@@ -141,6 +141,17 @@ func caminho(de: Vector2, ate: Vector2) -> PackedVector2Array:
 		return PackedVector2Array()
 	return _grade.get_point_path(inicio, fim)
 
+## Um obstaculo que chega depois de a cena montada (30/11/2026): os bancos da
+## igreja, que a campanha poe no dia da agua benta (rua/campanha.gd). Entra na
+## lista - a mesma do cenario, e a janela seguinte ja o conta - e, se a janela
+## de agora o alcanca, e bloqueado nela na hora. Com menos de uma celula de
+## espessura (mais a MARGEM dos dois lados) a faixa pode ter furo: o banco tem
+## 18 px, 34 com a margem, e fecha.
+func acrescentar_obstaculo(obstaculo: Rect2) -> void:
+	_obstaculos.append(obstaculo)
+	if not is_nan(_centro.x):
+		_bloquear(obstaculo)
+
 func _bloquear(obstaculo: Rect2) -> void:
 	var crescido := obstaculo.grow(MARGEM)
 	var de := Vector2i((crescido.position / CELULA).floor())

@@ -372,9 +372,16 @@ func _nome(fonte: Font, p: Vector2, texto: String, cor: Color) -> void:
 	_marcas_no.draw_string_outline(fonte, em, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.85))
 	_marcas_no.draw_string(fonte, em, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, cor)
 
-## Para onde o objetivo do tutorial aponta (mundo), ou NAN sem objetivo.
+## Para onde o objetivo aponta (mundo), ou NAN sem objetivo: o do tutorial no
+## dia 1, o da missao da campanha dali em diante (rua/campanha.gd,
+## 30/11/2026). So um dos dois existe na cena - o outro se desliga ao abrir.
 func _objetivo() -> Vector2:
-	var tutorial := get_parent().get_node_or_null("Tutorial")
-	if tutorial == null or not is_instance_valid(tutorial) or not tutorial.has_method("alvo_do_objetivo"):
-		return Vector2(NAN, NAN)
-	return tutorial.alvo_do_objetivo()
+	for nome in ["Tutorial", "Campanha"]:
+		var guia := get_parent().get_node_or_null(nome)
+		if guia == null or not is_instance_valid(guia) or guia.is_queued_for_deletion() \
+				or not guia.has_method("alvo_do_objetivo"):
+			continue
+		var alvo: Vector2 = guia.alvo_do_objetivo()
+		if not is_nan(alvo.x):
+			return alvo
+	return Vector2(NAN, NAN)

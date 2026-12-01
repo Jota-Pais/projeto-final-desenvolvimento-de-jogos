@@ -1,5 +1,6 @@
 extends Node
-## A mochila do dia: os documentos que voce esta **carregando agora**, na rua.
+## A mochila do dia: os itens de missao que voce esta **carregando agora**, na
+## rua.
 ##
 ## Nao e o que a casa le, e a diferenca entre as duas e o preco da noite: **so
 ## entra em casa o que passou pela porta de casa.** Ser pego pelo amanhecer na
@@ -10,34 +11,33 @@ extends Node
 ## o cenario, igual ao relogio. E nao sabe quem a esvazia: quando o dia acaba
 ## ela le o Travessia.fim_do_dia e decide sozinha entregar ou perder.
 ##
-## ## So documento entra (30/09/2026)
+## ## O que ela carrega (30/11/2026)
 ##
-## Ate esta data a mochila tinha 12 vagas e carregava lata de comida, pilha e
-## pano sujo junto com o documento - a capacidade era "a quarta pressao sobre
-## vasculhar". O Joao tirou o loot generico do jogo para enxugar: o que o
-## vasculho rende agora sao **balas**, que vao para o cinto (Travessia.municao)
-## e nao ocupam vaga, e os **documentos**, que sao a unica coisa que a mochila
-## carrega. Sem capacidade: sao seis documentos no mapa inteiro, e vaga que
-## nunca falta nao e regra.
+## **Os itens das missoes da campanha**: o antiacido do Antonio, a agua benta,
+## a cachaca, a melancia, a cura. Tudo o que o vasculho rende e nao e bala
+## (vai para o cinto) nem pedra ou garrafa (vao para a mao) entra aqui. Sem
+## capacidade: a campanha pede uma coisa por dia, e vaga que nunca falta nao e
+## regra. De 30/09 a 30/11/2026 so carregava os seis documentos da cura, que
+## sairam do jogo a pedido do Joao.
 ##
-## Esta no grupo "mochila", que e como a HUD a acha.
+## Esta no grupo "mochila", que e como a HUD e a campanha a acham.
 
 const Construcao := preload("res://rua/construcao.gd")
 
-## Emitido a cada coisa que o vasculho rendeu - documento ou balas. A HUD nao
+## Emitido a cada coisa que o vasculho rendeu - item ou balas. A HUD nao
 ## precisa disto (le direto), mas o som e o "+1" na tela sao polimento e se
 ## penduram aqui.
 signal guardou(achado: String)
 
-## Emitido quando o jogador tira um documento da mochila pela tela dela.
+## Emitido quando o jogador tira um item da mochila pela tela dela.
 ##
 ## **Ela nao sabe onde a coisa cai.** Quem escuta e o cenario, que poe uma
 ## pilha no chao aos pes do jogador - mesmo arranjo do `vasculhado` do movel:
 ## a mochila nao conhece o mundo, e o mundo nao mexe na mochila.
 signal largou(achado: String)
 
-## O que entrou hoje: so documento, a moeda do eixo rua -> casa.
-var documentos: Array[String] = []
+## O que entrou hoje, pelo nome.
+var itens: Array[String] = []
 
 func _ready() -> void:
 	Travessia.chegou_em_casa.connect(_ao_acabar_o_dia)
@@ -45,13 +45,12 @@ func _ready() -> void:
 ## Ligado pelo cenario no sinal `vasculhado` de cada movel.
 ##
 ## **Tira da lista o que levou** - e a lista e o proprio `achados` do movel, o
-## mesmo objeto e nao uma copia. Balas vao para o cinto, documento vai para a
-## mochila; qualquer outra coisa (nao existe mais nenhuma no jogo) fica onde
-## estava.
+## mesmo objeto e nao uma copia. Balas vao para o cinto, pedra e garrafa para
+## a mao, e o que sobra - o item da missao - vai para a mochila.
 func ao_vasculhar(_rotulo: String, achados: Array[String]) -> void:
 	_pegar_as_balas(achados)
 	_pegar_os_arremessaveis(achados)
-	_guardar_os_documentos(achados)
+	_guardar_os_itens(achados)
 
 ## A pedra e a garrafa vao para a mao, como as balas para o cinto: sao
 ## equipamento contado (Travessia.arremessaveis, 21/10/2026).
@@ -80,43 +79,56 @@ func _pegar_as_balas(achados: Array[String]) -> void:
 		else:
 			i += 1
 
-func _guardar_os_documentos(achados: Array[String]) -> void:
-	var i := 0
-	while i < achados.size():
-		var achado: String = achados[i]
-		if not Construcao.e_documento(achado):
-			i += 1
-			continue
-		achados.remove_at(i)
-		documentos.append(achado)
-		guardou.emit(achado)
+## O que sobrou depois das balas e dos arremessaveis e item de missao.
+func _guardar_os_itens(achados: Array[String]) -> void:
+	while not achados.is_empty():
+		guardar(achados.pop_front())
+
+## Poe um item na mochila direto, sem vasculho - o que alguem entrega na mao
+## (a cura do doutor) e o que sai de casa de manha (os tres ingredientes no
+## dia da entrega).
+func guardar(item: String) -> void:
+	itens.append(item)
+	guardou.emit(item)
+
+## Se o item esta na mochila.
+func tem(item: String) -> bool:
+	return item in itens
+
+## Tira um item sem deixa-lo no chao - o que se entrega a alguem. Devolve se
+## havia.
+func tirar(item: String) -> bool:
+	var i := itens.find(item)
+	if i < 0:
+		return false
+	itens.remove_at(i)
+	return true
 
 func quantos() -> int:
-	return documentos.size()
+	return itens.size()
 
 ## Tudo o que esta dentro, na ordem em que a tela mostra - e a mesma ordem que
 ## largar() indexa, de proposito.
 func tudo() -> Array[String]:
-	return documentos.duplicate()
+	return itens.duplicate()
 
-## Tira da mochila o documento da linha `qual` de tudo(), e avisa quem escuta.
+## Tira da mochila o item da linha `qual` de tudo(), e avisa quem escuta.
 ##
-## **Largar documento e permitido.** Ele e o que ganha a partida, entao a
-## tentacao e proibir - mas o que cai, cai no chao e da para pegar de volta.
-## Proibir aqui seria proteger o jogador de uma escolha que o jogo inteiro e
-## feito de cobrar.
+## **Largar e permitido**, mesmo sendo o item da missao: o que cai, cai no
+## chao e da para pegar de volta. E com a melancia, largar e a saida de quem
+## precisa das maos (carregando ela nao se corre nem se atira).
 func largar(qual: int) -> String:
-	if qual < 0 or qual >= documentos.size():
+	if qual < 0 or qual >= itens.size():
 		return ""
-	var achado := documentos[qual]
-	documentos.remove_at(qual)
+	var achado := itens[qual]
+	itens.remove_at(qual)
 	largou.emit(achado)
 	return achado
 
 ## O dia acabou. So entrega quem voltou pela porta de casa.
 func _ao_acabar_o_dia() -> void:
 	if Travessia.fim_do_dia == Travessia.FimDoDia.PELA_PORTA:
-		Travessia.receber(documentos)
+		Travessia.receber(itens)
 		return
-	print("Ficou na rua: %d documento(s)" % documentos.size())
-	Travessia.perder_na_rua(documentos.size())
+	print("Ficou na rua: %s" % ", ".join(itens))
+	Travessia.perder_na_rua(itens)

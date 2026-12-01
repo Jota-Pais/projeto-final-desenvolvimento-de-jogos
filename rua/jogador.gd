@@ -193,7 +193,8 @@ func _physics_process(delta: float) -> void:
 		direcao = Vector2.ZERO
 	elif not no_roteiro and Input.is_action_just_pressed("agachar"):
 		agachar(not agachado)
-	var velocidade := VELOCIDADE_CORRENDO if Input.is_action_pressed("correr") else VELOCIDADE
+	var correndo := Input.is_action_pressed("correr") and not carregando_peso()
+	var velocidade := VELOCIDADE_CORRENDO if correndo else VELOCIDADE
 	if agachado:
 		velocidade = VELOCIDADE_AGACHADO
 	if no_roteiro:
@@ -208,6 +209,23 @@ func _physics_process(delta: float) -> void:
 	_animar(direcao, velocidade, delta)
 	_soar(direcao, velocidade == VELOCIDADE_CORRENDO)
 	_fazer_barulho(direcao, velocidade == VELOCIDADE_CORRENDO, delta)
+
+## **Carregando peso** (30/11/2026, a campanha): com a melancia na mochila, no
+## dia em que a missao e busca-la, ele vai com as duas maos ocupadas - nao
+## corre, e a mao nao usa nada: nem arma, nem pedra, nem garrafa (rua/mao.gd,
+## que pergunta aqui). E a virada da missao: tirar um verbo em vez de por um.
+## Largar a melancia pela tela da mochila (Tab) devolve as maos e as pernas, e
+## ela fica no chao para pegar de volta. No dia da entrega ela vai amarrada
+## nas costas e nao pesa - a missao daquele dia e outra.
+const MISSAO_DO_PESO := "melancia"
+var _mochila: Node
+
+func carregando_peso() -> bool:
+	if Travessia.campanha != MISSAO_DO_PESO:
+		return false
+	if _mochila == null or not is_instance_valid(_mochila):
+		_mochila = get_tree().get_first_node_in_group("mochila")
+	return _mochila != null and _mochila.tem(Travessia.INGREDIENTE_DA_MISSAO[MISSAO_DO_PESO])
 
 ## Os passos chamam o zumbi perto (ver RAIO_CORRENDO): de tempos em tempos,
 ## e nao a cada quadro, como o chamado do tiro.

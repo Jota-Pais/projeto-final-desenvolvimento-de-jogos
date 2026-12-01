@@ -6,8 +6,8 @@
 ## lê o PNG, separa cada cor numa classe de chão ou de prédio, apaga texto e
 ## linha fina, e escreve `rua/mapa_tracado.json`: polígonos de chão,
 ## retângulos de prédio, blocos sólidos e veículos, tudo em px do desenho.
-## Este arquivo diz o que cada coisa **é** (ROTULOS: nome, tipo, documento, a
-## sua casa), em que escala o desenho vira mundo (ESCALA) e monta o dicionário
+## Este arquivo diz o que cada coisa **é** (ROTULOS: nome, tipo, a sua
+## casa), em que escala o desenho vira mundo (ESCALA) e monta o dicionário
 ## que o cenário, os telhados e as ferramentas consomem.
 ##
 ##  - mudou o desenho: `node design/tracar_desenho.js`, e pronto;
@@ -90,21 +90,19 @@ const IMPRESSAO_ESPERADA := "cfbd7838"
 ## polígono de chão que contém o ponto.
 ##
 ## `tipo` é a chave de `Construcao.QUARTOS_POR_TIPO` (quantos quartos, que
-## móvel) para prédio, e "zona" para lugar. `documento` 1..6 põe um dos seis
-## placeholders no quarto mais fundo; `sua` marca a sua casa (uma só). A arma
-## não mora em lugar nenhum do mapa: você começa com ela (30/09/2026).
+## móvel) para prédio, e "zona" para lugar; `sua` marca a sua casa (uma só). A
+## arma não mora em lugar nenhum do mapa: você começa com ela (30/09/2026). Os
+## seis documentos que o mapa espalhava (Hospital, Prefeitura, Escola,
+## Delegacia, Mansão, Casa do fazendeiro) saíram do jogo em 30/11/2026, a
+## pedido do João: o item de cada missão não mora aqui, quem o põe no lugar é a
+## campanha (rua/campanha.gd), achando o prédio pelo nome.
 ##
-## ⬜ **Três decisões aqui são provisórias, à espera do João/da equipe**
-## (respostas dele em 15/10/2026 entre parênteses):
+## O que já foi provisório aqui e como fechou:
 ##
 ##  - ~~qual casa é a sua~~ **trocada pelo João em 20/10/2026**, marcada no
 ##    retrato do mapa: a casa marrom ao sul da avenida diagonal, entre as
 ##    Lojas e a Delegacia, a oeste da rotatória. Até então era a casa sem nome
 ##    do miolo, entre a Prefeitura, a Praça e as Lojas (confirmada em 15/10);
-##  - **onde ficam os seis documentos** (Hospital, Prefeitura, Escola,
-##    Delegacia, Mansão, Casa do fazendeiro) - espalhados, como antes, só para
-##    a partida ter como ser ganha ("os documentos não são mecânica oficial do
-##    jogo ainda": a cura por documentos continua provisória, não é decisão);
 ##  - ~~os rótulos miúdos do desenho não dão para ler~~ **resolvido em
 ##    15/10/2026** com prints do Canva: Conveniência e Oficina (anexos do
 ##    posto), Galpão dele, Casa afastada do velho louco e Casa abandonada
@@ -113,12 +111,12 @@ const IMPRESSAO_ESPERADA := "cfbd7838"
 ##    achou; o "Vendedor de melancia" perto do Hotel virou bloco sólido.
 const ROTULOS := [
 	# --- prédios ---------------------------------------------------------
-	{ "nome": "Hospital", "ponto": Vector2(760.0, 440.0), "tipo": "hospital", "documento": 1 },
-	{ "nome": "Escola", "ponto": Vector2(1350.0, 300.0), "tipo": "escola", "documento": 3 },
-	{ "nome": "Prefeitura / Biblioteca", "ponto": Vector2(1115.0, 470.0), "tipo": "prefeitura", "documento": 2 },
-	{ "nome": "Delegacia", "ponto": Vector2(1122.0, 712.0), "tipo": "delegacia", "documento": 4 },
-	{ "nome": "Mansão", "ponto": Vector2(888.0, 290.0), "tipo": "mansao", "documento": 5 },
-	{ "nome": "Casa do fazendeiro", "ponto": Vector2(742.0, 254.0), "tipo": "casa", "documento": 6 },
+	{ "nome": "Hospital", "ponto": Vector2(760.0, 440.0), "tipo": "hospital" },
+	{ "nome": "Escola", "ponto": Vector2(1350.0, 300.0), "tipo": "escola" },
+	{ "nome": "Prefeitura / Biblioteca", "ponto": Vector2(1115.0, 470.0), "tipo": "prefeitura" },
+	{ "nome": "Delegacia", "ponto": Vector2(1122.0, 712.0), "tipo": "delegacia" },
+	{ "nome": "Mansão", "ponto": Vector2(888.0, 290.0), "tipo": "mansao" },
+	{ "nome": "Casa do fazendeiro", "ponto": Vector2(742.0, 254.0), "tipo": "casa" },
 	{ "nome": "sua casa", "ponto": Vector2(1181.0, 645.0), "tipo": "casa", "sua": true },
 	# O vizinho do bunker do roteiro do tutorial (design/narrativa.md): a casa
 	# colada a leste da sua, a mais fortificada do bairro (Joao, 20/10/2026).
@@ -201,9 +199,12 @@ const ZUMBIS_NA_RUA := [
 ## opcionais, `fechada`, `topo`, `estado`, `cor`, `porque` e `altura` (px de
 ## face, no lugar da do tipo - o muro alto do Antonio; o portao do vao herda).
 ## O cerco do tutorial e o grupo "cerco_do_tutorial": a regiao rosa do Joao,
-## fechada sempre, por enquanto (ver `cerco_ligado`).
+## fechada no dia 1 (ver `cerco_ligado`). As pecas com `"abre": true` sao as
+## que saem quando a campanha abre as saidas (`cerco_aberto`, 30/11/2026): a
+## linha de entulho e o que atravessava a rua nos cortes (a), (b) e (c) - a rua
+## que sobe, a rua NE e a avenida para o noroeste. O resto de cada corte fica.
 const BARREIRAS := [
-	{ "nome": "Corte (a): espinha de entulho do engavetamento na boca da rua que sobe", "tipo": "entulho_linha", "grupo": "cerco_do_tutorial", "estado": "destruido",
+	{ "nome": "Corte (a): espinha de entulho do engavetamento na boca da rua que sobe", "abre": true, "tipo": "entulho_linha", "grupo": "cerco_do_tutorial", "estado": "destruido",
 		"pontos": [Vector2(1129.0, 604.5), Vector2(1126.5, 613.8), Vector2(1116.5, 627.5)],
 		"vaos": [] },
 	{ "nome": "Frente do lote #22 das Lojas: mureta com grade (o lote e a casa ficam fora)", "tipo": "mureta_grade", "grupo": "", "estado": "gasto",
@@ -218,7 +219,7 @@ const BARREIRAS := [
 	{ "nome": "Portao de chapa do lote #24, fechado na frente da porta sul da casa", "tipo": "portao_chapa", "grupo": "cerco_do_tutorial", "estado": "gasto",
 		"pontos": [Vector2(1195.6, 604.5), Vector2(1199.8, 604.5)],
 		"vaos": [] },
-	{ "nome": "Corte (b): faixa de entulho na boca da rua NE", "tipo": "entulho_linha", "grupo": "cerco_do_tutorial", "estado": "destruido",
+	{ "nome": "Corte (b): faixa de entulho na boca da rua NE", "abre": true, "tipo": "entulho_linha", "grupo": "cerco_do_tutorial", "estado": "destruido",
 		"pontos": [Vector2(1219.5, 602.5), Vector2(1249.0, 615.5)],
 		"vaos": [] },
 	{ "nome": "Grade do Mercado: remendo de tapume na ponta oeste", "tipo": "tapume_zinco", "grupo": "", "estado": "gasto",
@@ -251,10 +252,10 @@ const BARREIRAS := [
 	{ "nome": "Prisao: alambrado com concertina (Canva #29)", "tipo": "alambrado", "grupo": "", "estado": "gasto", "topo": "concertina",
 		"pontos": [Vector2(947.5, 608.5), Vector2(951.5, 608.5), Vector2(966.5, 616.5), Vector2(969.5, 616.5), Vector2(975.5, 620.5), Vector2(980.5, 621.5), Vector2(1013.5, 637.5), Vector2(1016.5, 637.5), Vector2(1022.5, 641.5), Vector2(1027.5, 642.5), Vector2(1031.5, 645.5), Vector2(1036.5, 645.0), Vector2(1040.5, 648.0), Vector2(1076.5, 664.5), Vector2(1077.5, 668.5), Vector2(1069.5, 688.5), Vector2(1068.5, 694.5), Vector2(984.5, 733.5), Vector2(949.6, 653.0), Vector2(936.5, 618.5), Vector2(938.5, 614.5), Vector2(947.5, 608.5)],
 		"vaos": [{ "ponto": Vector2(960.0, 676.9), "largura_mundo": 100.0, "portao": null }] },
-	{ "nome": "Corte (c): entulho entre o onibus e a quina da cerca da Prisao", "tipo": "entulho_linha", "grupo": "cerco_do_tutorial", "estado": "destruido",
+	{ "nome": "Corte (c): entulho entre o onibus e a quina da cerca da Prisao", "abre": true, "tipo": "entulho_linha", "grupo": "cerco_do_tutorial", "estado": "destruido",
 		"pontos": [Vector2(1078.2, 664.4), Vector2(1077.1, 666.9)],
 		"vaos": [] },
-	{ "nome": "Corte (c): entulho entre o muro do lote #25 e a ponta do onibus", "tipo": "entulho_linha", "grupo": "cerco_do_tutorial", "estado": "destruido",
+	{ "nome": "Corte (c): entulho entre o muro do lote #25 e a ponta do onibus", "abre": true, "tipo": "entulho_linha", "grupo": "cerco_do_tutorial", "estado": "destruido",
 		"pontos": [Vector2(1084.6, 649.1), Vector2(1084.2, 650.1)],
 		"vaos": [] },
 	{ "nome": "Fundo do lote #25 (fora): muro de bloco pichado virado para a avenida", "tipo": "muro_bloco", "grupo": "", "estado": "gasto",
@@ -323,10 +324,10 @@ const BARREIRAS := [
 ## `giro_graus`, `grupo`.
 const BARRICADAS := [
 	{ "nome": "Corte (a): cacamba arrastada contra a quina do lote #22", "tipo": "cacamba", "grupo": "cerco_do_tutorial", "ponto": Vector2(1129.6, 606.4), "giro_graus": 0.0, "estado": "destruido" },
-	{ "nome": "Corte (a): carro queimado na dobra da calçada, entre a caçamba e o tombado", "tipo": "carro_queimado", "grupo": "cerco_do_tutorial", "ponto": Vector2(1125.6, 614.2), "giro_graus": 117.8, "estado": "queimado" },
-	{ "nome": "Corte (a): carro tombado de lado atravessado na rua de cima", "tipo": "carro_tombado", "grupo": "cerco_do_tutorial", "ponto": Vector2(1119.2, 623.0), "giro_graus": 138.0, "estado": "destruido" },
+	{ "nome": "Corte (a): carro queimado na dobra da calçada, entre a caçamba e o tombado", "abre": true, "tipo": "carro_queimado", "grupo": "cerco_do_tutorial", "ponto": Vector2(1125.6, 614.2), "giro_graus": 117.8, "estado": "queimado" },
+	{ "nome": "Corte (a): carro tombado de lado atravessado na rua de cima", "abre": true, "tipo": "carro_tombado", "grupo": "cerco_do_tutorial", "ponto": Vector2(1119.2, 623.0), "giro_graus": 138.0, "estado": "destruido" },
 	{ "nome": "Corte (a): carro queimado batido no tombado, do lado de fora", "tipo": "carro_queimado", "grupo": "cerco_do_tutorial", "ponto": Vector2(1115.0, 620.6), "giro_graus": 8.0, "estado": "queimado" },
-	{ "nome": "Ônibus tombado atravessado na boca da rua NE", "tipo": "onibus", "grupo": "cerco_do_tutorial", "ponto": Vector2(1235.0, 609.4), "giro_graus": 22.0, "estado": "tombado" },
+	{ "nome": "Ônibus tombado atravessado na boca da rua NE", "abre": true, "tipo": "onibus", "grupo": "cerco_do_tutorial", "ponto": Vector2(1235.0, 609.4), "giro_graus": 22.0, "estado": "tombado" },
 	{ "nome": "Monte de entulho na quina do lote #24 das Lojas", "tipo": "monte_entulho", "grupo": "cerco_do_tutorial", "ponto": Vector2(1222.8, 601.8), "giro_graus": 23.8, "estado": "destruido" },
 	{ "nome": "Corte (b): carro queimado batido no ônibus, na calçada leste", "tipo": "carro_queimado", "grupo": "cerco_do_tutorial", "ponto": Vector2(1241.0, 605.4), "giro_graus": 117.0, "estado": "queimado" },
 	{ "nome": "Carro queimado enfiado na grade", "tipo": "carro_queimado", "grupo": "cerco_do_tutorial", "ponto": Vector2(1318.0, 615.4), "giro_graus": 37.5, "estado": "queimado" },
@@ -345,7 +346,7 @@ const BARRICADAS := [
 	{ "nome": "Corte (d): carro queimado batido no tombado, até perto da borda (lado do pátio)", "tipo": "carro_queimado", "grupo": "cerco_do_tutorial", "ponto": Vector2(1077.4, 746.9), "giro_graus": 8.0, "estado": "queimado" },
 	{ "nome": "Vao Prisao-Delegacia: carro tombado contra o entulho (lado do patio)", "tipo": "carro_tombado", "grupo": "cerco_do_tutorial", "ponto": Vector2(1072.9, 700.9), "giro_graus": 54.0, "estado": "destruido" },
 	{ "nome": "Vão Prisão-Delegacia: monte de entulho da quina da Delegacia", "tipo": "monte_entulho", "grupo": "cerco_do_tutorial", "ponto": Vector2(1081.9, 705.6), "giro_graus": 10.0, "estado": "destruido" },
-	{ "nome": "Corte (c): onibus queimado atravessado na avenida", "tipo": "onibus", "grupo": "cerco_do_tutorial", "ponto": Vector2(1081.2, 657.2), "giro_graus": 117.8, "estado": "queimado" },
+	{ "nome": "Corte (c): onibus queimado atravessado na avenida", "abre": true, "tipo": "onibus", "grupo": "cerco_do_tutorial", "ponto": Vector2(1081.2, 657.2), "giro_graus": 117.8, "estado": "queimado" },
 	{ "nome": "Corte (c): carro queimado batido no onibus (lado de fora)", "tipo": "carro_queimado", "grupo": "cerco_do_tutorial", "ponto": Vector2(1073.5, 656.9), "giro_graus": 204.5, "estado": "queimado" },
 	{ "nome": "Beco: caçamba encostada no muro da sua casa", "tipo": "cacamba", "grupo": "", "ponto": Vector2(1195.5, 645.0), "giro_graus": 90.0, "estado": "gasto" },
 	{ "nome": "Passagem atrás do Antônio: monte de entulho", "tipo": "monte_entulho", "grupo": "", "ponto": Vector2(1222.4, 665.8), "giro_graus": 0.0, "estado": "gasto" },
@@ -397,6 +398,14 @@ const REGIAO_DO_TUTORIAL := [
 ## como o resto do mapa abre se decide depois); as ferramentas desligam para
 ## conferir o mapa inteiro. Mude antes de o mapa montar.
 static var cerco_ligado := true
+
+## **As saidas do cerco abertas** (30/11/2026): com a campanha, do dia 2 em
+## diante, da para sair do bairro - o Antonio diz no radio que a horda da
+## noite passou por cima do bloqueio da avenida. Quem liga e o Travessia
+## (`_acertar_o_cerco`), antes de a rua abrir, e chama `remontar`. O cerco
+## continua existindo (`cerco_ligado`): o que muda e que as saidas dele
+## deixam passar.
+static var cerco_aberto := false
 
 ## Esquece o mundo montado, e a proxima leitura monta de novo. So para as
 ## ferramentas: o conferir_mapa confere com o cerco ligado e desligado.
@@ -697,7 +706,7 @@ static func _montar() -> Dictionary:
 static func _barreiras(tudo: Dictionary, recorte: Rect2) -> void:
 	for barreira in BARREIRAS:
 		var grupo: String = barreira.get("grupo", "")
-		if grupo == "cerco_do_tutorial" and not cerco_ligado:
+		if grupo == "cerco_do_tutorial" and _fora_do_cerco(barreira):
 			continue
 		var pontos := PackedVector2Array()
 		for p in barreira["pontos"]:
@@ -719,7 +728,7 @@ static func _barreiras(tudo: Dictionary, recorte: Rect2) -> void:
 					"grupo": grupo, "pontos": Barreira.vao_na_linha(pontos, vao), "altura": altura })
 	for objeto in BARRICADAS:
 		var grupo: String = objeto.get("grupo", "")
-		if grupo == "cerco_do_tutorial" and not cerco_ligado:
+		if grupo == "cerco_do_tutorial" and _fora_do_cerco(objeto):
 			continue
 		tudo["barricadas"].append({ "nome": objeto.get("nome", ""), "tipo": objeto["tipo"], "grupo": grupo,
 			"pos": _do_png(objeto["ponto"], recorte), "giro": float(objeto.get("giro_graus", 0.0)),
@@ -738,6 +747,15 @@ static func _barreiras(tudo: Dictionary, recorte: Rect2) -> void:
 			primeira = false
 	if not primeira:
 		tudo["caixa_das_barreiras"] = caixa.grow(32.0)
+
+## Se uma peca do cerco do tutorial fica de fora do mundo de hoje: todas, com
+## o cerco desligado (as ferramentas); e, com as saidas abertas pela campanha
+## (`cerco_aberto`, 30/11/2026), as marcadas com `abre` - o que fechava a
+## boca da rua que sobe, a da rua NE e a avenida para o noroeste. O que sobra
+## de cada corte (a cacamba, o monte de entulho, o carro queimado de fora)
+## fica de cenario e de cobertura baixa.
+static func _fora_do_cerco(peca: Dictionary) -> bool:
+	return not cerco_ligado or (cerco_aberto and peca.get("abre", false))
 
 ## Os quatro cantos de uma barricada girada, em mundo.
 static func cantos_da_barricada(barricada: Dictionary) -> PackedVector2Array:
@@ -897,8 +915,6 @@ static func _rotular(tudo: Dictionary, tracado: Dictionary, recorte: Rect2) -> v
 			alvo["rect"] = _rect_do_png(rotulo["rect"], recorte)
 		if rotulo.has("porta"):
 			alvo["porta"] = rotulo["porta"]
-		if rotulo.has("documento"):
-			alvo["documento"] = rotulo["documento"]
 		if rotulo.get("sua", false):
 			alvo["sua"] = true
 			_sua_casa = alvo

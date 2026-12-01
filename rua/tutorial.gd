@@ -20,13 +20,13 @@ extends Node
 ##     (rua/camadas.gd). Entrando na pizzaria, a piada do pepperoni e o
 ##     vasculho; o item esta num movel de la;
 ##  3. **voltar_ao_portao** - com o item, de volta ao portao: a entrega, a
-##     **9mm** (o dia 1 comeca desarmado - Travessia.armado) e o fim da beta:
-##     o Antonio agradece por jogar e diz que por enquanto e isso (Joao,
-##     21/10/2026: "depois que o personagem terminar a primeira missao ... faz o
-##     antonio agradecer ele por jogar a beta do jogo e que e isso por
-##     enquanto, mas ele pode se sentir livre pra jogar e explorar"). Dai o
-##     tutorial acaba (**fim**) e o jogo segue livre. Ate entao vinham o
-##     "voltar para casa antes de escurecer" e um dia 2 de atirar num zumbi.
+##     **9mm** (o dia 1 comeca desarmado - Travessia.armado). Dai o tutorial
+##     acaba (**fim**) e **a campanha comeca** (30/11/2026,
+##     `Travessia.comecar_a_campanha`): o Antonio manda ele se trancar em casa
+##     antes de escurecer, o objetivo passa a ser a porta de casa, e a manha
+##     seguinte e a da primeira missao (rua/campanha.gd). De 21/10 a
+##     30/11/2026 o tutorial acabava no "fim da beta": o Antonio agradecia por
+##     jogar e o jogo seguia livre, sem fim.
 ##
 ## A etapa mora em Travessia.tutorial e atravessa os dias: se o dia 1 acabar
 ## no meio (caiu, amanheceu na rua), o dia seguinte retoma de onde parou. So a
@@ -34,6 +34,7 @@ extends Node
 
 const Mapa := preload("res://rua/mapa.gd")
 const Falas := preload("res://rua/falas_do_tutorial.gd")
+const FalasDaCampanha := preload("res://rua/falas_da_campanha.gd")
 const Antonio := preload("res://rua/antonio.gd")
 const Jogador := preload("res://rua/jogador.gd")
 
@@ -161,8 +162,6 @@ const PERTO := 60.0
 const AVISO_NA_TELA := 3.0
 ## A altura de cada tarja da cena, em fracao da tela.
 const ALTURA_DA_TARJA := 0.1
-## Quanto o objetivo fica na tela depois do fim.
-const FIM_NA_TELA := 6.0
 
 ## A seta do objetivo: a cor e o tamanho.
 const COR_DO_OBJETIVO := Color("e8d6a8")
@@ -786,8 +785,13 @@ func _por_o_item_na_pizzaria() -> void:
 	melhor.receber(Falas.ITEM_DO_FAVOR)
 	melhor.vasculhado.connect(_ao_vasculhar_o_favor)
 
+## Desde 30/11/2026 a mochila carrega os itens de missao (rua/mochila.gd), e
+## ela escuta o movel antes do tutorial: o pepperoni ja esta nela quando este
+## sinal chega aqui - e so sai na entrega, no portao.
 func _ao_vasculhar_o_favor(_rotulo: String, achados: Array[String]) -> void:
-	if not Falas.ITEM_DO_FAVOR in achados:
+	var mochila := get_tree().get_first_node_in_group("mochila")
+	var na_mochila: bool = mochila != null and mochila.tem(Falas.ITEM_DO_FAVOR)
+	if not na_mochila and not Falas.ITEM_DO_FAVOR in achados:
 		return
 	achados.erase(Falas.ITEM_DO_FAVOR)
 	Travessia.tutorial = "voltar_ao_portao"
@@ -797,7 +801,7 @@ func _ao_vasculhar_o_favor(_rotulo: String, achados: Array[String]) -> void:
 func _voltar_ao_portao() -> void:
 	_mostrar_objetivo("Levar o %s ao portão do Antônio" % Falas.ITEM_DO_FAVOR, _p(CONVERSA_NO_PORTAO))
 
-## No portao com o item: a entrega, a 9mm e o fim da beta.
+## No portao com o item: a entrega, a 9mm e o comeco da campanha.
 func _entregar() -> void:
 	if _no_roteiro:
 		return
@@ -808,16 +812,24 @@ func _entregar() -> void:
 	_antonio.olhar_para(_jogador.global_position)
 	await _conversa(Falas.PORTAO_VOLTA)
 	if _saiu(): return
+	# O pepperoni sai da mochila (ela carrega os itens de missao desde
+	# 30/11/2026) e a 9mm entra na mao.
+	var mochila := get_tree().get_first_node_in_group("mochila")
+	if mochila != null:
+		mochila.tirar(Falas.ITEM_DO_FAVOR)
 	_dar_a_9mm()
-	await _conversa(Falas.FIM_DA_BETA)
+	# O tutorial acaba aqui e a campanha comeca amanha (30/11/2026): ate entao
+	# o Antonio agradecia por jogar a beta e o jogo seguia livre, sem fim.
+	await _conversa(FalasDaCampanha.DEPOIS_DA_9MM)
 	if _saiu(): return
 	_jogador.no_roteiro = false
 	_no_roteiro = false
 	Travessia.tutorial = "fim"
-	_mostrar_objetivo("Fim da beta — explore à vontade")
-	await get_tree().create_timer(FIM_NA_TELA).timeout
-	if _saiu(): return
-	_mostrar_objetivo("")
+	Travessia.comecar_a_campanha()
+	# O resto do dia 1 e voltar para casa: o objetivo fica ate a porta.
+	var porta := get_parent().get_node_or_null("EntradaDeCasa") as Node2D
+	_mostrar_objetivo(FalasDaCampanha.OBJETIVOS["voltar"],
+		porta.global_position if porta != null else Vector2(NAN, NAN))
 
 ## A recompensa: a Beretta 9mm na mao, com um pente.
 func _dar_a_9mm() -> void:

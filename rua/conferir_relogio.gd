@@ -272,10 +272,13 @@ func _a_noite_aperta() -> void:
 
 	var zumbis_de_noite := get_tree().get_nodes_in_group("zumbi").size()
 	var chegaram := zumbis_de_noite - zumbis_de_dia
-	if chegaram != Cenario.ZUMBIS_DA_NOITE:
-		_erro("a noite trouxe %d zumbis, esperado %d" % [chegaram, Cenario.ZUMBIS_DA_NOITE])
+	# Quantos a noite traz depende do dia desde 30/11/2026 (a escalada da
+	# campanha: 14 no dia 1, mais a cada dia do prazo).
+	var esperados := Cenario.zumbis_da_noite_no_dia(Travessia.dia, Travessia.PRAZO_DA_CURA)
+	if chegaram != esperados:
+		_erro("a noite do dia %d trouxe %d zumbis, esperado %d" % [Travessia.dia, chegaram, esperados])
 	else:
-		print("  a rua foi de %d para %d zumbis" % [zumbis_de_dia, zumbis_de_noite])
+		print("  a rua foi de %d para %d zumbis (dia %d)" % [zumbis_de_dia, zumbis_de_noite, Travessia.dia])
 
 	var vista_de_noite := _um_zumbi().alcance_da_vista()
 	if vista_de_noite <= vista_de_dia:

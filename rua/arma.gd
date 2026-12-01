@@ -130,8 +130,9 @@ const ARMAS := {
 	},
 }
 
-## A ordem em que `Q` passa pelas armas (auxilio de prototipo): a da lista do
-## Joao.
+## As oito, na ordem da lista do Joao. Ate 30/11/2026 era a ordem em que o `Q`
+## passava por todas (auxilio de prototipo); o `Q` agora troca so entre as que
+## ele tem (`proxima_arma`), e esta lista fica para as ferramentas.
 const ORDEM := ["Revólver 38", "Beretta 9mm", "Doze 2 canos", "Benelli semiauto",
 	"CTT40", "Fireagle 9mm", "Fall", "M4"]
 
@@ -224,9 +225,11 @@ func _process(delta: float) -> void:
 		# Sem bala o gatilho ainda faz barulho - so para voce, nao para a horda.
 		Som.tocar("armas/click_arma_sem_municao", 1.0, 1)
 
-## `Q` passa para a proxima arma da lista. **Auxilio de prototipo**: como se
-## consegue uma arma no jogo ainda nao foi decidido, e sem isto nao da para
-## sentir as oito.
+## `Q` passa para a proxima arma **que ele tem** (`Travessia.armas`), na ordem
+## em que ganhou. **Arma se ganha em missao** (30/11/2026): comeca so com a
+## Beretta, e com uma arma so o `Q` nao faz nada. Ate entao passava pelas oito
+## da ORDEM, auxilio de prototipo de quando nao se sabia como se conseguia
+## arma no jogo.
 func _unhandled_key_input(evento: InputEvent) -> void:
 	var tecla := evento as InputEventKey
 	if tecla == null or not tecla.pressed or tecla.echo or tecla.keycode != KEY_Q:
@@ -234,12 +237,25 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 	# Desarmado nao troca; e no tutorial a arma e a 9mm do Antonio, so ela.
 	if TelaDaMochila.aberta or not Travessia.armado or Travessia.na_mao != "arma" or Travessia.no_tutorial():
 		return
-	var i := ORDEM.find(Travessia.arma)
-	trocar(ORDEM[(i + 1) % ORDEM.size()])
+	var proxima := proxima_arma()
+	if proxima == "":
+		return
+	trocar(proxima)
 	# Aqui e nao no `trocar`: o _ready tambem troca, e a rua nao nasce
 	# engatilhando.
 	Som.tocar("armas/carregando_12" if ficha()["classe"] == "escopeta" \
 		else "armas/engatilhando_pistola", 1.0, 1)
+
+## A arma para a qual o `Q` troca: a seguinte a que esta na mao entre as que
+## ele tem, ou "" se so tem uma (ou nenhuma que exista na ficha).
+func proxima_arma() -> String:
+	var tem: Array[String] = []
+	for nome in Travessia.armas:
+		if nome in ARMAS and not nome in tem:
+			tem.append(nome)
+	if tem.size() < 2:
+		return ""
+	return tem[(tem.find(Travessia.arma) + 1) % tem.size()]
 
 ## A ficha da arma na mao.
 func ficha() -> Dictionary:

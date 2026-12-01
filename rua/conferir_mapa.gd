@@ -84,8 +84,10 @@ var _falhas := 0
 func _ready() -> void:
 	# A fase 0 le so o dicionario (Mapa.mundo()), antes de qualquer coisa
 	# instanciar - custa milissegundos. O dado do mapa e conferido com o cerco
-	# ligado, como o jogo monta.
+	# ligado e com as saidas fechadas, como o jogo monta no dia 1 (as saidas
+	# abertas da campanha, `Mapa.cerco_aberto`, sao do conferir_campanha).
 	Mapa.cerco_ligado = true
+	Mapa.cerco_aberto = false
 	Mapa.remontar()
 	_o_dado_fecha()
 	_as_barreiras_fecham()
@@ -123,7 +125,7 @@ func _process(_delta: float) -> void:
 
 	if Mapa.cerco_ligado:
 		_o_cerco_fecha()
-		_os_documentos()
+		_o_mapa_nasce_sem_item_de_missao()
 		_a_identidade_bate()
 		# E de novo, sem o cerco: o mapa inteiro.
 		_montar_a_rua(false)
@@ -132,7 +134,7 @@ func _process(_delta: float) -> void:
 
 	_da_para_chegar_em_tudo()
 	if Mapa.REGIAO_DO_TUTORIAL.is_empty():
-		_os_documentos()
+		_o_mapa_nasce_sem_item_de_missao()
 		_a_identidade_bate()
 	# O cerco volta a ser o de sempre, para quem rodar depois na mesma sessao.
 	Mapa.cerco_ligado = true
@@ -163,7 +165,7 @@ func _o_dado_fecha() -> void:
 	_predio_cabe_no_mundo_e_em_si(construcoes)
 	_predio_nao_cruza_predio(construcoes)
 	_a_porta_da_em_chao(mundo)
-	_uma_casa_e_seis_documentos(construcoes)
+	_uma_casa_so(construcoes)
 	_todo_rotulo_nomeou_algo(construcoes)
 
 	print("  %d construcoes (%d com nome), %d lugares, %d veiculos, %d blocos solidos, %d pontos de zumbi, %d poligonos de chao" % [
@@ -245,23 +247,16 @@ func _a_porta_da_em_chao(mundo: Dictionary) -> void:
 			if r.intersects(corpo):
 				_erro("a porta de %s abre para dentro de um %s" % [_nome_de(c), movel["tipo"]])
 
-## Uma sua casa so, e os seis documentos cada um uma vez.
-func _uma_casa_e_seis_documentos(construcoes: Array) -> void:
+## Uma sua casa so. (Ate 30/11/2026 conferia tambem os seis documentos, cada
+## um declarado uma vez num predio; eles sairam do jogo, e o que a campanha
+## busca nao e dado do mapa - ver `_o_mapa_nasce_sem_item_de_missao`.)
+func _uma_casa_so(construcoes: Array) -> void:
 	var suas := 0
-	var documentos := {}
 	for c in construcoes:
 		if c.get("sua", false):
 			suas += 1
-		var d: int = c.get("documento", 0)
-		if d > 0:
-			if documentos.has(d):
-				_erro("o documento %d esta declarado em %s e em %s" % [d, documentos[d], _nome_de(c)])
-			documentos[d] = _nome_de(c)
 	if suas != 1:
 		_erro("%d construcoes marcadas como a sua casa; tem que ser exatamente 1" % suas)
-	for d in range(1, Construcao.DOCUMENTOS.size() + 1):
-		if not documentos.has(d):
-			_erro("o documento %d nao esta declarado em predio nenhum" % d)
 
 ## Todo rotulo de ROTULOS virou um predio com nome ou um lugar - rotulo cujo
 ## ponto caiu fora da mancha dele some em silencio, e e isso que se pega aqui.
@@ -330,8 +325,8 @@ func _tem_celula_em(alcancavel: Dictionary, area: Rect2, passo: float) -> bool:
 	return false
 
 ## A conferencia que justifica a ferramenta. **Um lugar inalcancavel nao da
-## erro nenhum** - ele simplesmente nunca e visitado, e o documento que mora
-## nele nunca entra na conta da cura.
+## erro nenhum** - ele simplesmente nunca e visitado, e o item da missao que a
+## campanha puser nele nunca chega em casa.
 func _da_para_chegar_em_tudo() -> void:
 	print("\n1. da para chegar a pe em tudo")
 	var livre := _onde_cabe(Mapa.MUNDO, PASSO)
@@ -679,41 +674,36 @@ func _moveis() -> Array[Node]:
 			lista.append(filho)
 	return lista
 
-# --- 2. os documentos ---------------------------------------------------------
+# --- 2. o que os moveis guardam -----------------------------------------------
 
-## Os seis documentos placeholder tem que estar em seis lugares diferentes, e
-## cada um sair uma vez so. E nenhum lugar sozinho pode fechar a cura: se um
-## fechasse, o resto do mapa seria cenario bonito sem funcao mecanica nenhuma.
-func _os_documentos() -> void:
-	print("\n2. os documentos")
-	var onde_estao := {}
-	var repetidos := 0
+## **O mapa nasce sem item de missao** (30/11/2026): tudo o que sai de um movel
+## recem-gerado e bala, garrafa ou pedra. O que a campanha manda buscar - o
+## antiacido, a agua benta, a cachaca, a melancia - ela mesma poe no movel, a
+## cada dia (rua/campanha.gd, `movel.receber`), e esta ferramenta nao a roda.
+##
+## Ate 30/11/2026 este passo conferia os seis documentos placeholder: seis
+## lugares diferentes, cada um uma vez, e nenhum lugar sozinho fechando a cura.
+## Os documentos sairam do jogo ("mata esse esquema de documentos"); se a
+## campanha fecha, e em quanto tempo, e do conferir_campanha e do conferir_fim.
+func _o_mapa_nasce_sem_item_de_missao() -> void:
+	print("\n2. o que os moveis guardam")
+	var de_missao := {}
+	var com_algo := 0
+	var moveis := 0
 	for filho in _rua.get_node("Cenario").get_children():
 		if not (filho is Area2D and "achados" in filho):
 			continue
-		for achado in (filho as Node2D).get("achados"):
-			if not Construcao.e_documento(achado):
-				continue
-			if onde_estao.has(achado):
-				repetidos += 1
-			onde_estao[achado] = Mapa.lugar_em((filho as Node2D).position)
+		moveis += 1
+		var achados: Array = (filho as Node2D).get("achados")
+		if not achados.is_empty():
+			com_algo += 1
+		for achado in achados:
+			if Construcao.e_item_de_missao(achado):
+				de_missao[achado] = Mapa.lugar_em((filho as Node2D).position)
 
-	if repetidos > 0:
-		_erro("%d documento(s) apareceram mais de uma vez no mapa" % repetidos)
-	if onde_estao.size() != Construcao.DOCUMENTOS.size():
-		_erro("o mapa tem %d dos %d documentos" % [
-			onde_estao.size(), Construcao.DOCUMENTOS.size()])
-
-	var por_lugar := {}
-	for achado in onde_estao:
-		print("  %-22s em %s" % [achado, onde_estao[achado]])
-		por_lugar[onde_estao[achado]] = por_lugar.get(onde_estao[achado], 0) + 1
-	for lugar in por_lugar:
-		if por_lugar[lugar] >= Travessia.DOCUMENTOS_PARA_A_CURA:
-			_erro("'%s' sozinho fecha a cura (%d documentos) - o resto do mapa nao serve para nada"
-				% [lugar, por_lugar[lugar]])
-	print("  a cura pede %d; o lugar mais rico tem %d" % [
-		Travessia.DOCUMENTOS_PARA_A_CURA, por_lugar.values().max() if not por_lugar.is_empty() else 0])
+	for achado in de_missao:
+		_erro("o mapa nasceu com \"%s\" em %s - item de missao quem poe e a campanha" % [achado, de_missao[achado]])
+	print("  %d moveis, %d com bala, garrafa ou pedra; nenhum item de missao de nascenca" % [moveis, com_algo])
 
 # --- 3. a identidade dos moveis ----------------------------------------------
 

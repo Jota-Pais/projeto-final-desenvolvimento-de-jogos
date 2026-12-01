@@ -6,8 +6,9 @@ extends Node
 ## competir com ela:
 ##
 ##  1. voce **comeca com ela** (30/09/2026): a Beretta nao esta em movel nenhum
-##     do mapa, a partida abre com um pente, e as balas estao espalhadas por
-##     muitos moveis;
+##     do mapa, a partida abre com um pente - e so ele, desde 30/11/2026 -, e
+##     as balas estao espalhadas por muitos moveis, todas do calibre de arma
+##     que voce tem;
 ##  2. balas sao **equipamento e nao loot**: vao para o cinto, nao ocupam vaga
 ##     na mochila e nao se perdem no dia que deu errado;
 ##  3. **sem municao nao atira**, e atirar gasta;
@@ -17,7 +18,8 @@ extends Node
 ##  5. o tiro **chama a horda** num raio maior que o chamado de um zumbi;
 ##  6. o zumbi baleado **nao renasce hoje** - senao atirar nao serviria de nada;
 ##  7. **as oito armas** da lista do Joao (05/10/2026) existem na ficha, tem
-##     desenho e ferem; e o corpo do zumbi **se vasculha** (item 4).
+##     desenho e ferem; o `Q` so troca entre as que voce tem (30/11/2026: arma
+##     se ganha em missao); e o corpo do zumbi **se vasculha** (item 4).
 ##
 ## A 6 e a que quebra sem dar erro: o povoamento por proximidade faz nascer
 ## zumbi perto de voce, e sem a anotacao ele repunha o que voce acabou de
@@ -112,11 +114,20 @@ func _erro(texto: String) -> void:
 ## O estado de comeco de partida, que e o que o Travessia tem ao nascer.
 func _limpar() -> void:
 	Travessia.arma = Travessia.ARMA_DE_COMECO
+	_ter_so(PackedStringArray([Travessia.ARMA_DE_COMECO]))
 	Travessia.balas = Travessia.balas_de_comeco()
-	Travessia.documentos.clear()
+	Travessia.ingredientes.clear()
+	Travessia.tem_a_cura = false
+	Travessia.chegou_hoje.clear()
+	Travessia.ficou_na_rua.clear()
 	Travessia.moveis_vazios.clear()
-	Travessia.documentos_perdidos = 0
 	Travessia.fim_do_dia = Travessia.FimDoDia.PELA_PORTA
+
+## Poe em `Travessia.armas` exatamente estas, na ordem.
+func _ter_so(nomes: PackedStringArray) -> void:
+	Travessia.armas.clear()
+	for nome in nomes:
+		Travessia.armas.append(nome)
 
 func _moveis() -> Array[Node]:
 	var lista: Array[Node] = []
@@ -145,10 +156,17 @@ func _caixinhas_por_calibre(movel: Node) -> Dictionary:
 
 func _comeca_com_ela() -> void:
 	print("\n1. voce comeca com ela")
+	# So a Beretta e um pente (a regra de design de 30/09/2026; de 05/10 a
+	# 30/11/2026 o cinto nascia com 15 de cada calibre, para os testes).
+	var cinto: Dictionary = Travessia.balas_de_comeco()
 	if Travessia.BALAS_DE_COMECO <= 0:
 		_erro("a partida comeca com %d balas - a arma nasce inutil" % Travessia.BALAS_DE_COMECO)
+	elif cinto.size() != 1 or cinto.get(Travessia.CALIBRE_DE_COMECO, 0) != Travessia.BALAS_DE_COMECO:
+		_erro("o cinto de comeco nao e so um pente de %s: %s" % [Travessia.CALIBRE_DE_COMECO, cinto])
+	elif Travessia.armas.size() != 1 or Travessia.armas[0] != Travessia.ARMA_DE_COMECO:
+		_erro("a partida nao comeca so com a %s: %s" % [Travessia.ARMA_DE_COMECO, Travessia.armas])
 	else:
-		print("  a partida abre com a Beretta e %d balas" % Travessia.BALAS_DE_COMECO)
+		print("  a partida abre com a Beretta e %d balas, e so" % Travessia.BALAS_DE_COMECO)
 
 	# A HUD mostra a arma desde o primeiro quadro, sem precisar achar nada.
 	var hud := CENA_DA_HUD.instantiate()
@@ -161,24 +179,34 @@ func _comeca_com_ela() -> void:
 		print("  a HUD diz \"%s\"" % esquerda)
 	hud.free()
 
-	# Nenhum movel tem a arma, nem nada que nao seja bala, documento ou o que se
-	# arremessa - o loot generico saiu do jogo em 30/09/2026, e a pedra e a
-	# garrafa entraram em 21/10/2026 (Joao: "vou criar alguns outros tipos de
-	# itens pra serem encontrados").
+	# Nenhum movel tem a arma, nem nada que nao seja bala ou o que se arremessa
+	# - o loot generico saiu do jogo em 30/09/2026, a pedra e a garrafa
+	# entraram em 21/10/2026 (Joao: "vou criar alguns outros tipos de itens pra
+	# serem encontrados") e os documentos sairam em 30/11/2026. O item de
+	# missao nao nasce com o mapa: quem o poe e a campanha, que aqui nao roda.
 	var com_balas := 0
 	var estranhos := {}
+	var calibres := {}
 	for movel in _moveis():
 		if _caixinhas_em(movel) > 0:
 			com_balas += 1
 		for achado in movel.achados:
-			if not Construcao.e_municao(achado) and not Construcao.e_documento(achado) \
-					and not achado in Travessia.ARREMESSAVEIS:
+			if Construcao.e_item_de_missao(achado):
 				estranhos[achado] = true
+			elif Construcao.e_municao(achado):
+				calibres[Construcao.calibre_de(achado)] = true
 	if not estranhos.is_empty():
-		_erro("ha item que nao e bala, documento nem arremessavel no mapa: %s" % ", ".join(estranhos.keys()))
+		_erro("ha item que nao e bala nem arremessavel no mapa: %s" % ", ".join(estranhos.keys()))
 	print("  balas em %d de %d moveis" % [com_balas, _moveis().size()])
 	if com_balas < 2:
 		_erro("as balas tem menos de duas fontes no mapa")
+	# A caixinha e do calibre de uma arma que ele tem (30/11/2026): so com a
+	# Beretta, o mapa inteiro rende 9mm - bala de arma que nao existe no jogo
+	# nao e achado.
+	if calibres.keys() != [Travessia.CALIBRE_DE_COMECO]:
+		_erro("so com a Beretta, o mapa rende calibre que nao e o dela: %s" % ", ".join(calibres.keys()))
+	else:
+		print("  todas as caixinhas sao %s, o calibre da arma que ele tem" % Construcao.MUNICOES[Travessia.CALIBRE_DE_COMECO])
 
 # --- 2. balas sao equipamento, nao loot ------------------------------------
 
@@ -501,6 +529,50 @@ func _conferir_as_armas() -> void:
 	if Travessia.arma != Travessia.ARMA_DE_COMECO:
 		_erro("a Beretta nao voltou para a mao depois da troca")
 	_alvo_das_armas.queue_free()
+	_o_q_troca_entre_as_que_ele_tem()
+	# O cinto e as armas de volta ao comeco, para os testes seguintes.
+	Travessia.balas = Travessia.balas_de_comeco()
+	_ter_so(PackedStringArray([Travessia.ARMA_DE_COMECO]))
+
+## `Q` (30/11/2026): com uma arma so nao troca; com duas, vai e volta; com as
+## oito, da a volta inteira na ordem em que foram ganhas. E `ganhar_arma` poe
+## a arma na lista com as balas dela, sem trocar a que esta na mao.
+func _o_q_troca_entre_as_que_ele_tem() -> void:
+	_ter_so(PackedStringArray([Travessia.ARMA_DE_COMECO]))
+	_arma.trocar(Travessia.ARMA_DE_COMECO)
+	if _arma.proxima_arma() != "":
+		_erro("so com a Beretta, o Q trocaria para \"%s\"" % _arma.proxima_arma())
+		return
+
+	var doze := "Doze 2 canos"
+	var calibre: String = Arma.ARMAS[doze]["municao"]
+	var cartuchos_antes: int = Travessia.balas.get(calibre, 0)
+	Travessia.ganhar_arma(doze, 8)
+	if Travessia.arma != Travessia.ARMA_DE_COMECO:
+		_erro("ganhar a %s trocou a arma na mao" % doze)
+	elif Travessia.balas.get(calibre, 0) != cartuchos_antes + 8:
+		_erro("a %s nao veio com os 8 cartuchos (%d -> %d)" % [doze, cartuchos_antes, Travessia.balas.get(calibre, 0)])
+	elif _arma.proxima_arma() != doze:
+		_erro("com a Beretta e a Doze, o Q nao vai para a Doze: \"%s\"" % _arma.proxima_arma())
+	else:
+		_arma.trocar(doze)
+		if _arma.proxima_arma() != Travessia.ARMA_DE_COMECO:
+			_erro("da Doze, o Q nao volta para a Beretta: \"%s\"" % _arma.proxima_arma())
+	_arma.trocar(Travessia.ARMA_DE_COMECO)
+
+	# As oito: a volta inteira, uma vez cada, e de volta a primeira.
+	_ter_so(PackedStringArray(Arma.ORDEM))
+	_arma.trocar(Arma.ORDEM[0])
+	var vistas := {}
+	for _vez in Arma.ORDEM.size():
+		vistas[Travessia.arma] = true
+		_arma.trocar(_arma.proxima_arma())
+	if vistas.size() != Arma.ORDEM.size() or Travessia.arma != Arma.ORDEM[0]:
+		_erro("com as oito, o Q nao deu a volta inteira: passou por %d e parou em \"%s\""
+			% [vistas.size(), Travessia.arma])
+	else:
+		print("  o Q: nada com uma arma so, vai e volta com duas, a volta inteira com as %d" % vistas.size())
+	_arma.trocar(Travessia.ARMA_DE_COMECO)
 
 # --- 5. o tiro chama a horda ------------------------------------------------
 

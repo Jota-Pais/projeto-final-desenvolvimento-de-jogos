@@ -37,6 +37,8 @@ signal zumbi_morreu(zumbi: Node)
 
 ## So para o TAMANHO do corpo, na hora de achar lugar livre para um zumbi.
 const Zumbi := preload("res://rua/zumbi.gd")
+## So para o calibre de cada arma (`_calibres_do_vasculho`).
+const Arma := preload("res://rua/arma.gd")
 ## Muros, cercas e barricadas (21/10/2026): as regras de cada tipo e as pecas
 ## desenhadas; as camadas dizem o que cada uma segura.
 const Barreira := preload("res://rua/barreira.gd")
@@ -74,12 +76,15 @@ const COR_DO_CHAO := Color("6a6152")
 ## vasculho: a pilha que recebe tem que estar ao alcance de quem largou.
 const PERTO_DA_PILHA := 45.0
 
-## Quantos zumbis a noite traz, ao todo, das 19:00 as 05:00. **Proposta.**
+## Quantos zumbis a noite traz, ao todo, das 19:00 as 05:00, **no dia 1** - e
+## quantos a mais no ultimo dia do prazo (`zumbis_da_noite_no_dia`).
+## **Proposta.**
 ##
 ## Em cima do povoamento por perto, a rua mais que dobra ao longo da noite - e e
 ## isso que faz voltar pra casa ser uma travessia em vez de uma caminhada. Nao e
 ## sistema de onda: e o povoamento continuando a acontecer, no ritmo do relogio.
 const ZUMBIS_DA_NOITE := 14
+const ZUMBIS_DA_NOITE_A_MAIS_NO_FIM := 10
 
 ## Dentro do cerco do tutorial, quao longe do jogador o zumbi da noite nasce:
 ## um pouco alem da meia diagonal da tela (1280 x 720 com zoom 2, ~370 px), para
@@ -90,12 +95,20 @@ const LONGE_DA_TELA := 420.0
 ## de quem esta em pe. O motorhome e alto e segura a vista inteira.
 const COBERTURA_BAIXA_NA_RUA := ["carro", "caminhonete", "trator"]
 
-## De quantos em quantos dias o bairro ganha um zumbi a mais. **Proposta.**
+## Quanto a rua enche do primeiro ao ultimo dia do prazo: a fracao dos pontos
+## de zumbi do mapa que ganham um segundo zumbi no ultimo dia. **Proposta.**
 ##
 ## E o "a rua vai ficando mais apocaliptica conforme os dias passam" do High
-## Concept, na parte que muda o jogo e nao so a foto. E calibrado no
-## PRAZO_DA_CURA: se o prazo mudar, este muda junto.
-const UM_ZUMBI_A_MAIS_A_CADA := 2
+## Concept, na parte que muda o jogo e nao so a foto. **Proporcional ao
+## PRAZO_DA_CURA** desde 30/11/2026 (`altura_do_prazo`): o prazo caiu de 30
+## para 10 dias com a campanha guiada, e a regra antiga - um zumbi a mais a
+## cada dois dias, perto de casa primeiro - dava 3 a mais no dia 7, que nao se
+## notava. Agora o dia 2 quase nao muda (+9% dos pontos), o dia 7 tem metade a
+## mais (+53%: "a avenida ta um formigueiro", diz o Antonio) e o ultimo, +80%.
+## **Espalhados pelo mapa inteiro, e nao mais em volta de casa**: a campanha
+## manda o jogador a farmacia, ao hospital, a igreja e ao bar, e e no caminho
+## que a rua tem que apertar.
+const RUA_A_MAIS_NO_FIM := 0.8
 
 ## Tufos de mato a mais por dia. So estetica, e a metade barata da mesma frase:
 ## o terreno vai sendo tomado.
@@ -316,12 +329,12 @@ func _ready() -> void:
 		var transposto: bool = tamanho != (Construcao.MOVEIS[movel["tipo"]]["tamanho"] as Vector2)
 		if _desenho_de(movel["tipo"], transposto) == null:
 			giro = PI / 2.0 if sorteio % 4 < 2 else -PI / 2.0
-		_criar_movel(movel["tipo"], movel["pos"], chave, 0, tamanho, giro, sorteio % 2 == 1)
+		_criar_movel(movel["tipo"], movel["pos"], chave, tamanho, giro, sorteio % 2 == 1)
 
 	# As pedras soltas no chao, que se pegam para arremessar (21/10/2026).
 	for ponto in DetalhesDaRua.PEDRAS_NO_CHAO:
 		var onde := Mapa.ponto_do_png(ponto)
-		_criar_movel("pedras", onde, "pedras@%.0f,%.0f" % [onde.x, onde.y], 0)
+		_criar_movel("pedras", onde, "pedras@%.0f,%.0f" % [onde.x, onde.y])
 	_plantar_arvores()
 	_criar_enfeites()
 	_criar_muros_do_mundo()
@@ -677,17 +690,13 @@ func _povoar(construcao: Dictionary) -> void:
 	var vagas: Array = Construcao.MOVEIS_POR_QUARTO[construcao["tipo"]]
 	var chave_do_predio := _chave_da_construcao(construcao)
 
-	# O documento e um NUMERO (1..6). Cai no **ultimo** quarto, que e o mais
-	# fundo, para o que custa mais chegar pagar mais. **Posicao provisoria**:
-	# onde documento fica nao foi decidido, e isto e so o lugar que existe para
-	# ele nascer.
-	var numero_do_documento: int = construcao.get("documento", 0)
+	# Ate 30/11/2026 seis predios do mapa traziam um `documento` (1..6), que
+	# nascia no movel do quarto mais fundo. Os documentos sairam do jogo: o item
+	# de missao nao nasce aqui - a campanha o poe no movel dela a cada dia
+	# (rua/campanha.gd, `movel.receber`).
 	if construcao.has("mobilia"):
-		_mobiliar(construcao, chave_do_predio, numero_do_documento)
+		_mobiliar(construcao, chave_do_predio)
 		return
-	var quarto_do_documento := -1
-	if numero_do_documento > 0:
-		quarto_do_documento = mini(quartos.size(), vagas.size()) - 1
 
 	for i in quartos.size():
 		if i >= vagas.size():
@@ -696,17 +705,15 @@ func _povoar(construcao: Dictionary) -> void:
 		var tipos: Array = vagas[i]
 		var posicoes := Construcao.posicoes_de_movel(construcao, quarto, tipos)
 		for j in tipos.size():
-			var documento := numero_do_documento if (i == quarto_do_documento and j == 0) else 0
 			var chave := "%s#%d/%d" % [chave_do_predio, i, j]
-			_criar_movel(tipos[j], posicoes[j], chave, documento,
+			_criar_movel(tipos[j], posicoes[j], chave,
 				Construcao.tamanho_do_movel(construcao, tipos[j]),
 				GIRO_POR_PORTA.get(construcao["porta"], 0.0))
 
 ## A mobilia escrita a mao (rua/arquitetura.gd, 21/10/2026): cada movel de
 ## vasculho no lugar dele e virado para o lado que faz sentido, com a pegada do
 ## tamanho do desenho. Os enfeites da mesma lista nascem em _criar_enfeites.
-## O documento vai no movel marcado com "documento".
-func _mobiliar(construcao: Dictionary, chave_do_predio: String, numero_do_documento: int) -> void:
+func _mobiliar(construcao: Dictionary, chave_do_predio: String) -> void:
 	var canto: Vector2 = (construcao["rect"] as Rect2).position
 	var lista: Array = construcao["mobilia"]
 	# A chave conta so os moveis de vasculho: por enfeite na lista (uma
@@ -722,8 +729,7 @@ func _mobiliar(construcao: Dictionary, chave_do_predio: String, numero_do_docume
 		if olhando == "leste" or olhando == "oeste":
 			pegada = Vector2(pegada.y, pegada.x)
 		var pe: Vector2 = canto + (pedido["em"] as Vector2)
-		var documento := numero_do_documento if pedido.get("documento", false) else 0
-		_criar_movel(tipo, pe - Vector2(0.0, pegada.y / 2.0), "%s#m%d" % [chave_do_predio, i], documento,
+		_criar_movel(tipo, pe - Vector2(0.0, pegada.y / 2.0), "%s#m%d" % [chave_do_predio, i],
 			pegada, 0.0, false, olhando)
 
 ## A chave estavel de uma construcao: tipo + a posicao dela, que nao muda a
@@ -749,21 +755,71 @@ func _preparar_povoamento() -> void:
 	_pontos_de_zumbi.assign(Mapa.mundo()["zumbis"])
 	# E os que os dias trouxeram, espalhados pelos mesmos pontos - a rua fica
 	# mais cheia, e nao mais larga.
-	var a_mais := (Travessia.dia - 1) / UM_ZUMBI_A_MAIS_A_CADA
-	if _pontos_de_zumbi.is_empty() or a_mais <= 0:
+	var do_mapa := _pontos_de_zumbi.size()
+	var a_mais := zumbis_a_mais_no_dia(do_mapa, Travessia.dia, Travessia.PRAZO_DA_CURA)
+	if do_mapa == 0 or a_mais <= 0:
 		return
-	# Perto de casa primeiro (30/09/2026): os pontos nascem na ordem dos
-	# predios do tracado, e os primeiros da lista sao os predios grandes do
-	# outro lado do mapa - a escalada existia no numero e nao na rua em volta
-	# de voce, que e onde ela tem que apertar.
-	var perto_de_casa := _pontos_de_zumbi.duplicate()
+	# **Pelo mapa inteiro** (30/11/2026; de 30/09 ate la, perto de casa
+	# primeiro - ver RUA_A_MAIS_NO_FIM). A ordem em que os pontos ganham o
+	# segundo zumbi e sorteada de semente fixa, num gerador a parte: o zumbi a
+	# mais de ontem continua no lugar dele hoje, e o sorteio dos moveis nao
+	# sente.
+	var sorteio := RandomNumberGenerator.new()
+	sorteio.seed = 20261130
+	var ordem: Array[int] = []
+	for i in do_mapa:
+		ordem.append(i)
+	for i in range(do_mapa - 1, 0, -1):
+		var j := sorteio.randi_range(0, i)
+		var troca := ordem[i]
+		ordem[i] = ordem[j]
+		ordem[j] = troca
 	var casa := Mapa.onde_o_jogador_nasce()
-	perto_de_casa.sort_custom(func(a: Vector2, b: Vector2) -> bool:
-		return a.distance_to(casa) < b.distance_to(casa))
-	for i in a_mais:
-		var base: Vector2 = perto_de_casa[i % perto_de_casa.size()]
-		_pontos_de_zumbi.append(base + Vector2(
-			_sorteio.randf_range(-320.0, 320.0), _sorteio.randf_range(-320.0, 320.0)))
+	for k in a_mais:
+		var base: Vector2 = _pontos_de_zumbi[ordem[k % do_mapa]]
+		sorteio.seed = 20261130 + 7919 * (k + 1)
+		var onde := _um_lugar_perto_de(base, casa, sorteio)
+		if onde != Vector2.INF:
+			_pontos_de_zumbi.append(onde)
+
+## Um lugar para o zumbi a mais, a ate 8 m do ponto de zumbi `base`: fora de
+## parede, movel e agua (a lista de obstaculos, que a navegacao tambem le -
+## ela propria so cobre a janela em volta do jogador), dentro do mundo e
+## **nunca perto da porta de casa** (Mapa.SEM_ZUMBI_PERTO_DE_CASA, a regra do
+## Joao de 21/10/2026, que valia para os pontos do mapa e nao para estes).
+## Sem lugar, Vector2.INF: aquele ponto fica sem o segundo zumbi.
+func _um_lugar_perto_de(base: Vector2, casa: Vector2, sorteio: RandomNumberGenerator) -> Vector2:
+	var dentro := Mapa.MUNDO.grow(-200.0)
+	for _tentativa in 8:
+		var onde := base + Vector2(sorteio.randf_range(-320.0, 320.0), sorteio.randf_range(-320.0, 320.0))
+		if not dentro.has_point(onde) or onde.distance_to(casa) < Mapa.SEM_ZUMBI_PERTO_DE_CASA:
+			continue
+		var corpo := Rect2(onde - Vector2(30.0, 30.0), Vector2(60.0, 60.0))
+		var livre := true
+		for obstaculo in _obstaculos:
+			if obstaculo.intersects(corpo):
+				livre = false
+				break
+		if livre:
+			return onde
+	return Vector2.INF
+
+## Em que altura do prazo o dia esta: 0 no dia 1, 1 no ultimo dia (e dali em
+## diante). E o que a escalada da rua e a da noite leem - calibradas no prazo,
+## e nao em dias contados, para mudar junto quando ele mudar.
+static func altura_do_prazo(dia: int, prazo: int) -> float:
+	return clampf(float(dia - 1) / float(maxi(1, prazo - 1)), 0.0, 1.0)
+
+## Quantos zumbis a mais a rua tem no dia `dia`, para um mapa com `pontos`
+## pontos de zumbi (ver RUA_A_MAIS_NO_FIM).
+static func zumbis_a_mais_no_dia(pontos: int, dia: int, prazo: int) -> int:
+	return roundi(float(pontos) * RUA_A_MAIS_NO_FIM * altura_do_prazo(dia, prazo))
+
+## Quantos zumbis a noite do dia `dia` traz: os 14 de sempre no dia 1, 21 no
+## dia 7 e 24 no ultimo de um prazo de 10 (30/11/2026; ate entao a noite era
+## igual todo dia).
+static func zumbis_da_noite_no_dia(dia: int, prazo: int) -> int:
+	return ZUMBIS_DA_NOITE + roundi(altura_do_prazo(dia, prazo) * float(ZUMBIS_DA_NOITE_A_MAIS_NO_FIM))
 
 func _process(_delta: float) -> void:
 	if _jogador == null:
@@ -802,7 +858,8 @@ func _povoar_em_volta() -> void:
 func _a_noite_traz_mais() -> void:
 	if _relogio == null:
 		return
-	var devidos := int(floor(_relogio.noite() * float(ZUMBIS_DA_NOITE)))
+	var devidos := int(floor(_relogio.noite()
+		* float(zumbis_da_noite_no_dia(Travessia.dia, Travessia.PRAZO_DA_CURA))))
 	while _zumbis_da_noite < devidos:
 		_zumbis_da_noite += 1
 		_criar_zumbi(_um_lugar_livre_no_anel())
@@ -894,14 +951,13 @@ func _criar_zumbi(onde: Vector2, indice := -1) -> Node:
 	return zumbi
 
 ## `chave` e a identidade estavel do movel - ela quem decide se ele nasce
-## vazio hoje (`Travessia.moveis_vazios`). `documento` e 0 (nenhum) ou 1..6
-## (qual dos seis placeholders).
+## vazio hoje (`Travessia.moveis_vazios`).
 ##
 ## `tamanho_override` existe para o movel de dentro de uma casa de fachada
 ## leste/oeste, que nasce transposto, e para o veiculo da rua, que vem com o
 ## tamanho e a orientacao que o mapa deu. Deixado em zero, usa o tamanho da
 ## tabela direto.
-func _criar_movel(tipo: String, posicao: Vector2, chave: String, documento := 0,
+func _criar_movel(tipo: String, posicao: Vector2, chave: String,
 		tamanho_override := Vector2.ZERO, giro := 0.0, espelhado := false, olhando := "") -> void:
 	var ficha: Dictionary = Construcao.MOVEIS[tipo]
 	var tamanho: Vector2 = tamanho_override if tamanho_override != Vector2.ZERO else ficha["tamanho"]
@@ -940,22 +996,16 @@ func _criar_movel(tipo: String, posicao: Vector2, chave: String, documento := 0,
 	# O sorteio roda para TODO movel, inclusive os que ja foram vasculhados: e
 	# a mesma semente todo dia, e pular um sorteio embaralharia o conteudo dos
 	# outros.
-	movel.achados = _sortear_achados(documento, tipo)
+	movel.achados = _sortear_achados(tipo)
 	_indice_da_chave[chave] = _chaves_dos_moveis.size()
 	_chaves_dos_moveis.append(chave)
+	# O movel vasculhado ontem nasce vazio, sem excecao. De 25/11 a 30/11/2026
+	# o documento que nao tinha chegado em casa voltava para o movel dele, para
+	# a partida nao ficar sem como ganhar; com os documentos fora do jogo, quem
+	# cuida disso e a campanha: o item de missao que se perdeu ela poe de novo
+	# no lugar (`movel.receber`, que desfaz o vazio) a cada dia em que a missao
+	# repete.
 	movel.nasce_vazio = Travessia.moveis_vazios.has(chave)
-	# O documento que nao chegou em casa volta para o movel de onde saiu
-	# (25/11/2026): sao seis no mapa e a cura pede quatro, entao perder tres
-	# num dia que deu errado (ou largados no chao, que nao passa do dia)
-	# deixava a partida sem como ganhar, e o jogo seguia ate o prazo sem
-	# dizer. O movel continua sem o resto (balas, garrafa): so o documento
-	# volta.
-	if movel.nasce_vazio and documento > 0:
-		var doc: String = Construcao.DOCUMENTOS[documento - 1]
-		if not doc in Travessia.documentos:
-			var so_o_documento: Array[String] = [doc]
-			movel.achados = so_o_documento
-			movel.nasce_vazio = false
 	if movel.nasce_vazio:
 		_moveis_ja_vazios += 1
 
@@ -1082,24 +1132,23 @@ func ceder_pontos_perto(onde: Vector2, raio: float) -> void:
 func _anotar_movel_vazio(_rotulo: String, _achados: Array[String], chave: String) -> void:
 	Travessia.moveis_vazios[chave] = true
 
-## O que sai do movel: o documento, onde o mapa declarou um, e **balas** -
-## zero, uma ou duas caixinhas (30/09/2026: era loot sorteado de uma tabela por
-## tipo de movel; o Joao tirou o loot generico do jogo). `documento` e 0
-## (nenhum) ou o NUMERO (1..6) do placeholder.
+## O que sai do movel: **balas** - zero, uma ou duas caixinhas (30/09/2026: era
+## loot sorteado de uma tabela por tipo de movel; o Joao tirou o loot generico
+## do jogo) -, garrafa e pedra. O item de missao nao sai daqui: a campanha o
+## poe no movel (os seis documentos, que saiam, sairam do jogo em 30/11/2026).
 ##
 ## Movel vazio existe de proposito: se todo movel desse algo, vasculhar
 ## deixaria de ser aposta. A mesma semente todo dia, entao o mesmo movel rende
 ## o mesmo sempre.
-func _sortear_achados(documento: int, tipo := "") -> Array[String]:
+func _sortear_achados(tipo := "") -> Array[String]:
 	var achados: Array[String] = []
 	_moveis_gerados += 1
-	if documento > 0:
-		achados.append(Construcao.DOCUMENTOS[documento - 1])
 	# O que rende depende do movel (21/10/2026, Construcao.RENDE): nem todo
 	# vasculho da bala. Cada caixinha e de um calibre sorteado, com peso igual
-	# (05/10/2026: municao por calibre; raridade e decisao de mesa).
+	# entre os das armas que ele tem (05/10/2026: municao por calibre; raridade
+	# e decisao de mesa).
 	var rende: Dictionary = Construcao.RENDE.get(tipo, Construcao.RENDE_PADRAO)
-	var calibres: Array = Construcao.MUNICOES.keys()
+	var calibres := _calibres_do_vasculho()
 	var caixinhas := 0
 	if _sorteio.randf() < float(rende.get("balas", 0.0)):
 		caixinhas = 1 + int(rende.get("balas_a_mais", 0))
@@ -1111,6 +1160,25 @@ func _sortear_achados(documento: int, tipo := "") -> Array[String]:
 	for _vez in int(rende.get("pedras", 0)):
 		achados.append("pedra")
 	return achados
+
+## Os calibres de que a caixinha do vasculho pode ser: **os das armas que ele
+## tem** (`Travessia.armas`), na ordem de Construcao.MUNICOES. **Proposta de
+## 30/11/2026**, junto com "arma se ganha em missao": enquanto o `Q` passava
+## pelas oito armas, todo calibre servia; com a Beretta so (e a Doze, que a
+## campanha da), cinco de cada seis caixinhas seriam de arma que nao existe no
+## jogo. O sorteio do calibre e um gerador a parte, entao quantas caixinhas
+## cada movel rende nao muda - so de que calibre elas sao. Para voltar aos
+## seis, e devolver `Construcao.MUNICOES.keys()` aqui.
+func _calibres_do_vasculho() -> Array:
+	var calibres: Array = []
+	for calibre in Construcao.MUNICOES:
+		for arma in Travessia.armas:
+			if Arma.ARMAS.has(arma) and Arma.ARMAS[arma]["municao"] == calibre:
+				calibres.append(calibre)
+				break
+	if calibres.is_empty():
+		calibres.append(Travessia.CALIBRE_DE_COMECO)
+	return calibres
 
 
 ## Arvores solidas, sorteadas **so dentro dos poligonos de mata** do mapa.
