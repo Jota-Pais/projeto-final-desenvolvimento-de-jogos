@@ -297,14 +297,23 @@ func _soar(direcao: Vector2, correndo: bool) -> void:
 ## zumbi ele fica parado olhando para onde olhava, em vez de "andar" para tras.
 ## Correr e o mesmo andar mais rapido (decidido 30/09; animacao de corrida so
 ## com assinatura).
+##
+## **Mirar (01/12/2026).** O Joao, jogando: a arma "so ta grudada na mao dele
+## sem nenhuma fisica ou logica". A arma agora tem postura (rua/arma.gd):
+## baixa enquanto ele so anda, erguida e seguindo o mouse enquanto ele mira. E
+## **o botao direito segurado e mirar**, como em Project Zomboid: ele vira
+## para o mouse e ergue a arma sem atirar. O tiro continua erguendo sozinho,
+## por SEGUNDOS_DE_MIRA. Mirar nao muda regra nenhuma (nem a velocidade): e
+## so o que se ve. **Proposta** - o botao direito nao tinha uso.
 func _animar(direcao: Vector2, velocidade: float, delta: float) -> void:
-	var com_a_arma := Input.is_action_pressed("atirar") and Travessia.armado and Travessia.na_mao == "arma"
+	var com_a_arma := Travessia.armado and Travessia.na_mao == "arma" \
+		and (Input.is_action_pressed("atirar") or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	if (com_a_arma or (_mao != null and _mao.mirando())) and not TelaDaMochila.aberta and not no_roteiro:
 		_mirando = SEGUNDOS_DE_MIRA
 	else:
 		_mirando = maxf(0.0, _mirando - delta)
 	if _mirando > 0.0:
-		var para_o_mouse := get_global_mouse_position() - global_position
+		var para_o_mouse := _arma.onde_mira() - global_position
 		if para_o_mouse.length() > 1.0:
 			_olhando = para_o_mouse.normalized()
 	elif direcao != Vector2.ZERO:
@@ -321,11 +330,14 @@ func _animar(direcao: Vector2, velocidade: float, delta: float) -> void:
 		_boneco.mostrar(acao, _olhando, velocidade / VELOCIDADE)
 	_segurar_a_arma()
 
-## A arma na mao aponta para onde ele olha. Olhando para longe da camera
-## (norte), ela fica atras do corpo: o no da arma passa para antes do boneco
-## na arvore, que e a ordem de desenho. Sempre na mao - nao existe guardar a
-## arma (ver _animar).
+## A arma na mao: baixa, aponta para onde ele olha; mirando (ver _animar), a
+## arma se ergue e segue o mouse - a postura e o angulo sao dela (rua/arma.gd),
+## daqui so sai para onde ele olha e se esta mirando. Olhando para longe da
+## camera (norte), ela fica atras do corpo: o no da arma passa para antes do
+## boneco na arvore, que e a ordem de desenho, e os bracos que a seguram vao
+## junto. Sempre na mao - nao existe guardar a arma.
 func _segurar_a_arma() -> void:
+	_arma.erguer = _mirando > 0.0 and not TelaDaMochila.aberta
 	_arma.apontar(_olhando)
 	var atras := _olhando.y < OLHANDO_PARA_LONGE
 	var esta_atras := _arma.get_index() < _boneco.get_index()
