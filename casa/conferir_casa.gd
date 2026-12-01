@@ -45,6 +45,7 @@ extends Node
 
 const Comodos := preload("res://casa/comodos.gd")
 const Ela := preload("res://casa/ela.gd")
+const Desenho := preload("res://casa/desenho.gd")
 const Falas := preload("res://casa/falas_da_casa.gd")
 const CENA_DA_CASA := preload("res://casa/casa.tscn")
 
@@ -785,21 +786,89 @@ func _o_estagio_dela() -> void:
 		if vistos.has(texto):
 			_erro("dois degraus dela com o mesmo texto: %s" % texto)
 		vistos[texto] = true
+	_o_desenho_dela()
 	var quantos := PackedStringArray()
 	for e in Ela.ESTAGIOS:
 		quantos.append(str(dias_por_estagio.get(e, 0)))
 	print("  estagio 0 no dia 1, %d no dia %d; o ultimo comeca no dia %d; dias em cada estagio: %s" % [
 		ultimo, prazo, comeco_do_ultimo, ", ".join(quantos)])
 
+## A folha dela (design/desenhar_ela.js): uma linha por degrau, todos os
+## quadros que a animacao pede, e os pulsos de cada um, que e de onde saem
+## as correntes. E a animacao: em qualquer instante o quadro existe, ela
+## comeca olhando para fora e acaba olhando para quem entrou, e em todo
+## degrau respira, pisca e puxa.
+func _o_desenho_dela() -> void:
+	if not ResourceLoader.exists(Desenho.FOLHA_DELA) or not FileAccess.file_exists(Desenho.DADOS_DELA):
+		_erro("falta a folha dela (%s e %s): rodar design/desenhar_ela.js e importar" % [Desenho.FOLHA_DELA, Desenho.DADOS_DELA])
+		return
+	var dados = JSON.parse_string(FileAccess.get_file_as_string(Desenho.DADOS_DELA))
+	if not dados is Dictionary:
+		_erro("%s nao se le" % Desenho.DADOS_DELA)
+		return
+	var quadros := int(dados["quadros"])
+	if int(dados["degraus"]) != Ela.ESTAGIOS or (dados["pulsos"] as Array).size() != Ela.ESTAGIOS:
+		_erro("a folha dela tem %d degraus e ela tem %d" % [int(dados["degraus"]), Ela.ESTAGIOS])
+		return
+	var folha: Texture2D = load(Desenho.FOLHA_DELA)
+	var esperado := Vector2i(int(dados["largura"]) * quadros, int(dados["altura"]) * Ela.ESTAGIOS)
+	if Vector2i(folha.get_size()) != esperado:
+		_erro("a folha dela tem %s e os dados dizem %s" % [folha.get_size(), esperado])
+	for tabela in [Desenho.FOLEGO, Desenho.DEMORA_A_OLHAR, Desenho.PUXA_A_CADA, Desenho.PUXA_POR, Desenho.PISCA_A_CADA, Desenho.TREMOR]:
+		if (tabela as Array).size() != Ela.ESTAGIOS:
+			_erro("uma tabela da animacao dela tem %d entradas para %d degraus" % [(tabela as Array).size(), Ela.ESTAGIOS])
+			return
+	var imagem := folha.get_image()
+	for e in Ela.ESTAGIOS:
+		if (dados["pulsos"][e] as Array).size() != quadros:
+			_erro("o degrau %d tem pulsos para %d quadros de %d" % [e, (dados["pulsos"][e] as Array).size(), quadros])
+			continue
+		if Desenho.quadro_dela(e, 0.0) > 1:
+			_erro("no degrau %d ela nao comeca olhando para fora" % e)
+		var vistos := {}
+		for passo in 4000:
+			var quadro := Desenho.quadro_dela(e, passo * 0.05)
+			if quadro < 0 or quadro >= quadros:
+				_erro("no degrau %d, aos %.2f s, a animacao pede o quadro %d de %d" % [e, passo * 0.05, quadro, quadros])
+				break
+			vistos[quadro] = true
+		for quadro in quadros:
+			if not vistos.has(quadro):
+				_erro("no degrau %d a animacao nunca mostra o quadro %d" % [e, quadro])
+			# Nenhum quadro vazio na folha.
+			var regiao := imagem.get_region(Rect2i(quadro * int(dados["largura"]), e * int(dados["altura"]), int(dados["largura"]), int(dados["altura"])))
+			if regiao.is_invisible():
+				_erro("o quadro %d do degrau %d esta vazio na folha" % [quadro, e])
+	# Os degraus sao diferentes na folha: o quadro parado de um nao e o do outro.
+	var parados := {}
+	for e in Ela.ESTAGIOS:
+		var parado := imagem.get_region(Rect2i(3 * int(dados["largura"]), e * int(dados["altura"]), int(dados["largura"]), int(dados["altura"])))
+		var marca := parado.get_data().hex_encode().md5_text()
+		if parados.has(marca):
+			_erro("os degraus %d e %d dela tem o mesmo desenho" % [parados[marca], e])
+		parados[marca] = e
+	print("  a folha dela: %d degraus x %d quadros de %d x %d; em todo degrau ela vira, respira, pisca e puxa" % [
+		Ela.ESTAGIOS, quadros, int(dados["largura"]), int(dados["altura"])])
+
 func _toda_tela_tem_foto() -> void:
 	print("\n9. toda tela tem foto")
 	var tamanho := Vector2i(Comodos.TELA * 4.0)
+	var fotos := 0
+	var do_quarto := {}
 	for comodo in Comodos.COMODOS:
-		var arte := "res://casa/arte/%s.png" % comodo
-		if not ResourceLoader.exists(arte):
-			_erro("%s nao tem foto (%s)" % [comodo, arte])
-			continue
-		var foto: Texture2D = load(arte)
-		if Vector2i(foto.get_size()) != tamanho:
-			_erro("%s tem %s, e a tela e %s" % [arte, foto.get_size(), tamanho])
-	print("  %d comodos" % Comodos.COMODOS.size())
+		# O quarto tem uma foto por degrau dela (01/12/2026), e todas diferentes.
+		for degrau in (Ela.ESTAGIOS if comodo == "quarto" else 1):
+			var arte: String = Desenho.foto_de(comodo, degrau)
+			if not ResourceLoader.exists(arte):
+				_erro("%s nao tem foto (%s)" % [comodo, arte])
+				continue
+			var foto: Texture2D = load(arte)
+			fotos += 1
+			if Vector2i(foto.get_size()) != tamanho:
+				_erro("%s tem %s, e a tela e %s" % [arte, foto.get_size(), tamanho])
+			if comodo == "quarto":
+				var marca := foto.get_image().get_data().hex_encode().md5_text()
+				if do_quarto.has(marca):
+					_erro("o quarto dos degraus %d e %d e a mesma foto" % [do_quarto[marca], degrau])
+				do_quarto[marca] = degrau
+	print("  %d fotos para %d comodos (o quarto tem %d)" % [fotos, Comodos.COMODOS.size(), Ela.ESTAGIOS])

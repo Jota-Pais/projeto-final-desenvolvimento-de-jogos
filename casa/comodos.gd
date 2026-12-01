@@ -73,12 +73,17 @@ const INGREDIENTES_NA_BANCADA := {
 ## O que o codigo desenha em pixel (ela) usa este bloco, para casar com a foto.
 const BLOCO_DA_FOTO := 320.0 / 207.0
 ## Ela, no quarto: o meio da base do desenho dela (ajoelhada na cama). O
-## desenho tem 36 x 52 blocos (desenho.gd), e o clique (`ponto "ela"`) e o
-## retangulo dele.
-const PES_DELA := Vector2(150, 128)
-## Onde as correntes da foto (geradas no PixelLab) chegam na cama:
-## o desenho liga as maos dela a estas duas pontas.
-const PONTAS_DAS_CORRENTES := [Vector2(131, 113), Vector2(170, 113)]
+## desenho e a folha de design/desenhar_ela.js, 88 x 128 pixels de meio bloco
+## (68 x 99 unidades), e o clique (`ponto "ela"`) e a silhueta dele.
+## **Mudou de lugar em 01/12/2026** (era 150, 128): ficou no meio das duas
+## correntes da parede, que e de onde saem as dela.
+const PES_DELA := Vector2(134, 128)
+## Onde as duas correntes da parede acabam, no pe do painel (as da foto,
+## geradas no PixelLab, que design/sujar_quarto.js leva para todos os degraus
+## do quarto): o desenho liga cada pulso dela a uma destas pontas. Sao os
+## mesmos pontos que design/desenhar_ela.js usa (PAREDE) para saber para onde
+## os bracos vao quando ela puxa.
+const PONTAS_NA_PAREDE := [Vector2(107.7, 79.2), Vector2(159.5, 80.8)]
 
 const COMODOS := {
 	"entrada": {
@@ -138,8 +143,8 @@ const COMODOS := {
 	"quarto": {
 		"nome": "quarto",
 		"pontos": [
-			# = o desenho dela: 36 x 52 blocos com a base no meio em PES_DELA.
-			{ "id": "ela", "nome": "ela", "rect": Rect2(122, 48, 56, 80) },
+			# = o quadro do desenho dela, com a base no meio em PES_DELA.
+			{ "id": "ela", "nome": "ela", "rect": Rect2(100, 29, 68, 99) },
 			{ "id": "ir_corredor", "nome": "voltar para o corredor", "rect": VOLTAR, "vai": "corredor" },
 		],
 	},

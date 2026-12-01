@@ -1,12 +1,28 @@
-// Suja o quarto dela - a segunda camada do quarto macabro (16/10/2026). A
-// primeira camada e o gerador: a foto da
-// equipe reduzida a grade real (207 x 156, blocos de ~7 px), as correntes e a
-// cama destruida do PixelLab coladas por cima so onde mudou. O resultado dela
-// e casa-equipe/quarto_colado.png; este script escurece, poe mofo, manchas,
-// respingos com escorrido, arranhoes e marcas de mao, e amplia de volta bloco
-// a bloco com as mesmas fronteiras da foto original -> casa-equipe/
-// quarto_macabro.png (1448 x 1086), que o casa_fotos.js corta para o jogo.
-// Semente fixa: rodar de novo da o mesmo quarto. Sem dependencia.
+// O quarto dela, um por degrau da transformacao (01/12/2026). Joao, jogando:
+// "faz ela ir piorando com o tempo, com no comeco o quarto limpo e ela ainda
+// bem". Ate entao havia um quarto so, o macabro, do primeiro ao ultimo dia.
+//
+// Sao 6 degraus (casa/ela.gd, ESTAGIOS), do limpo ao destruido:
+//
+//   0  a foto da equipe, com a cama feita, mais clara, sem a mancha de sangue
+//      que ela tem na colcha - e com as correntes na parede;
+//   1  a mesma foto como a equipe fez (a mancha na colcha), um pouco mais
+//      escura;
+//   2  a foto ainda de cama feita, com os primeiros arranhoes no painel, o
+//      crucifixo e as primeiras manchas;
+//   3  a cama destruida (casa-equipe/quarto_colado.png: a foto com a cama e as
+//      correntes do PixelLab coladas, de 16/10/2026), com mofo comecando;
+//   4  mais sangue, mais arranhao, a primeira marca de mao;
+//   5  o quarto macabro inteiro, que ate 01/12/2026 era o unico.
+//
+// Tudo na grade real da foto (207 x 156, blocos de ~7 px): escurece, poe
+// mofo, manchas, respingos com escorrido, arranhoes e marcas de mao - cada
+// coisa a partir do seu degrau - e amplia de volta bloco a bloco com as
+// fronteiras da foto original, ja cortando em 16:9 para a tela da casa
+// (casa/arte/quarto_<degrau>.png, 1280 x 720; o corte e o do casa_fotos.js).
+// As correntes da parede dos degraus 0 a 2 sao as da foto colada, trazidas
+// para a foto de cama feita. Semente fixa por degrau: rodar de novo da os
+// mesmos quartos. Sem dependencia.
 //
 // Uso: node design/sujar_quarto.js
 const fs = require('fs');
@@ -14,9 +30,13 @@ const path = require('path');
 const zlib = require('zlib');
 
 const PASTA = path.join(__dirname, 'casa-equipe');
-const ENTRADA = path.join(PASTA, 'quarto_colado.png');
-const FRONTEIRAS = path.join(PASTA, 'pixel', 'quarto_sujo.png');
-const SAIDA = path.join(PASTA, 'quarto_macabro.png');
+const FOTO = path.join(PASTA, 'pixel', 'quarto_sujo.png');
+const COLADA = path.join(PASTA, 'quarto_colado.png');
+const SAIDA = path.join(__dirname, '..', 'casa', 'arte');
+const DEGRAUS = 6;
+// O corte em 16:9, como em casa_fotos.js: a tela tem 320 unidades de largura
+// e mostra 180 de altura a partir de CORTE.
+const LARGURA = 1280, ALTURA = 720, TELA_LARGURA = 320, CORTE = 26;
 
 function lerPng(arquivo) {
   const b = fs.readFileSync(arquivo); let p = 8, w, h, ct, idat = [];
@@ -57,104 +77,184 @@ function fronteiras(im) {
   return { bx: bordas(col, h, w), by: bordas(lin, w, h) };
 }
 
-const im = lerPng(ENTRADA); const W = im.w, H = im.h, px = Buffer.from(im.px);
-let s = 16100;
-const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const entre = (a, b) => a + rnd() * (b - a);
-const hash = (x, y, k) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(k, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const suave = (t) => t * t * (3 - 2 * t);
-function ruido(x, y, k) { const x0 = Math.floor(x), y0 = Math.floor(y), fx = suave(x - x0), fy = suave(y - y0);
-  const a = hash(x0, y0, k), b = hash(x0 + 1, y0, k), c = hash(x0, y0 + 1, k), d = hash(x0 + 1, y0 + 1, k);
-  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; }
-const fbm = (x, y, k) => 0.55 * ruido(x / 9, y / 9, k) + 0.3 * ruido(x / 4, y / 4, k + 1) + 0.15 * ruido(x / 2, y / 2, k + 2);
-const pega = (x, y) => { const o = (y * W + x) * 4; return [px[o], px[o + 1], px[o + 2]]; };
-const poe = (x, y, c, a = 1) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const o = (y * W + x) * 4;
-  for (let i = 0; i < 3; i++) px[o + i] = Math.max(0, Math.min(255, Math.round(px[o + i] * (1 - a) + c[i] * a))); };
-const lum = (x, y) => { const [r, g, b] = pega(x, y); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
-const dentro = (x, y, r) => x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3];
+const foto = lerPng(FOTO);
+const { bx, by } = fronteiras(foto);
+const W = bx.length - 1, H = by.length - 1;
+const colada = lerPng(COLADA);
+if (colada.w !== W || colada.h !== H) throw new Error(`a grade da foto (${W} x ${H}) nao bate com a colada (${colada.w} x ${colada.h})`);
+
+// A foto da equipe na grade: um pixel por bloco.
+const original = Buffer.alloc(W * H * 4);
+for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+  const sx = (bx[i] + bx[i + 1]) >> 1, sy = (by[j] + by[j + 1]) >> 1;
+  foto.px.copy(original, (j * W + i) * 4, (sy * foto.w + sx) * 4, (sy * foto.w + sx) * 4 + 4);
+}
 
 // As superficies, na grade. Retangulos a mao sobre a foto.
 const PAREDE_DIR = [112, 0, 50, 104];  // parede branca entre o painel e a janela
 const PAREDE_ESQ = [0, 0, 44, 86];     // parede da esquerda
 const JANELA = [162, 18, 45, 62];
+const CAMA = [52, 66, 126, 90];        // a cama feita da foto da equipe
+const CRUCIFIXO = [74, 14, 14, 22];
+// As correntes da colada ficam no painel, acima da cama: e ate esta linha que
+// elas vem para a foto de cama feita.
+const PE_DAS_CORRENTES = 69;
 const SANGUE = [[70, 20, 16], [56, 15, 12], [84, 28, 19], [46, 17, 13]];
 const MOFO = [[44, 42, 34], [32, 31, 26], [54, 50, 40]];
+const dentro = (x, y, r) => x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3];
 
-// 1. Escurecer e tirar cor. O filtro da casa escurece de novo no jogo, entao
-// aqui e pouco: 14 % no meio, 30 % nos cantos, 25 % menos cor.
-for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [r, g, b] = pega(x, y); const l = 0.299 * r + 0.587 * g + 0.114 * b;
-  const v = 0.86 - 0.16 * Math.min(1, Math.hypot((x - W / 2) / (W / 2), (y - H * 0.55) / (H * 0.6)) ** 2);
-  const o = (y * W + x) * 4; px[o] = (l + (r - l) * 0.75) * v; px[o + 1] = (l + (g - l) * 0.75) * v; px[o + 2] = (l + (b - l) * 0.75) * v; }
+// A luz de cada degrau: quanto clareia ou escurece no meio, quanto os cantos
+// fecham e quanta cor sobra. O 5 e a conta do quarto macabro de 16/10/2026.
+const MEIO = [1.3, 1.14, 1.02, 0.96, 0.9, 0.86];
+const CANTOS = [0.06, 0.08, 0.1, 0.12, 0.14, 0.16];
+const COR = [1.0, 0.95, 0.9, 0.85, 0.8, 0.75];
 
-// 2. Mofo: desce do teto e sobe dos cantos, so nas paredes claras.
-for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-  const dir = dentro(x, y, PAREDE_DIR), esq = dentro(x, y, PAREDE_ESQ);
-  if (!(dir || esq) || dentro(x, y, JANELA)) continue;
-  const perto = Math.max(1 - y / 34, dir ? 1 - Math.abs(x - 161) / 12 : 0, esq ? 1 - x / 14 : 0, esq ? 1 - Math.abs(x - 43) / 8 : 0);
-  const n = fbm(x, y, 10) + perto * 0.45 - 0.66;
-  if (n > 0) poe(x, y, MOFO[Math.floor(ruido(x / 3, y / 3, 13) * 2.99)], Math.min(0.6, n * 2.2)); }
+function quarto(s) {
+  const px = Buffer.from(s <= 2 ? original : colada.px);
+  let semente = 16100 + s * 977;
+  const rnd = () => { semente = (semente + 0x6D2B79F5) >>> 0; let t = semente; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const entre = (a, b) => a + rnd() * (b - a);
+  const hash = (x, y, k) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(k, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const suave = (t) => t * t * (3 - 2 * t);
+  const ruido = (x, y, k) => { const x0 = Math.floor(x), y0 = Math.floor(y), fx = suave(x - x0), fy = suave(y - y0);
+    const a = hash(x0, y0, k), b = hash(x0 + 1, y0, k), c = hash(x0, y0 + 1, k), d = hash(x0 + 1, y0 + 1, k);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
+  const fbm = (x, y, k) => 0.55 * ruido(x / 9, y / 9, k) + 0.3 * ruido(x / 4, y / 4, k + 1) + 0.15 * ruido(x / 2, y / 2, k + 2);
+  const pega = (x, y) => { const o = (y * W + x) * 4; return [px[o], px[o + 1], px[o + 2]]; };
+  const poe = (x, y, c, a = 1) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const o = (y * W + x) * 4;
+    for (let i = 0; i < 3; i++) px[o + i] = Math.max(0, Math.min(255, Math.round(px[o + i] * (1 - a) + c[i] * a))); };
+  const lum = (x, y) => { const [r, g, b] = pega(x, y); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+  // Quanto de uma coisa que comeca no degrau `de` ja apareceu: 0 antes dele,
+  // crescendo ate 1 no ultimo.
+  const quanto = (de) => s < de ? 0 : (s - de + 1) / (DEGRAUS - de);
 
-// 3. Manchas grandes: sangue velho na cama e no chao, infiltracao no teto.
-function mancha(cx, cy, rx, ry, cor, forca, k) {
-  for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-    const d = Math.hypot((x - cx) / rx, (y - cy) / ry); const n = d - fbm(x, y, k) * 0.9;
-    if (n < 0.35) poe(x, y, cor, forca * Math.min(1, (0.35 - n) * 3)); } }
-mancha(112, 104, 22, 9, SANGUE[1], 0.7, 20);
-mancha(84, 118, 12, 6, SANGUE[3], 0.65, 21);
-mancha(134, 126, 20, 6, SANGUE[3], 0.5, 22);
-mancha(70, 140, 18, 5, [40, 26, 18], 0.55, 23);
-mancha(150, 5, 30, 7, [56, 48, 32], 0.55, 24);
-mancha(18, 4, 22, 6, [56, 48, 32], 0.5, 25);
-mancha(186, 120, 16, 8, [30, 22, 16], 0.5, 26);
+  if (s <= 2) {
+    // As correntes (e, do degrau 2 em diante, o crucifixo) vem da colada: so
+    // o que mudou no painel, acima da cama.
+    for (let y = 0; y < PE_DAS_CORRENTES; y++) for (let x = 50; x < 112; x++) {
+      const o = (y * W + x) * 4;
+      const d = Math.abs(original[o] - colada.px[o]) + Math.abs(original[o + 1] - colada.px[o + 1]) + Math.abs(original[o + 2] - colada.px[o + 2]);
+      if (d <= 24 || (dentro(x, y, CRUCIFIXO) && s < 2)) continue;
+      colada.px.copy(px, o, o, o + 3);
+    }
+  }
+  if (s === 0) {
+    // A cama limpa: o que e vermelho na colcha vira colcha, no tom dos
+    // vizinhos que nao sao sangue.
+    const vermelho = (x, y) => { const [r, g, b] = [original[(y * W + x) * 4], original[(y * W + x) * 4 + 1], original[(y * W + x) * 4 + 2]]; return r > 34 && r > g * 1.45 && r > b * 1.7; };
+    for (let y = CAMA[1]; y < CAMA[1] + CAMA[3] && y < H; y++) for (let x = CAMA[0]; x < CAMA[0] + CAMA[2]; x++) {
+      if (!vermelho(x, y)) continue;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -6; dx <= 6; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H || vermelho(xx, yy)) continue;
+        const o = (yy * W + xx) * 4; r += original[o]; g += original[o + 1]; b += original[o + 2]; n++;
+      }
+      if (n === 0) continue;
+      const t = 0.9 + 0.2 * hash(x, y, 3);
+      const o = (y * W + x) * 4; px[o] = Math.min(255, r / n * t); px[o + 1] = Math.min(255, g / n * t); px[o + 2] = Math.min(255, b / n * t);
+    }
+  }
 
-// 4. Respingos com escorrido.
-function respingo(cx, cy, n, raio, escorre) {
-  for (let i = 0; i < n; i++) { const a = entre(0, Math.PI * 2), r = raio * Math.sqrt(rnd()); const x = Math.round(cx + Math.cos(a) * r * 1.4), y = Math.round(cy + Math.sin(a) * r);
-    poe(x, y, SANGUE[i % 4], entre(0.5, 0.9));
-    if (escorre && rnd() < 0.3 && lum(x, y) > 0.16) { const L = Math.floor(entre(2, 8)); for (let k = 1; k <= L; k++) poe(x, y + k, SANGUE[1], 0.8 - k * 0.08); } } }
-respingo(130, 44, 22, 7, true);
-respingo(148, 28, 12, 5, true);
-respingo(88, 46, 14, 8, false);
-respingo(24, 54, 14, 6, true);
-respingo(104, 142, 18, 9, false);
+  // 1. A luz: clareia ou escurece, fecha os cantos e tira cor.
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [r, g, b] = pega(x, y); const l = 0.299 * r + 0.587 * g + 0.114 * b;
+    const v = MEIO[s] - CANTOS[s] * Math.min(1, Math.hypot((x - W / 2) / (W / 2), (y - H * 0.55) / (H * 0.6)) ** 2);
+    const o = (y * W + x) * 4;
+    px[o] = Math.min(255, (l + (r - l) * COR[s]) * v); px[o + 1] = Math.min(255, (l + (g - l) * COR[s]) * v); px[o + 2] = Math.min(255, (l + (b - l) * COR[s]) * v); }
 
-// 5. Arranhoes de unha: tres ou quatro riscos de 1 px, a 3 px um do outro,
-// levemente curvos. Na parede clara, escuros (reboco arrancado); no painel
-// escuro, claros com sombra do lado (a madeira por baixo).
-function arranhao(x0, y0, comp, incl, n, claro) {
-  for (let j = 0; j < n; j++) { const L = comp - Math.floor(entre(0, 4)), y1 = y0 + j * 0.6 + entre(-1, 1);
-    for (let k = 0; k < L; k++) { const t = k / L, x = x0 + j * 3 + incl * k + 1.2 * Math.sin(t * Math.PI), y = y1 + k, a = 0.55 * (1 - 0.6 * Math.abs(t - 0.4));
-      if (claro) { poe(x, y, [112, 92, 72], a); poe(x + 1, y, [14, 10, 8], a * 0.6); } else poe(x, y, [30, 24, 18], a + 0.1); } } }
-// no painel, fora das duas correntes (x ~60-85 e ~100-110) e do crucifixo (x 78-84, y 18-38)
-arranhao(46, 18, 18, 0.15, 3, true);
-arranhao(87, 42, 14, -0.1, 3, true);
-arranhao(116, 60, 14, 0.2, 4, false);
-arranhao(8, 34, 12, 0.3, 3, false);
+  // 2. Mofo: desce do teto e sobe dos cantos, so nas paredes claras.
+  const mofo = quanto(3);
+  if (mofo > 0) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const dir = dentro(x, y, PAREDE_DIR), esq = dentro(x, y, PAREDE_ESQ);
+    if (!(dir || esq) || dentro(x, y, JANELA)) continue;
+    const perto = Math.max(1 - y / 34, dir ? 1 - Math.abs(x - 161) / 12 : 0, esq ? 1 - x / 14 : 0, esq ? 1 - Math.abs(x - 43) / 8 : 0);
+    const n = fbm(x, y, 10) + perto * 0.45 - 0.66 - (1 - mofo) * 0.16;
+    if (n > 0) poe(x, y, MOFO[Math.floor(ruido(x / 3, y / 3, 13) * 2.99)], Math.min(0.6, n * 2.2)); }
 
-// 6. Marcas de mao, do tamanho de uma mao naquela parede (~8 x 10 da grade),
-// com falhas, e algumas arrastadas para baixo.
-const MAO = [
-  '.#.#....',
-  '.#.#.#..',
-  '##.#.#.#',
-  '##.#.#.#',
-  '######.#',
-  '########',
-  '.#######',
-  '.######.',
-  '..#####.',
-  '..####..'];
-function mao(x0, y0, arrasta, espelho, forca) {
-  for (let j = 0; j < MAO.length; j++) for (let i = 0; i < 8; i++) { if (MAO[j][espelho ? 7 - i : i] !== '#' || rnd() < 0.18) continue;
-    poe(x0 + i, y0 + j, SANGUE[rnd() < 0.7 ? 0 : 2], forca * entre(0.75, 1)); }
-  for (let k = 1; k <= arrasta; k++) for (let i = 2; i < 7; i++) if (rnd() > 0.25 + k / (arrasta * 2)) poe(x0 + i, y0 + 9 + k, SANGUE[1], forca * (0.8 - k / (arrasta + 3))); }
-mao(118, 18, 0, false, 0.8); mao(132, 30, 10, true, 0.75); mao(148, 46, 6, false, 0.7); mao(22, 44, 5, true, 0.7);
+  // 3. Manchas grandes: sangue velho na cama e no chao, infiltracao no teto.
+  function mancha(de, cx, cy, rx, ry, cor, forca, k) {
+    const q = quanto(de); if (q <= 0) return;
+    rx *= 0.6 + 0.4 * q; ry *= 0.6 + 0.4 * q; forca *= 0.6 + 0.4 * q;
+    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+      const d = Math.hypot((x - cx) / rx, (y - cy) / ry); const n = d - fbm(x, y, k) * 0.9;
+      if (n < 0.35) poe(x, y, cor, forca * Math.min(1, (0.35 - n) * 3)); } }
+  mancha(3, 112, 104, 22, 9, SANGUE[1], 0.7, 20);
+  mancha(4, 84, 118, 12, 6, SANGUE[3], 0.65, 21);
+  mancha(4, 134, 126, 20, 6, SANGUE[3], 0.5, 22);
+  mancha(2, 70, 140, 18, 5, [40, 26, 18], 0.55, 23);
+  mancha(2, 150, 5, 30, 7, [56, 48, 32], 0.55, 24);
+  mancha(3, 18, 4, 22, 6, [56, 48, 32], 0.5, 25);
+  mancha(4, 186, 120, 16, 8, [30, 22, 16], 0.5, 26);
 
-// De volta ao tamanho da foto, bloco a bloco.
-const { bx, by } = fronteiras(lerPng(FRONTEIRAS));
-if (bx.length - 1 !== W || by.length - 1 !== H) throw new Error(`a grade da foto (${bx.length - 1} x ${by.length - 1}) nao bate com ${W} x ${H}`);
-const LW = bx[bx.length - 1], LH = by[by.length - 1], grande = Buffer.alloc(LW * LH * 4);
-for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = (j * W + i) * 4;
-  for (let y = by[j]; y < by[j + 1]; y++) for (let x = bx[i]; x < bx[i + 1]; x++) px.copy(grande, (y * LW + x) * 4, o, o + 4); }
-gravarPng(SAIDA, LW, LH, grande);
-console.log(`casa-equipe/quarto_macabro.png ${LW} x ${LH}`);
+  // 4. Respingos com escorrido.
+  function respingo(de, cx, cy, n, raio, escorre) {
+    const q = quanto(de); if (q <= 0) return;
+    n = Math.round(n * (0.5 + 0.5 * q));
+    for (let i = 0; i < n; i++) { const a = entre(0, Math.PI * 2), r = raio * Math.sqrt(rnd()); const x = Math.round(cx + Math.cos(a) * r * 1.4), y = Math.round(cy + Math.sin(a) * r);
+      poe(x, y, SANGUE[i % 4], entre(0.5, 0.9));
+      if (escorre && rnd() < 0.3 && lum(x, y) > 0.16) { const L = Math.floor(entre(2, 8)); for (let k = 1; k <= L; k++) poe(x, y + k, SANGUE[1], 0.8 - k * 0.08); } } }
+  respingo(4, 130, 44, 22, 7, true);
+  respingo(5, 148, 28, 12, 5, true);
+  respingo(3, 88, 46, 14, 8, false);
+  respingo(4, 24, 54, 14, 6, true);
+  respingo(3, 104, 142, 18, 9, false);
+
+  // 5. Arranhoes de unha: tres ou quatro riscos de 1 px, a 3 px um do outro,
+  // levemente curvos. Na parede clara, escuros (reboco arrancado); no painel
+  // escuro, claros com sombra do lado (a madeira por baixo). Os primeiros
+  // aparecem no degrau 2, ainda com a cama feita.
+  function arranhao(de, x0, y0, comp, incl, n, claro) {
+    if (s < de) return;
+    for (let j = 0; j < n; j++) { const L = comp - Math.floor(entre(0, 4)), y1 = y0 + j * 0.6 + entre(-1, 1);
+      for (let k = 0; k < L; k++) { const t = k / L, x = x0 + j * 3 + incl * k + 1.2 * Math.sin(t * Math.PI), y = y1 + k, a = 0.55 * (1 - 0.6 * Math.abs(t - 0.4));
+        if (claro) { poe(x, y, [112, 92, 72], a); poe(x + 1, y, [14, 10, 8], a * 0.6); } else poe(x, y, [30, 24, 18], a + 0.1); } } }
+  // no painel, fora das duas correntes (x ~60-85 e ~100-110) e do crucifixo (x 78-84, y 18-38)
+  arranhao(3, 46, 18, 18, 0.15, 3, true);
+  arranhao(2, 87, 42, 14, -0.1, 3, true);
+  arranhao(4, 116, 60, 14, 0.2, 4, false);
+  arranhao(5, 8, 34, 12, 0.3, 3, false);
+
+  // 6. Marcas de mao, do tamanho de uma mao naquela parede (~8 x 10 da grade),
+  // com falhas, e algumas arrastadas para baixo.
+  const MAO = [
+    '.#.#....',
+    '.#.#.#..',
+    '##.#.#.#',
+    '##.#.#.#',
+    '######.#',
+    '########',
+    '.#######',
+    '.######.',
+    '..#####.',
+    '..####..'];
+  function mao(de, x0, y0, arrasta, espelho, forca) {
+    if (s < de) return;
+    for (let j = 0; j < MAO.length; j++) for (let i = 0; i < 8; i++) { if (MAO[j][espelho ? 7 - i : i] !== '#' || rnd() < 0.18) continue;
+      poe(x0 + i, y0 + j, SANGUE[rnd() < 0.7 ? 0 : 2], forca * entre(0.75, 1)); }
+    for (let k = 1; k <= arrasta; k++) for (let i = 2; i < 7; i++) if (rnd() > 0.25 + k / (arrasta * 2)) poe(x0 + i, y0 + 9 + k, SANGUE[1], forca * (0.8 - k / (arrasta + 3))); }
+  mao(4, 132, 30, 10, true, 0.75);
+  mao(5, 118, 18, 0, false, 0.8);
+  mao(5, 148, 46, 6, false, 0.7);
+  mao(5, 22, 44, 5, true, 0.7);
+  return px;
+}
+
+// De volta ao tamanho da foto, bloco a bloco, ja no corte de 16:9 da tela.
+const LW = bx[bx.length - 1], LH = by[by.length - 1];
+const coluna = new Int32Array(LW), linha = new Int32Array(LH);
+for (let i = 0; i < W; i++) for (let x = bx[i]; x < bx[i + 1]; x++) coluna[x] = i;
+for (let j = 0; j < H; j++) for (let y = by[j]; y < by[j + 1]; y++) linha[y] = j;
+const escala = LW / TELA_LARGURA;
+for (let s = 0; s < DEGRAUS; s++) {
+  const px = quarto(s);
+  const tela = Buffer.alloc(LARGURA * ALTURA * 4);
+  for (let y = 0; y < ALTURA; y++) {
+    const j = linha[Math.min(LH - 1, Math.floor((CORTE + y * TELA_LARGURA / LARGURA) * escala))];
+    for (let x = 0; x < LARGURA; x++) {
+      const i = coluna[Math.floor(x * LW / LARGURA)];
+      px.copy(tela, (y * LARGURA + x) * 4, (j * W + i) * 4, (j * W + i) * 4 + 4);
+    }
+  }
+  gravarPng(path.join(SAIDA, `quarto_${s}.png`), LARGURA, ALTURA, tela);
+  console.log(`casa/arte/quarto_${s}.png`);
+}
