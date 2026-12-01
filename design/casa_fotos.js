@@ -21,8 +21,8 @@ const FOTOS = {
   sala_sofa: { foto: 'pixel/sala_de_estar_suja_back_view.png', corte: 36 },
   corredor: { foto: 'pixel/corredor_cozinha_quarto_porao_sujos.png', corte: 30 },
   cozinha: { foto: 'pixel/cozinha_suja.png', corte: 40 },
-  // A foto do quarto refeita macabra (gerador + sujar_quarto.js), nao a da equipe.
-  quarto: { foto: 'quarto_macabro.png', corte: 26 },
+  // O quarto nao sai daqui: tem uma foto por degrau dela (casa/arte/quarto_<n>.png),
+  // feitas pelo design/sujar_quarto.js, que ja corta em 16:9 com o corte 26.
 };
 const LARGURA = 1280, ALTURA = 720, TELA_LARGURA = 320;
 

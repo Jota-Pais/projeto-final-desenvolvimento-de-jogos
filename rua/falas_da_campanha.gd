@@ -87,15 +87,24 @@ const DEPOIS_DA_9MM: Array = [
 
 ## Pelo radio, de manha, na porta de casa. E aqui que o Fabiano conta da
 ## Leticia.
+##
+## **Sem doutor e sem cura (01/12/2026).** Joao, jogando: "o dialogo da cura
+## nao deveria vir no primeiro dia, o jogador nem teve o choque de ver a
+## situacao da namorada ainda". A transmissao do doutor saiu da primeira noite
+## e toca na noite DESTE dia (casa/casa.gd), entao aqui ninguem sabe de cura:
+## ele viu a Leticia ontem, conta ao Antonio, e o Antonio diz quanto tempo ela
+## tem - os dez dias do prazo (Travessia.PRAZO_DA_CURA; o texto por extenso
+## e conferido em casa/conferir_casa.tscn). O medico do radio passou para a
+## manha do hospital.
 const FARMACIA_MANHA: Array = [
 	["Antônio", "Tá vivo, muleque? Ótimo. Escuta: a horda de ontem à noite passou por cima do bloqueio da avenida. Dá pra sair do bairro agora."],
-	["Você", "Antônio, ontem à noite eu peguei um homem no rádio. Um médico. Ele disse que tem a cura."],
-	["Antônio", "Ah, o Farias. O doutor do hospital. Louco de pedra, aquele ali."],
-	["Você", "Louco ou não, é a única pista que eu tenho. Minha namorada foi mordida."],
+	["Você", "Antônio... a minha namorada foi mordida."],
 	["Antônio", "E você tá com ela DENTRO DE CASA?"],
 	["Você", "Acorrentada na cama."],
 	["Antônio", "Ah, bom. Acorrentada. Aí muda tudo."],
-	["Antônio", "O hospital é longe demais pra primeira saída. Hoje você vai até a farmácia da avenida e volta. Treino."],
+	["Você", "Ela ainda fala comigo. Deve ter um jeito de parar isso."],
+	["Antônio", "Se tem, eu nunca vi. Dez dias, muleque: foi o que durou todo mundo que eu vi ser mordido."],
+	["Antônio", "Mas parado aí você não ajuda ninguém. Hoje você vai até a farmácia da avenida e volta. Treino."],
 	["Antônio", "E já que vai lá, me traz um antiácido. O pepperoni não caiu bem."],
 ]
 
@@ -128,19 +137,25 @@ const FARMACIA_PEGOU: Array = [
 	["Antônio", "Meu herói. Traz pro portão, e ligeiro, que tá queimando aqui."],
 ]
 
-## De perto, no portao do Antonio: a entrega e o pente.
+## De perto, no portao do Antonio: a entrega e o pente. A ultima linha planta
+## o radio da noite: e nesta que a transmissao do doutor toca.
 const FARMACIA_ENTREGA: Array = [
 	["Antônio", "Passa pra cá. Ahh... graças a Deus."],
 	["Você", "Você comeu o pepperoni inteiro de uma vez, não comeu?"],
 	["Antônio", "Não vem ao caso. Toma, pelo serviço: mais um pente."],
-	["Antônio", "Amanhã cedo você vai ver o doido do hospital. Agora vai dormir."],
+	["Antônio", "Agora vai ficar com a sua moça. E deixa esse rádio ligado: de noite, às vezes, ele pega coisa."],
 ]
 
 # --- dia 3: o hospital --------------------------------------------------------
 
-## Pelo radio, de manha.
+## Pelo radio, de manha. E aqui que ele conta ao Antonio do medico que pegou
+## no radio na noite anterior (ate 01/12/2026 isso era na manha da farmacia,
+## quando a transmissao tocava na primeira noite).
 const HOSPITAL_MANHA: Array = [
-	["Antônio", "Hoje é o hospital. Segue a avenida até o fim, passa da farmácia: é o prédio grande de tijolo, com o estacionamento na frente."],
+	["Você", "Antônio, ontem à noite eu peguei um homem no rádio. Um médico. Ele disse que tem a cura."],
+	["Antônio", "Ah, o Farias. O doutor do hospital. Louco de pedra, aquele ali."],
+	["Você", "Louco ou não, é a única pista que eu tenho. Ela piorou."],
+	["Antônio", "Então é hoje. Segue a avenida até o fim, passa da farmácia: é o prédio grande de tijolo, com o estacionamento na frente."],
 	["Antônio", "O doido deve estar entocado lá dentro. Se ele pedir pra ver seus dentes, mostra e não discute."],
 ]
 
@@ -318,11 +333,14 @@ const ENTREGA_DE_NOVO: Array = [
 # --- o que vale para qualquer dia ---------------------------------------------
 
 ## Pelo radio, de manha, quando a missao de ontem nao fechou e o dia repete.
-## Uma por vez, na ordem; a ultima fica.
+## Uma por vez, na ordem; a ultima fica. As duas primeiras sao do Antonio
+## (01/12/2026): o doutor so entra no radio na vespera do hospital, e quem
+## repete a farmacia duas vezes nao pode ouvir a voz dele antes disso.
 const DE_NOVO: Array = [
 	[["Antônio", "Ontem não deu. Acontece. Hoje você faz a mesma coisa, só que direito."]],
-	[["Dr. Farias", "Rapaz, eu não quero apressar ninguém, mas a minha Vassília não tem o dia todo."]],
 	[["Antônio", "De novo. E dessa vez volta inteiro e antes de escurecer."]],
+	[["Dr. Farias", "Rapaz, eu não quero apressar ninguém, mas a minha Vassília não tem o dia todo."]],
+	[["Antônio", "Tá virando rotina, muleque. Vai e volta. Sem inventar."]],
 ]
 
 ## Pelo radio, de manha, quando faltam dois dias ou menos para o prazo.

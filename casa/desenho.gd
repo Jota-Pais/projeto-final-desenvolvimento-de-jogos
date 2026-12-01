@@ -3,7 +3,7 @@ extends Node2D
 ## (`res://casa/arte/<comodo>.png`, 1280 x 720, cortada em 16:9 por
 ## design/casa_fotos.js) e, por cima, o que a foto nao tem ou o que muda
 ## durante a noite - o olho magico, o radio, a TV ligada, os ingredientes da
-## cura na bancada, ela no quarto -, o destaque sob o mouse e o close do exame.
+## cura na bancada, ela no quarto - e o destaque sob o mouse.
 ## A foto entra como e, sem filtro (21/10/2026).
 ##
 ## Ate 16/10/2026 havia aqui um greybox de poligono e traco para cada comodo;
@@ -11,8 +11,13 @@ extends Node2D
 ## preta, e o clique continua funcionando.
 ##
 ## O traco e tremido de proposito (`_traco`): e a mao que desenhou, e e o que
-## aproxima o desenho do traco torto de *No, I'm Not a Human*. Ela, no quarto,
-## "ferve" - o traco muda algumas vezes por segundo, como animacao feita a mao.
+## aproxima o desenho do traco torto de *No, I'm Not a Human*.
+##
+## **O quarto muda com ela (01/12/2026).** Joao, jogando: "faz ela ir piorando
+## com o tempo, com no comeco o quarto limpo e ela ainda bem". O quarto tem uma
+## foto por degrau (`quarto_<degrau>.png`, de design/sujar_quarto.js: do limpo,
+## de cama feita, ao destruido) e ela e uma folha de quadros (`ela.png`, de
+## design/desenhar_ela.js), animada - ver `_no_quarto`.
 ##
 ## Coordenadas na grade de 320 x 180 (comodos.gd). O no e escalado 4x dentro de
 ## um SubViewport de 1280 x 720: a foto entra 1:1, e o traco tem na tela a
@@ -23,8 +28,6 @@ const Comodos := preload("res://casa/comodos.gd")
 var comodo := "entrada"
 ## O id do ponto sob o mouse, para acender.
 var destaque := ""
-## A parte do corpo dela em close, ou vazio.
-var close_up := ""
 var estagio := 0
 var olho_magico := false
 var zumbis_na_rua := 1
@@ -42,26 +45,25 @@ var _fotos := {}
 const PRETO := Color("050706")
 const TRACO := Color(0.05, 0.05, 0.04, 0.85)
 
-const PELE := [Color("c7a58c"), Color("b59f8a"), Color("98a08a"), Color("7d8f80")]
-
-## Nearest: as fotos entram 1:1, mas ela (um boneco de 36 x 52) e ampliada ate a
-## grade de blocos das fotos e tem que sair em bloco, nao borrada.
+## Nearest: as fotos entram 1:1, mas ela (uma folha de 88 x 128 por quadro) e
+## ampliada ate meio bloco das fotos e tem que sair em pixel, nao borrada.
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 func _process(delta: float) -> void:
 	_t += delta
+	_t_no_quarto += delta
 	queue_redraw()
 
 func _draw() -> void:
 	if olho_magico:
 		_olho_magico()
 		return
-	if not _fotos.has(comodo):
-		var arte := "res://casa/arte/%s.png" % comodo
-		_fotos[comodo] = load(arte) if ResourceLoader.exists(arte) else null
-	if _fotos[comodo]:
-		draw_texture_rect(_fotos[comodo], Rect2(Vector2.ZERO, Comodos.TELA), false)
+	var foto := foto_de(comodo, estagio)
+	if not _fotos.has(foto):
+		_fotos[foto] = load(foto) if ResourceLoader.exists(foto) else null
+	if _fotos[foto]:
+		draw_texture_rect(_fotos[foto], Rect2(Vector2.ZERO, Comodos.TELA), false)
 	else:
 		draw_rect(Rect2(Vector2.ZERO, Comodos.TELA), PRETO)
 	match comodo:
@@ -70,8 +72,12 @@ func _draw() -> void:
 		"cozinha": _na_cozinha()
 		"quarto": _no_quarto()
 	_destaque()
-	if close_up != "":
-		_close_up()
+
+## A foto de um comodo. O quarto tem uma por degrau dela (01/12/2026).
+static func foto_de(qual: String, degrau: int) -> String:
+	if qual == "quarto":
+		return "res://casa/arte/quarto_%d.png" % degrau
+	return "res://casa/arte/%s.png" % qual
 
 # --------------------------------------------------------------- utilitarios
 
@@ -232,207 +238,163 @@ func _melancia(p: Vector2) -> void:
 	_poli(Array(_elipse(c + Vector2(-4, -3.5), 3.5, 1.6, 12)), Color(1, 1, 1, 0.1))
 	_contorno_de(Array(_elipse(c, rx, ry, 18)), TRACO, 1.0, 64, 0.3)
 
-## Ela, no quarto: ajoelhada na cama, entre as pontas das correntes da foto, um
+## Ela, no quarto: ajoelhada na cama, entre as duas correntes da parede, um
 ## pulso preso em cada uma.
 ##
-## **PROVISORIO (16/10/2026): o desenho dela e da equipe e ainda vai ser
-## feito.** Ate la ela e este boneco de pixel montado em codigo, na mesma grade
-## de blocos das fotos (Comodos.BLOCO_DA_FOTO), para nao destoar delas - o
-## traco liso do greybox, em pe na cama, brigava com a foto. Quando o desenho
-## chegar, ele entra no lugar de `_desenhar_ela` (ou de uma folha de quadros)
-## e o resto - o lugar, o clique, as correntes - continua.
+## **Uma folha de quadros, e nao mais um boneco montado aqui (01/12/2026).**
+## Ate entao ela era um boneco de 36 x 52 blocos desenhado em codigo neste
+## arquivo, provisorio desde 16/10/2026, em 4 degraus. O Joao pediu "um
+## desenho mais detalhado, mais animada", piorando com o tempo. A folha e a de
+## design/desenhar_ela.js: 88 x 128 por quadro, **meio bloco da foto por
+## pixel** (o dobro do detalhe), uma linha por degrau e oito quadros em cada:
+## 0-1 olhando para fora, 2 virando, 3-4 olhando para quem entrou, 5 piscando,
+## 6-7 puxando as correntes.
 ##
-## "Ferve" como o traco do greybox: 4 quadros que se alternam 5 vezes por
-## segundo, mexendo as pontas do cabelo e a barra da camisola. Com o estagio,
-## a pele acinzenta, ela se curva, a camisola mancha e os olhos acendem.
-func _no_quarto() -> void:
-	var b := Comodos.BLOCO_DA_FOTO
-	var origem := Comodos.PES_DELA - Vector2(ELA_LARGURA * 0.5, ELA_ALTURA) * b
-	_poli(Array(_elipse(Comodos.PES_DELA + Vector2(0, 1), 26, 4)), Color(0, 0, 0, 0.35))
-	var quadro := int(_t * 5.0) % 4
-	var chave := estagio * 4 + quadro
-	preparar_o_contorno_dela()
-	if not _quadros_dela.has(chave):
-		_quadros_dela[chave] = ImageTexture.create_from_image(_desenhar_ela(estagio, quadro))
-	draw_texture_rect(_quadros_dela[chave], Rect2(origem, Vector2(ELA_LARGURA, ELA_ALTURA) * b), false)
-	for i in 2:
-		var pulso: Vector2i = PULSOS_DELA[i]
-		_corrente(origem + (Vector2(pulso) + Vector2(0.5, 0.5)) * b, Comodos.PONTAS_DAS_CORRENTES[i])
+## A animacao e daqui (`_quadro_dela`), e tudo nela aperta com o degrau:
+##
+##  - **ela vira o rosto para quem entra** (`entrou_no_quarto`): comeca olhando
+##    para fora - nos ultimos degraus, de cabeca caida - e levanta os olhos;
+##  - **respira**, cada vez mais curto (de 3,4 s a 1,1 s por folego);
+##  - **pisca**, ate o degrau em que nao pisca mais - dai e um tranco;
+##  - **puxa as correntes**: um ajeitar de maos a cada 11 s no primeiro degrau,
+##    o bote quase sem parar no ultimo. As correntes, desenhadas aqui da ponta
+##    da parede ao pulso, esticam junto;
+##  - **treme**, do terceiro degrau em diante.
+const FOLHA_DELA := "res://casa/arte/ela.png"
+const DADOS_DELA := "res://casa/arte/ela.json"
 
-## Uma corrente de elos de `de` ate `ate`, caida um pouco no meio, em blocos do
-## tamanho do pixel da foto.
-func _corrente(de: Vector2, ate: Vector2) -> void:
+## Quanto dura um folego, quanto ela demora para olhar quem entrou, de quanto
+## em quanto tempo puxa as correntes e por quanto tempo, de quanto em quanto
+## pisca e quanto treme (em unidades da tela), por degrau.
+const FOLEGO := [3.4, 3.0, 2.6, 2.0, 1.5, 1.1]
+const DEMORA_A_OLHAR := [2.0, 1.9, 1.7, 1.7, 1.2, 0.8]
+const PUXA_A_CADA := [11.0, 9.0, 6.5, 4.5, 3.0, 1.9]
+const PUXA_POR := [0.5, 0.5, 0.6, 0.7, 0.8, 0.9]
+const PISCA_A_CADA := [3.7, 4.3, 5.1, 2.3, 1.7, 1.3]
+const TREMOR := [0.0, 0.0, 0.25, 0.4, 0.6, 0.9]
+## Quanto a corrente cai no meio quando esta frouxa (unidades da tela).
+const BARRIGA_DA_CORRENTE := 7.0
+
+## A casa chama quando ele entra no quarto: ela vira o rosto para a porta.
+func entrou_no_quarto() -> void:
+	_t_no_quarto = 0.0
+
+## Ha quanto tempo ele esta no quarto, em segundos.
+var _t_no_quarto := 0.0
+## A folha (a textura, e a imagem dela para tirar o contorno) e o que o
+## design/desenhar_ela.js mediu: tamanho do quadro e os pulsos de cada um.
+var _folha_dela: Texture2D
+var _imagem_dela: Image
+var _dados_dela := {}
+## De qual estagio e o contorno dela que esta em Comodos.contornos_vivos.
+var _estagio_do_contorno := -1
+
+func _carregar_ela() -> bool:
+	if _folha_dela != null:
+		return true
+	if not ResourceLoader.exists(FOLHA_DELA) or not FileAccess.file_exists(DADOS_DELA):
+		return false
+	var lido = JSON.parse_string(FileAccess.get_file_as_string(DADOS_DELA))
+	if not lido is Dictionary:
+		return false
+	_dados_dela = lido
+	_folha_dela = load(FOLHA_DELA)
+	_imagem_dela = _folha_dela.get_image()
+	return true
+
+## O tamanho de um pixel dela na tela: meio bloco da foto.
+func _pixel_dela() -> float:
+	return Comodos.BLOCO_DA_FOTO * 0.5
+
+## O canto de cima do quadro dela na tela (a base dele, no meio, e
+## Comodos.PES_DELA).
+func _origem_dela() -> Vector2:
+	return Comodos.PES_DELA - Vector2(float(_dados_dela["largura"]) * 0.5, float(_dados_dela["altura"])) * _pixel_dela()
+
+## O quadro da folha para o instante `t` (segundos desde que ele entrou no
+## quarto) no degrau `s`. Fora do _draw para o conferir_casa poder chamar.
+static func quadro_dela(s: int, t: float) -> int:
+	var respira := 1 if fposmod(t, FOLEGO[s]) > FOLEGO[s] * 0.5 else 0
+	# Entrou: ela ainda olha para fora, vira, e so entao olha.
+	if t < DEMORA_A_OLHAR[s]:
+		return respira
+	if t < DEMORA_A_OLHAR[s] + 0.22:
+		return 2
+	# O puxao, no fim de cada ciclo: o quadro mais forte fica no meio dele.
+	var no_ciclo := fposmod(t - DEMORA_A_OLHAR[s], PUXA_A_CADA[s])
+	var comeca: float = PUXA_A_CADA[s] - PUXA_POR[s]
+	if no_ciclo > comeca:
+		var k: float = (no_ciclo - comeca) / PUXA_POR[s]
+		return 7 if k > 0.3 and k < 0.75 else 6
+	if fposmod(t + 1.3, PISCA_A_CADA[s]) < 0.13:
+		return 5
+	return 3 + respira
+
+func _no_quarto() -> void:
+	if not _carregar_ela():
+		return
+	preparar_o_contorno_dela()
+	var px := _pixel_dela()
+	var largura := int(_dados_dela["largura"])
+	var altura := int(_dados_dela["altura"])
+	var quadro := quadro_dela(estagio, _t_no_quarto)
+	var origem := _origem_dela()
+	# O tremor: um pulo para o lado algumas vezes por segundo.
+	if TREMOR[estagio] > 0.0:
+		var passo := floorf(_t * 13.0)
+		origem += Vector2(_h(passo, 1.0, 70) - 0.5, (_h(passo, 2.0, 71) - 0.5) * 0.5) * 2.0 * TREMOR[estagio]
+	_poli(Array(_elipse(Comodos.PES_DELA + Vector2(0, 1), 30, 4.5)), Color(0, 0, 0, 0.4))
+	# As correntes vem primeiro: da ponta da parede ao pulso, por tras dela.
+	# Esticadas nos quadros de puxar, com barriga no resto do tempo.
+	var frouxa := 0.0 if quadro == 7 else (0.25 if quadro == 6 else 1.0)
+	var pulsos: Array = _dados_dela["pulsos"][estagio][quadro]
+	for i in 2:
+		var pulso := origem + (Vector2(float(pulsos[i][0]), float(pulsos[i][1])) + Vector2(0.5, 0.5)) * px
+		_corrente(Comodos.PONTAS_NA_PAREDE[i], pulso, frouxa)
+	draw_texture_rect_region(_folha_dela, Rect2(origem, Vector2(largura, altura) * px),
+		Rect2(quadro * largura, estagio * altura, largura, altura))
+
+## Uma corrente de elos de `de` ate `ate`, em blocos do tamanho do pixel da
+## foto (as correntes da foto sao assim). `frouxa` e quanto ela cai no meio:
+## 1 pendurada, 0 esticada. O comprimento do arco que ela faz frouxa nao
+## muda de um quadro para o outro, entao a barriga some quando o pulso se
+## afasta da parede.
+func _corrente(de: Vector2, ate: Vector2, frouxa := 1.0) -> void:
 	var b := Comodos.BLOCO_DA_FOTO
 	var n := maxi(2, int(de.distance_to(ate) / b))
 	for i in n + 1:
 		var t := float(i) / n
-		var p := de.lerp(ate, t) + Vector2(0, sin(t * PI) * 2.0)
-		draw_rect(Rect2(p - Vector2(b, b) * 0.5, Vector2(b, b)), Color("5a3426") if i % 2 == 0 else Color("8a5a40"))
+		var p := de.lerp(ate, t) + Vector2(0, sin(t * PI) * BARRIGA_DA_CORRENTE * frouxa)
+		draw_rect(Rect2(p - Vector2(b, b) * 0.5, Vector2(b, b)), Color("4a2c22") if i % 2 == 0 else Color("70463a"))
+		if i % 2 == 0:
+			draw_rect(Rect2(p - Vector2(b, b) * 0.5, Vector2(b, b * 0.4)), Color("86584a"))
 
-## O tamanho dela, em pixels da foto, e onde ficam os pulsos (as algemas): e de
-## la que as correntes saem.
-const ELA_LARGURA := 36
-const ELA_ALTURA := 52
-const PULSOS_DELA := [Vector2i(9, 41), Vector2i(27, 41)]
-const CAMISOLA := Color("8f877a")
-const CABELO := Color("1d1713")
-const SANGUE := Color("4a1410")
-const CONTORNO := Color(0.05, 0.04, 0.035)
-
-## Os quadros dela ja montados, por estagio e quadro da fervura.
-var _quadros_dela := {}
-## De qual estagio e o contorno dela que esta em Comodos.contornos_vivos.
-var _estagio_do_contorno := -1
-
-## O contorno do clique "ela" e o dela, do quadro parado do estagio
-## (21/10/2026): refeito quando o estagio muda, em Comodos.contornos_vivos.
-## Fora do _draw (o conferir_casa chama direto).
+## O contorno do clique "ela" e o dela, do quadro em que ela olha para quem
+## entrou (21/10/2026): refeito quando o estagio muda, em
+## Comodos.contornos_vivos. Fora do _draw (o conferir_casa chama direto).
 func preparar_o_contorno_dela() -> void:
-	if _estagio_do_contorno == estagio:
+	if _estagio_do_contorno == estagio or not _carregar_ela():
 		return
 	_estagio_do_contorno = estagio
-	var b := Comodos.BLOCO_DA_FOTO
-	var origem := Comodos.PES_DELA - Vector2(ELA_LARGURA * 0.5, ELA_ALTURA) * b
-	Comodos.contornos_vivos["ela"] = _contorno_dela(_desenhar_ela(estagio, 0), origem, b)
+	var largura := int(_dados_dela["largura"])
+	var altura := int(_dados_dela["altura"])
+	var parada := _imagem_dela.get_region(Rect2i(3 * largura, estagio * altura, largura, altura))
+	Comodos.contornos_vivos["ela"] = _contorno_dela(parada, _origem_dela(), _pixel_dela())
 
 ## A silhueta dela (o alfa do desenho, contorno escuro incluido) na grade da
-## tela: e onde o clique "ela" pega e o destaque acende.
-func _contorno_dela(im: Image, origem: Vector2, bloco: float) -> Array:
+## tela: e onde o clique "ela" pega e o destaque acende. So o pedaco maior:
+## um fio de cabelo solto nao e lugar de clicar.
+func _contorno_dela(im: Image, origem: Vector2, pixel: float) -> Array:
 	var mapa := BitMap.new()
 	mapa.create_from_image_alpha(im, 0.05)
-	var partes: Array = []
-	for poligono in mapa.opaque_to_polygons(Rect2i(0, 0, im.get_width(), im.get_height()), 0.8):
-		var na_tela := PackedVector2Array()
-		for p in poligono:
-			na_tela.append(origem + p * bloco)
-		if na_tela.size() >= 3:
-			partes.append(na_tela)
-	return partes
-
-func _desenhar_ela(s: int, quadro: int) -> Image:
-	var im := Image.create(ELA_LARGURA, ELA_ALTURA, false, Image.FORMAT_RGBA8)
-	var pele: Color = PELE[s]
-	var cx := 18.0
-	var base := ELA_ALTURA - 1
-	# Quanto mais adiante, mais curvada: cabeca e ombros descem.
-	var ombro := 21 + s
-	var cintura := ombro + 11
-	var cabeca := Vector2(cx + s * 0.5, 10.0 + s)
-	var hx := int(cabeca.x)
-	var hy := int(cabeca.y)
-
-	# O corpo: ombro, tronco fino ate a cintura e, ajoelhada, a camisola
-	# espalhada na cama ate a barra rasgada. O lado direito fica na sombra.
-	for y in range(ombro, base + 1):
-		var meia: float
-		if y == ombro:
-			meia = 6.0
-		elif y < cintura:
-			meia = lerpf(8.0, 7.0, float(y - ombro) / float(cintura - ombro))
-		else:
-			meia = lerpf(7.0, 15.5, pow(float(y - cintura) / float(base - cintura), 0.6))
-		for x in ELA_LARGURA:
-			var dx := x + 0.5 - cx
-			if absf(dx) > meia:
-				continue
-			if y > base - 3 and _h(x, quadro, 40) < 0.3 * (y - (base - 3)):
-				continue
-			var cor := CAMISOLA.darkened(0.2 if dx > 3.0 else 0.0)
-			if y - ombro < 3 and absf(dx) < 3.5 - (y - ombro):
-				cor = pele.darkened(0.1)  # o decote
-			else:
-				if y > cintura + 1 and int(absf(dx) + 0.5) % 5 == 2:
-					cor = cor.darkened(0.16)  # as pregas na cama
-				# Sangue em manchas de 2 x 2, mais a cada estagio, e uma no peito.
-				var peito := Vector2(x + 0.5 - (cx + 2.0), y + 0.5 - (ombro + 6.0)).length() < 1.0 + s * 1.2
-				if (s >= 1 and peito) or _h(floori(x / 2.0), floori(y / 2.0), 41) < 0.02 + s * 0.035:
-					cor = SANGUE if _h(x, y, 42) < 0.75 else SANGUE.darkened(0.4)
-			im.set_pixel(x, y, cor)
-
-	# O pescoco.
-	for y in range(hy + 5, ombro):
-		for x in range(int(cx) - 2, int(cx) + 2):
-			im.set_pixel(x, y, pele.darkened(0.2))
-
-	# Os bracos: do ombro ao cotovelo, que sai do corpo, e dai ao pulso, com a
-	# mao apoiada na coxa. A algema no pulso, e uma linha escura do lado de
-	# dentro para o braco nao sumir na camisola.
-	for i in 2:
-		var lado := -1 if i == 0 else 1
-		var pulso: Vector2i = PULSOS_DELA[i]
-		var cotovelo := Vector2(cx + lado * 10.0, cintura - 1)
-		for trecho in [[Vector2(cx + lado * 8.0, ombro + 1), cotovelo], [cotovelo, Vector2(pulso)]]:
-			var de: Vector2 = trecho[0]
-			var ate: Vector2 = trecho[1]
-			for k in 25:
-				var p := de.lerp(ate, k / 24.0)
-				var x := int(p.x)
-				var y := int(p.y)
-				im.set_pixel(clampi(x - lado, 0, ELA_LARGURA - 1), y, Color("2a2420"))
-				im.set_pixel(x, y, pele)
-				im.set_pixel(clampi(x + lado, 0, ELA_LARGURA - 1), y, pele.darkened(0.25))
-		for y in range(pulso.y + 1, pulso.y + 3):
-			for x in range(pulso.x - 1, pulso.x + 2):
-				im.set_pixel(x, y, pele.darkened(0.08))
-		if s >= 2:
-			for x in [pulso.x - 1, pulso.x + 1]:
-				im.set_pixel(x, pulso.y + 3, Color("1a1410"))  # as unhas
-		for x in range(pulso.x - 1, pulso.x + 2):
-			im.set_pixel(x, pulso.y, Color("3a3936"))
-		im.set_pixel(pulso.x, pulso.y, Color("6d6a63"))
-
-	# A cabeca.
-	for y in range(hy - 7, hy + 7):
-		for x in range(hx - 6, hx + 6):
-			var d := Vector2((x + 0.5 - cabeca.x) / 5.0, (y + 0.5 - cabeca.y) / 6.5)
-			if d.length_squared() <= 1.0:
-				im.set_pixel(x, y, pele)
-	# Olhos fundos (a sombra da sobrancelha e a olheira); a partir do terceiro
-	# estagio, claros e sem pupila.
-	var olho := Color("16110f") if s < 2 else Color("e8ecd4")
-	for lado: int in [-1, 1]:
-		var o := hx + lado * 2 - (1 if lado < 0 else 0)
-		im.set_pixel(o, hy - 1, pele.darkened(0.45))
-		im.set_pixel(o + lado, hy - 1, pele.darkened(0.45))
-		im.set_pixel(o, hy, olho)
-		im.set_pixel(o + lado, hy, pele.darkened(0.6))
-		im.set_pixel(o, hy + 1, pele.darkened(0.3))
-	if s >= 3:
-		for x in range(hx - 1, hx + 2):
-			im.set_pixel(x, hy + 3, Color("140808"))
-			im.set_pixel(x, hy + 4, Color("140808"))
-		im.set_pixel(hx, hy + 5, SANGUE)
-	else:
-		for x in range(hx - 1, hx + 2):
-			im.set_pixel(x, hy + 3, Color("4a2a24"))
-
-	# O cabelo: franja ate a sobrancelha, duas mechas na cara (uma no meio,
-	# uma na bochecha) e o resto caindo pela frente dos ombros.
-	for x in range(hx - 7, hx + 8):
-		var dx := x + 0.5 - cabeca.x
-		var topo := int(cabeca.y - 6.5 * sqrt(maxf(0.0, 1.0 - (dx / 6.0) * (dx / 6.0)))) - 1
-		var ate: int
-		if absf(dx) >= 4.5:
-			ate = ombro + 6 + int(_h(x, quadro, 44) * 3.0)
-		elif x == hx or x == hx + 4:
-			ate = hy + 4 + int(_h(x, quadro, 45) * 3.0)
-		else:
-			ate = hy - 2 + int(_h(x, quadro, 46) * 1.6)
-		for y in range(maxi(0, topo), ate):
-			im.set_pixel(x, y, CABELO.lightened(0.1) if _h(x, y, 47) < 0.15 else CABELO)
-
-	# Contorno escuro de 1 pixel: e o que separa ela da foto.
-	var borda := im.duplicate() as Image
-	for y in ELA_ALTURA:
-		for x in ELA_LARGURA:
-			if im.get_pixel(x, y).a > 0.0:
-				continue
-			for v: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var q := Vector2i(x, y) + v
-				if q.x >= 0 and q.y >= 0 and q.x < ELA_LARGURA and q.y < ELA_ALTURA and im.get_pixelv(q).a > 0.0:
-					borda.set_pixel(x, y, CONTORNO)
-					break
-	return borda
+	var maior := PackedVector2Array()
+	for poligono in mapa.opaque_to_polygons(Rect2i(0, 0, im.get_width(), im.get_height()), 1.2):
+		if (poligono as PackedVector2Array).size() > maior.size():
+			maior = poligono
+	var na_tela := PackedVector2Array()
+	for p in maior:
+		na_tela.append(origem + p * pixel)
+	return [na_tela] if na_tela.size() >= 3 else []
 
 # -------------------------------------------------------------- destaque
 
@@ -503,118 +465,3 @@ func _olho_magico() -> void:
 	for k in 10:
 		draw_arc(c, raio - k * 2.5, 0, TAU, 64, Color(0, 0, 0, 0.13), 3.0)
 	draw_arc(c, raio + 60.0, 0, TAU, 96, PRETO, 120.0)
-
-# --------------------------------------------------------------- close-up
-
-## O quadro recortado do exame, como o de *No, I'm Not a Human*: a parte do
-## corpo em close, com borda branca, ao lado dela.
-const QUADRO_DO_CLOSE := Rect2(186, 24, 126, 76)
-
-func _close_up() -> void:
-	var r := QUADRO_DO_CLOSE
-	draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
-	draw_rect(r, Color("0a0c0b"))
-	match close_up:
-		"olhos": _close_olhos(r)
-		"dentes": _close_dentes(r)
-		"pele": _close_pele(r)
-		"maos": _close_maos(r)
-	draw_rect(r, Color(0.92, 0.96, 0.93), false, 1.0)
-
-func _close_olhos(r: Rect2) -> void:
-	var s := estagio
-	var c := r.get_center()
-	draw_rect(r, PELE[s])
-	_manchas(r, PELE[s].darkened(0.15), 60, 200)
-	var esclera := [Color("e8e2d6"), Color("e6cfc4"), Color("d8cf8a"), Color("dcdcd0")][s] as Color
-	_poli(Array(_elipse(c, 42, 17)), esclera)
-	for i in 2 + s * 5:
-		var a := TAU * _h(i, 1, 201)
-		var de := c + Vector2(cos(a) * 41, sin(a) * 16)
-		var meio := de.lerp(c, 0.4) + Vector2(_h(i, 2, 201) - 0.5, _h(i, 3, 201) - 0.5) * 8.0
-		draw_polyline(PackedVector2Array([de, meio, meio.lerp(c, 0.4)]), Color(0.62, 0.16, 0.12, 0.8), 1.0)
-	var iris := [Color("5a4636"), Color("54402f"), Color("7a7240"), Color("c9c9bd")][s] as Color
-	draw_circle(c, 12.0, iris)
-	var pupila := [4.0, 7.5, 5.5, 0.0][s] as float
-	if pupila > 0.0:
-		draw_circle(c, pupila, Color("0a0806"))
-	draw_circle(c + Vector2(-4, -4), 1.6, Color(1, 1, 1, 0.8 if s < 3 else 0.3))
-	# Palpebras.
-	_poli([Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(r.end.x, c.y - 6),
-		c + Vector2(42, -2), c + Vector2(0, -19), c + Vector2(-42, -2), Vector2(r.position.x, c.y - 6)], PELE[s])
-	_traco(c + Vector2(-43, 0), c + Vector2(0, -18), TRACO, 2.0, 202, 0.4)
-	_traco(c + Vector2(0, -18), c + Vector2(43, 0), TRACO, 2.0, 203, 0.4)
-	_traco(c + Vector2(-42, 1), c + Vector2(0, 17), TRACO, 1.0, 204, 0.4)
-	_traco(c + Vector2(0, 17), c + Vector2(42, 1), TRACO, 1.0, 205, 0.4)
-	for i in 9:
-		var p := c + Vector2(-32 + i * 8, -14 + abs(i - 4) * 1.5)
-		_traco(p, p + Vector2(-1, -5), TRACO, 1.0, 206 + i, 0.2)
-
-func _close_dentes(r: Rect2) -> void:
-	var s := estagio
-	var c := r.get_center()
-	draw_rect(r, PELE[s])
-	_poli(Array(_elipse(c, 50, 24)), Color("6a2a2a"))
-	_poli(Array(_elipse(c, 44, 18)), Color("140606"))
-	var gengiva := [Color("c77b7b"), Color("a0605e"), Color("6e4a48"), Color("4a3a38")][s] as Color
-	var dente := [Color("f2eee2"), Color("e8dfc0"), Color("d4c89a"), Color("bdb591")][s] as Color
-	draw_rect(Rect2(c.x - 40, c.y - 17, 80, 6), gengiva)
-	draw_rect(Rect2(c.x - 40, c.y + 11, 80, 6), gengiva)
-	for i in 8:
-		if s >= 3 and i in [2, 5]:
-			continue
-		var x := c.x - 36 + i * 9
-		var comprido := 11.0 + (s * 1.5 if s >= 3 else 0.0)
-		_bloco(Rect2(x, c.y - 12, 8, comprido - abs(i - 3.5) * 0.8), dente, 210 + i)
-		_bloco(Rect2(x + 1, c.y + 11 - (9.0 - abs(i - 3.5) * 0.6), 7, 9.0 - abs(i - 3.5) * 0.6), dente, 220 + i)
-	if s >= 2:
-		for i in 4:
-			var x := c.x - 28 + i * 17
-			_traco(Vector2(x, c.y - 11), Vector2(x + 1, c.y - 4 + _h(i, 1, 230) * 5), Color("5a0e0a"), 1.0, 231 + i, 0.3)
-	_contorno_de(Array(_elipse(c, 50, 24, 20)), TRACO, 1.0, 240, 0.5)
-
-func _close_pele(r: Rect2) -> void:
-	var s := estagio
-	draw_rect(r, PELE[s])
-	_manchas(r, PELE[s].darkened(0.12), 120, 250)
-	var veia := [Color("8a6f6a"), Color("5f5a70"), Color("3f4a5a"), Color("22303a")][s] as Color
-	for k in 1 + s * 4:
-		var p := Vector2(r.position.x + _h(k, 1, 251) * r.size.x, r.end.y)
-		var pts := PackedVector2Array([p])
-		for passo in 7:
-			p += Vector2((_h(k, passo, 252) - 0.5) * 18.0, -8.0 - _h(k, passo, 253) * 6.0)
-			pts.append(p)
-		draw_polyline(pts, veia, 1.0 + (1.0 if s >= 2 and k % 2 == 0 else 0.0))
-	if s >= 2:
-		for k in 3 + s:
-			var p := r.position + Vector2(_h(k, 4, 254) * r.size.x, _h(k, 5, 254) * r.size.y)
-			_brilho(p, 7.0 + _h(k, 6, 254) * 8.0, Color(0.1, 0.15, 0.12, 0.45), 4)
-	# A mordida, embaixo, no canto.
-	var mordida := r.position + Vector2(24, r.size.y - 16)
-	for i in 6:
-		var a := PI + PI * i / 5.0
-		draw_rect(Rect2(mordida + Vector2(cos(a) * 10, sin(a) * 5), Vector2(2, 2)), Color("5a1a14"))
-	_brilho(mordida, 12.0, Color(0.5, 0.1, 0.08, 0.4 - s * 0.08), 4)
-
-func _close_maos(r: Rect2) -> void:
-	var s := estagio
-	var pele: Color = PELE[s]
-	draw_rect(r, Color("15120f"))
-	var base := Vector2(r.get_center().x, r.end.y + 4)
-	var palma := [base + Vector2(-26, 0), base + Vector2(26, 0), base + Vector2(24, -26), base + Vector2(-24, -26)]
-	_poli(palma, pele)
-	_contorno_de(palma, TRACO, 1.0, 260)
-	var unha := [Color("e8c9b8"), Color("c9a89a"), Color("6a5a50"), Color("2e2a26")][s] as Color
-	for i in 4:
-		var x := base.x - 22 + i * 12
-		var alto := [34.0, 40.0, 38.0, 30.0][i] as float
-		var dedo := Rect2(x, base.y - 26 - alto, 10, alto + 2)
-		_bloco(dedo, pele, 261 + i)
-		draw_line(Vector2(x + 1, base.y - 26 - alto * 0.45), Vector2(x + 9, base.y - 26 - alto * 0.45), pele.darkened(0.3), 1.0)
-		var comprimento := 5.0 + s * 2.5
-		_bloco(Rect2(x + 1.5, dedo.position.y - comprimento + 5, 7, comprimento), unha, 270 + i)
-		if s >= 2:
-			draw_rect(Rect2(x + 1.5, dedo.position.y + 4, 7, 1.5), Color("1a1008"))
-		if s >= 1:
-			draw_rect(Rect2(x, dedo.position.y + 5, 10, 5), Color(0.2, 0.18, 0.2, 0.25 * s))
-	_traco(base + Vector2(-26, -12), base + Vector2(-40, -34), pele, 8.0, 280, 0.5)

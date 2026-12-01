@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://3bx8pgq5dkil"
-path="res://.godot/imported/quarto.png-b58b1f024a82e9cdf84c4fad5ec9d695.ctex"
+uid="uid://tu4sxgoe7lem"
+path="res://.godot/imported/quarto_3.png-82535936266cae6194fbb654b66a2d20.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://casa/arte/quarto.png"
-dest_files=["res://.godot/imported/quarto.png-b58b1f024a82e9cdf84c4fad5ec9d695.ctex"]
+source_file="res://casa/arte/quarto_3.png"
+dest_files=["res://.godot/imported/quarto_3.png-82535936266cae6194fbb654b66a2d20.ctex"]
 
 [params]
 
