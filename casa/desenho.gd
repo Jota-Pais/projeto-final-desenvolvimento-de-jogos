@@ -279,6 +279,10 @@ const BARRIGA_DA_CORRENTE := 7.0
 func entrou_no_quarto() -> void:
 	_t_no_quarto = 0.0
 
+## Se as correntes dela (da parede ao pulso) aparecem. A tela de fim desliga
+## nos desfechos em que ela ja nao esta presa (fim_de_jogo.gd).
+var correntes := true
+
 ## Ha quanto tempo ele esta no quarto, em segundos.
 var _t_no_quarto := 0.0
 ## A folha (a textura, e a imagem dela para tirar o contorno) e o que o
@@ -348,7 +352,7 @@ func _no_quarto() -> void:
 	# Esticadas nos quadros de puxar, com barriga no resto do tempo.
 	var frouxa := 0.0 if quadro == 7 else (0.25 if quadro == 6 else 1.0)
 	var pulsos: Array = _dados_dela["pulsos"][estagio][quadro]
-	for i in 2:
+	for i in (2 if correntes else 0):
 		var pulso := origem + (Vector2(float(pulsos[i][0]), float(pulsos[i][1])) + Vector2(0.5, 0.5)) * px
 		_corrente(Comodos.PONTAS_NA_PAREDE[i], pulso, frouxa)
 	draw_texture_rect_region(_folha_dela, Rect2(origem, Vector2(largura, altura) * px),
