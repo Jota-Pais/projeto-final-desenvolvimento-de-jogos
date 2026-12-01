@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 Travessia="*res://travessia.gd"
 Som="*res://som.gd"
 Anotacao="*res://anotacao.gd"
+Pausa="*res://pausa.gd"
 
 [display]
 

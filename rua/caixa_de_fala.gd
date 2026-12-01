@@ -22,11 +22,26 @@ extends CanvasLayer
 ## balas a esquerda, mochila a direita): pelo radio o jogo segue, e o jogador
 ## precisa ver a vida enquanto ouve. Maior desde 21/10/2026 (Joao: "aumenta a
 ## caixa de texto e a fonte"): ocupa todo o vao entre os cantos, mais alta, com
-## letra e retrato maiores.
+## letra e retrato maiores. Desde 30/11/2026 os cantos da HUD tem 240 px cada
+## e quebram a linha dentro deles (rua/hud.tscn), e a caixa comeca 8 px depois:
+## antes a linha da arma ("Beretta 9mm   15 balas 9mm", 236 px a partir de 20)
+## passava por baixo da borda dela.
 ##
 ## **A voz** (21/10/2026): enquanto a linha e escrita, a voz de quem fala toca
 ## (Som.falar, as gravacoes da pasta "personagens" do Drive) e cala quando a
 ## linha fica inteira. Quem chama diz a voz; sem voz, a caixa fala muda.
+##
+## **O chiado do radio** (30/11/2026): quando o radio comeca a falar, um chiado
+## curtinho vem antes da voz, para o jogador perceber que e o radio - pelo
+## radio o jogo nao para, e a caixa abrindo no pe da tela passava batida no
+## meio de uma fuga. So no comeco: numa conversa de radio emendada (o Antonio,
+## o doutor, o Fabiano se revezando) as falas seguintes entram sem ele. A fala
+## de perto nao chia.
+##
+## **A pausa** (pausa.gd, 30/11/2026): com o menu de pausa aberto a caixa
+## espera - a linha nao e escrita, o E nao avanca e a voz cala. Ela roda com o
+## jogo parado (e quem o para, na fala de perto), entao sem isto a conversa
+## andaria por tras do menu.
 
 ## Emitido no fim de cada fala - quem chamou espera com `await`.
 signal acabou
@@ -39,6 +54,12 @@ const LETRAS_POR_SEGUNDO := 45.0
 ## mais um tanto por letra.
 const LEITURA_MINIMA := 1.4
 const LEITURA_POR_LETRA := 0.045
+
+## O chiado que abre uma fala de radio (som/retorno/radio.wav, marcador
+## sintetizado por design/sintetizar_retorno.js) e quanto a voz e a escrita
+## esperam por ele.
+const SOM_DO_RADIO := "retorno/radio"
+const ESPERA_DO_CHIADO := 0.2
 
 @onready var _caixa: Control = $Caixa
 @onready var _retrato: TextureRect = $Caixa/Linha/Retrato
@@ -54,6 +75,15 @@ var _lendo := 0.0
 ## A ultima linha de uma fala de perto acabou e o E ainda esta apertado: a
 ## caixa fecha quando ele for solto.
 var _esperando_soltar := false
+## A fala que acabou de sair tambem era de radio: a de agora emenda nela, sem
+## chiado.
+var _radio_no_ar := false
+## Quanto falta do chiado para a linha comecar a ser escrita e a voz entrar.
+var _chiando := 0.0
+## Quantas vezes o radio chiou (as ferramentas de conferencia leem).
+var chiados := 0
+## O menu de pausa estava aberto no quadro anterior.
+var _na_pausa := false
 
 func _ready() -> void:
 	# Ela e quem continua rodando com o jogo parado.
@@ -90,6 +120,8 @@ func calar_o_radio() -> void:
 	if not _atual.is_empty() and _atual["radio"]:
 		_atual = {}
 		_caixa.visible = false
+		_radio_no_ar = false
+		_chiando = 0.0
 		Som.calar_a_voz()
 		acabou.emit()
 
@@ -101,12 +133,29 @@ func _entrar(fala: Dictionary) -> void:
 		_proxima_fala()
 
 func _process(delta: float) -> void:
+	# O menu de pausa por cima: a caixa espera (ver o cabecalho).
+	if Pausa.aberta:
+		if not _na_pausa:
+			_na_pausa = true
+			Som.calar_a_voz()
+		return
+	if _na_pausa:
+		_na_pausa = false
+		_voltar_da_pausa()
+
 	if _esperando_soltar:
 		if not Input.is_action_pressed("vasculhar"):
 			_esperando_soltar = false
 			_proxima_fala()
 		return
 	if _atual.is_empty():
+		return
+
+	# O chiado do radio vem antes: a linha e a voz esperam por ele.
+	if _chiando > 0.0:
+		_chiando -= delta
+		if _chiando <= 0.0:
+			Som.falar(_atual.get("voz", ""))
 		return
 
 	var linha: String = (_atual["linhas"] as PackedStringArray)[_linha]
@@ -143,15 +192,37 @@ func _avancar() -> void:
 	else:
 		_proxima_fala()
 
+## O menu de pausa fechou. Ele devolve a arvore ao estado em que a achou; se
+## uma fala de perto esta aberta, o jogo continua parado por ela de qualquer
+## jeito. E a voz, que calou quando a pausa abriu, volta se a linha ainda
+## esta sendo escrita.
+func _voltar_da_pausa() -> void:
+	if aberta and is_inside_tree():
+		get_tree().paused = true
+	if _atual.is_empty() or _chiando > 0.0:
+		return
+	var linha: String = (_atual["linhas"] as PackedStringArray)[_linha]
+	if _letras < linha.length():
+		Som.falar(_atual.get("voz", ""))
+
 func _proxima_fala() -> void:
 	if _fila.is_empty():
 		Som.calar_a_voz()
 		_caixa.visible = false
+		_radio_no_ar = false
 		_parar_o_jogo(false)
 		return
 	_atual = _fila.pop_front()
 	_linha = 0
 	var radio: bool = _atual["radio"]
+	# O radio que comeca a falar chia antes; o que emenda noutra fala de
+	# radio, nao.
+	_chiando = 0.0
+	if radio and not _radio_no_ar:
+		_chiando = ESPERA_DO_CHIADO
+		chiados += 1
+		Som.tocar(SOM_DO_RADIO, 1.0, 1)
+	_radio_no_ar = radio
 	_parar_o_jogo(not radio)
 	_nome.text = ("%s  (rádio)" % _atual["nome"]) if radio else String(_atual["nome"])
 	_retrato.texture = _atual["retrato"]
@@ -165,7 +236,9 @@ func _mostrar_linha() -> void:
 	_texto.visible_characters = 0
 	_letras = 0.0
 	_lendo = 0.0
-	Som.falar(_atual.get("voz", ""))
+	# Com o chiado do radio no ar, a voz entra quando ele acabar (_process).
+	if _chiando <= 0.0:
+		Som.falar(_atual.get("voz", ""))
 
 func _parar_o_jogo(sim: bool) -> void:
 	aberta = sim

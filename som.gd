@@ -45,6 +45,11 @@ const VOLUME := {
 	"arremesso/arremessar": -10.0,
 	"arremesso/pedra": -4.0,
 	"arremesso/garrafa": -4.0,
+	# O retorno ao jogador (30/11/2026; rua/retorno.gd e rua/caixa_de_fala.gd):
+	# marcadores sintetizados, baixos de proposito - sao aviso, nao musica.
+	"retorno/achou": -9.0,
+	"retorno/missao": -7.0,
+	"retorno/radio": -15.0,
 }
 
 ## Sem tela nao ha som: os conferidores rodam headless e saem no meio de um

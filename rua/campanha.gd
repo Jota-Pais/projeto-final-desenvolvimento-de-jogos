@@ -117,6 +117,16 @@ const GUARDA_DO_VAO := 82.0
 const ZUMBIS_DOS_CARROS := 3
 const ESTACIONAMENTO := 1400.0
 
+## **O tipo dos zumbis das missoes** (30/11/2026, rua/zumbi.gd, TIPOS). Os da
+## rua saem da mistura do dia; os de posto, daqui: a porta do hospital com dois
+## comuns no dia de conhecer o doutor e com um parrudo e um vigia no dia da
+## entrega, os fieis da igreja podres, o Ze parrudo. Os do estacionamento e o
+## da avenida continuam comuns, como os do tutorial.
+const GUARDAS_DO_HOSPITAL := ["comum", "comum"]
+const GUARDAS_DA_ENTREGA := ["parrudo", "vigia"]
+const TIPO_DOS_FIEIS := "podre"
+const TIPO_DO_ZE := "parrudo"
+
 ## A igreja, no referencial da propria construcao (ao longo da fachada, e do
 ## fundo para a porta): o corredor lateral livre, as fileiras e os bancos. O
 ## banco fica BANCO_A_FRENTE px na frente da fileira e passa BANCO_ALEM px do
@@ -674,10 +684,11 @@ func _cabe(onde: Vector2) -> bool:
 
 ## Um zumbi de posto: parado em `onde`, olhando para `olhando`, ate ver ou
 ## ouvir alguma coisa (rua/zumbi.gd, `guardar`). Os pontos de zumbi do mapa em
-## volta nao povoam hoje.
-func _zumbi_de_posto(onde: Vector2, olhando: Vector2) -> Node2D:
+## volta nao povoam hoje. O `tipo` e uma chave de Zumbi.TIPOS (rua/zumbi.gd):
+## os zumbis das missoes nao saem da mistura do dia, a missao escolhe cada um.
+func _zumbi_de_posto(onde: Vector2, olhando: Vector2, tipo := "comum") -> Node2D:
 	_cenario.ceder_pontos_perto(onde, CEDIDO_EM_VOLTA)
-	var zumbi: Node2D = _cenario._criar_zumbi(onde)
+	var zumbi: Node2D = _cenario._criar_zumbi(onde, -1, tipo)
 	zumbi.guardar(onde, olhando)
 	_zumbis_de_posto.append(zumbi)
 	return zumbi
@@ -776,10 +787,17 @@ func _por_os_zumbis_do_hospital() -> void:
 	var porta := Construcao.porta_de(_lugar)
 	var fora := Construcao.normal_de(_lugar)
 	var ao_longo := Construcao.eixo_da_fachada(_lugar)
+	# No dia do hospital a porta tem dois comuns; no da entrega ela sobe de
+	# nivel (30/11/2026): um parrudo e um vigia. Continuam olhando para fora,
+	# entao o caminho rente a parede continua valendo - o que muda e chegar ate
+	# a parede, com o cone do vigia mais comprido e mais aberto.
+	var tipos: Array = GUARDAS_DA_ENTREGA if _missao == "entrega" else GUARDAS_DO_HOSPITAL
+	var qual := 0
 	for lado in [-1.0, 1.0]:
 		var onde: Vector2 = porta + fora * GUARDA_DA_FACHADA + ao_longo * (GUARDA_DO_VAO * lado)
 		if _cabe(onde):
-			_guardas.append(_zumbi_de_posto(onde, fora))
+			_guardas.append(_zumbi_de_posto(onde, fora, tipos[qual % tipos.size()]))
+		qual += 1
 	var casa := Mapa.onde_o_jogador_nasce()
 	var carros: Array = []
 	for movel in Mapa.mundo()["moveis_de_rua"]:
@@ -893,7 +911,9 @@ func _montar_a_igreja() -> void:
 			var x := lerpf(coluna_de, coluna_ate, float(c) / float(maxi(1, COLUNAS_DA_IGREJA - 1)))
 			var onde := Construcao._ao_mundo(rect, porta, Vector2(x, y))
 			if _cabe(onde):
-				var zumbi: Node2D = _cenario._criar_zumbi(onde)
+				# Os fieis sao podres (30/11/2026): velhos, lentos e de vista
+				# curta - doze deles, e o que aperta e a quantidade.
+				var zumbi: Node2D = _cenario._criar_zumbi(onde, -1, TIPO_DOS_FIEIS)
 				zumbi.guardar(onde, para_o_altar)
 				_zumbis_de_posto.append(zumbi)
 
@@ -957,7 +977,10 @@ func _montar_o_bar() -> void:
 	_cenario.ceder_pontos_perto(Construcao.porta_de(_lugar), CEDIDO_EM_VOLTA)
 	if not _cabe(onde):
 		onde = rect.get_center()
-	_ze = _zumbi_de_posto(onde, Construcao.normal_de(_lugar))
+	# O Ze e um parrudo (30/11/2026): treze tiros de 9mm, ou quatro da Doze de
+	# perto - e por isso que o Antonio da a Doze nesta manha ("hoje voce vai
+	# precisar de mais que a 9mm").
+	_ze = _zumbi_de_posto(onde, Construcao.normal_de(_lugar), TIPO_DO_ZE)
 	_ze.inventario.append(Falas.CACHACA)
 	_ze.vestir(Falas.NOME_DO_ZE)
 	_ze.morreu.connect(_ao_morrer_o_ze)

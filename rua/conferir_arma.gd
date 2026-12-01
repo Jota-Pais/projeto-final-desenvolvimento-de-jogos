@@ -311,7 +311,9 @@ func _conferir_o_tiro() -> void:
 	if _alvo == null:
 		return
 	_apontar_para(_alvo.global_position)
-	var vida_cheia: float = _alvo.VIDA_CHEIA
+	if _alvo.tipo != "comum":
+		_erro("o alvo do tiro e um '%s': a conta dos tiros e contra o comum" % _alvo.tipo)
+	var vida_cheia: float = _alvo.vida_cheia
 	var dano: float = _arma.ficha()["dano"]
 	var tiros := int(ceilf(vida_cheia / dano))
 	_arma._espera = 0.0
@@ -449,8 +451,12 @@ func _uma_casa() -> Dictionary:
 	var arvores: Array = _cenario._arvores
 	return Mapa.construcao_com_a_frente_livre("casa", Mapa.onde_o_jogador_nasce(), 340.0, 560.0, arvores)
 
+## **Um comum, dito** (30/11/2026): desde que o zumbi tem tipo (rua/zumbi.gd,
+## TIPOS), as contas daqui - o quinto tiro da Beretta derruba, cada arma tira
+## o dano da ficha - sao contra o zumbi de sempre, e nao contra o que a
+## mistura do dia sortear.
 func _um_zumbi_em(onde: Vector2) -> Node2D:
-	var zumbi = _cenario._criar_zumbi(onde)
+	var zumbi = _cenario._criar_zumbi(onde, -1, "comum")
 	# set_physics_process(false): sem isto ele anda entre o posicionamento e o
 	# tiro, e o teste passa a medir sorte.
 	zumbi.set_physics_process(false)

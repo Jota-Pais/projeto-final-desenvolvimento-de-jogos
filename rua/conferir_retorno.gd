@@ -1,0 +1,432 @@
+extends Node
+## Ferramenta. **Rode esta cena (F6) depois de mexer no retorno ao jogador
+## (rua/retorno.gd), no chiado do radio (rua/caixa_de_fala.gd), na pausa
+## (pausa.gd) ou nos cantos da HUD.** Roda headless e sai com 0 (passou) ou 1.
+##
+## Confere seis coisas (30/11/2026):
+##
+##  1. os tres sons do retorno existem (som/retorno/);
+##  2. **o item de missao** que entra na mochila tem retorno uma vez - o nome
+##     sobe por cima do jogador e some -, e bala e garrafa nao tem; os
+##     ingredientes que saem de casa no dia da entrega tambem nao;
+##  3. **a missao do dia** que fecha na rua mostra a faixa uma vez so (e a rua
+##     que ja abre com a missao feita nao mostra); a cura na mochila mostra a
+##     faixa dela; a missao que fecha na porta de casa nao mostra faixa; a arma
+##     nova e anunciada uma vez;
+##  4. **o radio chia** quando comeca a falar, nao a cada fala emendada, e a
+##     fala de perto nao chia;
+##  5. **a pausa**: so vale na rua e na casa; o Esc abre e fecha, para a arvore
+##     e o tempo e devolve os dois como achou - inclusive no meio de uma fala
+##     de perto, que continua parada e nao anda por tras do menu; o Esc que
+##     fecha a mochila ou o mapa nao abre a pausa; o volume fica entre 0 e 10;
+##  6. **os cantos da HUD** nao passam para baixo da caixa de fala: quebram a
+##     linha dentro da coluna deles, e a caixa comeca depois.
+
+const CENA_DA_RUA := preload("res://rua/rua.tscn")
+const CENA_DO_TITULO := preload("res://titulo.tscn")
+const CaixaDeFala := preload("res://rua/caixa_de_fala.gd")
+const TelaDaMochila := preload("res://rua/tela_da_mochila.gd")
+const TelaDoMapa := preload("res://rua/tela_do_mapa.gd")
+const Construcao := preload("res://rua/construcao.gd")
+
+const SONS := ["retorno/achou", "retorno/missao", "retorno/radio"]
+
+var _falhas := 0
+var _rua: Node
+var _volume_no_comeco := 0
+
+func _ready() -> void:
+	# A ferramenta continua rodando com o jogo parado pela pausa e pela fala.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_conferir()
+
+func _erro(texto: String) -> void:
+	_falhas += 1
+	print("  FALHA: " + texto)
+
+func _quadros(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+## Espera a condicao valer, por no maximo `segundos` de relogio.
+func _esperar(condicao: Callable, segundos: float) -> bool:
+	var ate := Time.get_ticks_msec() + int(segundos * 1000.0)
+	while not condicao.call():
+		if Time.get_ticks_msec() > ate:
+			return false
+		await get_tree().process_frame
+	return true
+
+## Uma tecla de acao apertada e solta, pelo caminho dos eventos (e o que o
+## `_input` da pausa e o `_unhandled_input` das telas leem).
+func _apertar(acao: String) -> void:
+	var aperta := InputEventAction.new()
+	aperta.action = acao
+	aperta.pressed = true
+	Input.parse_input_event(aperta)
+	await _quadros(2)
+	var solta := InputEventAction.new()
+	solta.action = acao
+	solta.pressed = false
+	Input.parse_input_event(solta)
+	await _quadros(2)
+
+## O E apertado no comeco de um quadro e solto no seguinte (a caixa de fala le
+## o Input no _process).
+func _apertar_e() -> void:
+	await get_tree().process_frame
+	Input.action_press("vasculhar")
+	await get_tree().process_frame
+	Input.action_release("vasculhar")
+	await get_tree().process_frame
+
+func _limpar_o_autoload() -> void:
+	Travessia.arma = Travessia.ARMA_DE_COMECO
+	Travessia.armas.clear()
+	Travessia.armas.append(Travessia.ARMA_DE_COMECO)
+	Travessia.balas = Travessia.balas_de_comeco()
+	Travessia.arremessaveis = { "pedra": 0, "garrafa": 0 }
+	Travessia.na_mao = "arma"
+	Travessia.campanha = ""
+	Travessia.missao_feita = false
+	Travessia.campanha_avisos.clear()
+	Travessia.ingredientes.clear()
+	Travessia.tem_a_cura = false
+	Travessia.chegou_hoje.clear()
+	Travessia.ficou_na_rua.clear()
+	Travessia.moveis_vazios.clear()
+
+func _conferir() -> void:
+	_volume_no_comeco = Pausa.nivel_do_volume()
+	_limpar_o_autoload()
+	await _quadros(2)
+
+	print("1. os sons")
+	for som in SONS:
+		if not ResourceLoader.exists("res://som/%s.wav" % som):
+			_erro("nao existe som/%s.wav (rodar design/sintetizar_retorno.js e importar)" % som)
+	print("  %d sons em som/retorno/" % SONS.size())
+
+	# A rua abre com a missao ja feita: nao e para mostrar faixa nenhuma.
+	Travessia.missao_feita = true
+	_rua = CENA_DA_RUA.instantiate()
+	add_child(_rua)
+	var relogio := _rua.get_node("Relogio")
+	relogio.encerra_o_dia = false
+	relogio.set_process(false)
+	await _quadros(4)
+	for zumbi in get_tree().get_nodes_in_group("zumbi"):
+		zumbi.set_physics_process(false)
+	var retorno := _rua.get_node_or_null("Retorno")
+	var mochila := _rua.get_node("Mochila")
+	var caixa := _rua.get_node("CaixaDeFala")
+	if retorno == null:
+		_erro("a rua nao tem o no Retorno")
+		_fim()
+		return
+
+	await _o_item(retorno, mochila)
+	await _a_missao(retorno, mochila)
+	await _o_radio(caixa)
+	await _a_pausa(caixa)
+	await _a_hud(caixa, mochila)
+	_fim()
+
+func _fim() -> void:
+	# Nada do teste fica para tras: o autoload sobrevive a cena.
+	Pausa.sempre_vale = false
+	if Pausa.aberta:
+		Pausa.fechar()
+	while Pausa.nivel_do_volume() < _volume_no_comeco:
+		Pausa.mudar_o_volume(1)
+	while Pausa.nivel_do_volume() > _volume_no_comeco:
+		Pausa.mudar_o_volume(-1)
+	Input.action_release("vasculhar")
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	_limpar_o_autoload()
+	print("\n%s" % ("SEM PROBLEMAS" if _falhas == 0 else "%d PROBLEMA(S)" % _falhas))
+	get_tree().quit(0 if _falhas == 0 else 1)
+
+# --- 2. o item de missao --------------------------------------------------------
+
+func _o_item(retorno: Node, mochila: Node) -> void:
+	print("2. o item de missao")
+	var bala: Array[String] = [Construcao.MUNICOES["9mm"], "garrafa"]
+	mochila.ao_vasculhar("teste", bala)
+	await _quadros(2)
+	if retorno.itens_anunciados != 0 or retorno.textos_no_ar() != 0:
+		_erro("bala e garrafa tiveram retorno de item de missao")
+
+	mochila.guardar("água benta")
+	await _quadros(2)
+	if retorno.itens_anunciados != 1:
+		_erro("o item de missao na mochila disparou o retorno %d vezes, e nao 1" % retorno.itens_anunciados)
+	if retorno.textos_no_ar() != 1:
+		_erro("o nome do item nao apareceu (%d no ar)" % retorno.textos_no_ar())
+	else:
+		var texto := ""
+		for filho in retorno.get_children():
+			if filho is Label:
+				texto = (filho as Label).text
+		if texto != "+ água benta":
+			_erro("o texto que sobe e \"%s\", e nao \"+ água benta\"" % texto)
+	if not await _esperar(func() -> bool: return retorno.textos_no_ar() == 0, 4.0):
+		_erro("o nome do item nao sumiu")
+	else:
+		print("  o nome sobe e some; bala e garrafa nao tem retorno")
+
+	# No dia da entrega os ingredientes saem de casa na mochila: nao e achado.
+	Travessia.campanha = "entrega"
+	mochila.guardar("cachaça")
+	await _quadros(2)
+	if retorno.itens_anunciados != 1:
+		_erro("o ingrediente posto na mochila no dia da entrega teve retorno de achado")
+	Travessia.campanha = ""
+	mochila.tirar("cachaça")
+	mochila.tirar("água benta")
+
+# --- 3. a missao, a cura e a arma -----------------------------------------------
+
+func _a_missao(retorno: Node, mochila: Node) -> void:
+	print("3. a missao do dia, a cura e a arma nova")
+	if retorno.faixas != 0:
+		_erro("a rua abriu com a missao ja feita e mostrou a faixa")
+	Travessia.missao_feita = false
+	await _quadros(3)
+	Travessia.campanha = "farmacia"
+	Travessia.missao_feita = true
+	await _quadros(3)
+	if retorno.faixas != 1 or not retorno.faixa_na_tela():
+		_erro("a missao feita na rua nao mostrou a faixa (%d)" % retorno.faixas)
+	elif (retorno._titulo as Label).text != retorno.TEXTO_DA_MISSAO:
+		_erro("a faixa diz \"%s\"" % (retorno._titulo as Label).text)
+	await _quadros(20)
+	if retorno.faixas != 1:
+		_erro("a faixa da missao disparou %d vezes, e nao 1" % retorno.faixas)
+	if not await _esperar(func() -> bool: return not retorno.faixa_na_tela(), 5.0):
+		_erro("a faixa nao saiu da tela")
+	else:
+		print("  a faixa entra uma vez e sai")
+
+	mochila.guardar(Travessia.CURA)
+	await _quadros(2)
+	if retorno.faixas != 2 or (retorno._titulo as Label).text != retorno.TEXTO_DA_CURA:
+		_erro("a cura na mochila nao mostrou a faixa dela")
+	if retorno.itens_anunciados != 1:
+		_erro("a cura subiu como item comum, alem da faixa")
+	mochila.tirar(Travessia.CURA)
+
+	# A missao que fecha na porta de casa: so o som, sem faixa (a rua fecha).
+	Travessia.missao_feita = false
+	await _quadros(3)
+	Travessia.missao_feita = true
+	retorno._ao_chegar_em_casa()
+	await _quadros(3)
+	if retorno.faixas != 2:
+		_erro("a missao que fechou na porta de casa mostrou a faixa")
+
+	var antes: int = retorno.armas_anunciadas
+	Travessia.ganhar_arma("Doze 2 canos", 8)
+	await _quadros(3)
+	if retorno.armas_anunciadas != antes + 1:
+		_erro("a arma nova foi anunciada %d vezes, e nao 1" % (retorno.armas_anunciadas - antes))
+	await _quadros(10)
+	if retorno.armas_anunciadas != antes + 1:
+		_erro("a arma nova foi anunciada de novo")
+	print("  a cura tem a faixa dela; a porta de casa nao tem faixa; a arma nova e anunciada uma vez")
+	Travessia.campanha = ""
+	Travessia.missao_feita = false
+
+# --- 4. o radio -----------------------------------------------------------------
+
+func _o_radio(caixa: Node) -> void:
+	print("4. o chiado do radio")
+	var painel := caixa.get_node("Caixa") as Control
+	var antes: int = caixa.chiados
+	caixa.pelo_radio("Antônio", PackedStringArray(["um"]))
+	caixa.pelo_radio("Dr. Farias", PackedStringArray(["dois"]))
+	await _quadros(2)
+	if caixa.chiados != antes + 1:
+		_erro("o radio que comecou a falar chiou %d vezes, e nao 1" % (caixa.chiados - antes))
+	if not await _esperar(func() -> bool: return not painel.visible, 8.0):
+		_erro("as falas do radio nao passaram")
+	if caixa.chiados != antes + 1:
+		_erro("a fala de radio emendada chiou de novo (%d)" % (caixa.chiados - antes))
+
+	caixa.falar("Teste", PackedStringArray(["de perto"]))
+	await _quadros(2)
+	if caixa.chiados != antes + 1:
+		_erro("a fala de perto chiou")
+	await _apertar_e()
+	await _apertar_e()
+	await _quadros(3)
+	if get_tree().paused:
+		_erro("a fala de perto do teste nao fechou")
+
+	caixa.pelo_radio("Antônio", PackedStringArray(["tres"]))
+	await _quadros(2)
+	if caixa.chiados != antes + 2:
+		_erro("o radio que voltou a falar depois de calado nao chiou")
+	caixa.calar_o_radio()
+	await _quadros(2)
+	print("  chia quando comeca, nao a cada fala emendada; de perto nao chia")
+
+# --- 5. a pausa -----------------------------------------------------------------
+
+func _a_pausa(caixa: Node) -> void:
+	print("5. a pausa")
+	for cena in ["res://rua/rua.tscn", "res://casa/casa.tscn"]:
+		if not Pausa.vale_em(cena):
+			_erro("a pausa nao vale em %s" % cena)
+	for cena in ["res://titulo.tscn", "res://cena_inicial/cena_inicial.tscn", "res://fim_de_jogo.tscn"]:
+		if Pausa.vale_em(cena):
+			_erro("a pausa vale em %s" % cena)
+	# Esta ferramenta nao e a rua nem a casa: aqui o Esc nao abre nada.
+	Pausa.sempre_vale = false
+	await _apertar("ui_cancel")
+	if Pausa.aberta:
+		_erro("a pausa abriu numa cena que nao e a rua nem a casa")
+		Pausa.fechar()
+
+	Pausa.sempre_vale = true
+	await _apertar("ui_cancel")
+	if not Pausa.aberta or not get_tree().paused or Engine.time_scale != 0.0:
+		_erro("o Esc nao abriu a pausa com tudo parado (aberta %s, arvore %s, tempo %s)"
+			% [Pausa.aberta, get_tree().paused, Engine.time_scale])
+	elif not (Pausa._tela as Control).visible or not (Pausa._principal as Control).visible:
+		_erro("a pausa abriu sem mostrar o menu")
+	# O texto de como se joga e o do titulo.
+	if Pausa._tela != null:
+		var titulo := CENA_DO_TITULO.instantiate()
+		var do_titulo: String = (titulo.get_node("Conteudo/ComoSeJoga/Texto") as Label).text
+		titulo.free()
+		var achou := false
+		for filho in (Pausa._como_se_joga as Node).get_children():
+			if filho is Label and (filho as Label).text == do_titulo and do_titulo != "":
+				achou = true
+		if not achou:
+			_erro("o \"como se joga\" da pausa nao e o texto do titulo")
+		# De um painel de dentro, o Esc volta ao principal em vez de fechar.
+		Pausa._mostrar(Pausa._como_se_joga)
+		await _apertar("ui_cancel")
+		if not Pausa.aberta or not (Pausa._principal as Control).visible:
+			_erro("o Esc dentro do \"como se joga\" nao voltou ao menu principal")
+	await _apertar("ui_cancel")
+	if Pausa.aberta or get_tree().paused or Engine.time_scale != 1.0:
+		_erro("o Esc nao fechou a pausa devolvendo o jogo (aberta %s, arvore %s, tempo %s)"
+			% [Pausa.aberta, get_tree().paused, Engine.time_scale])
+	else:
+		print("  abre e fecha com o Esc; arvore e tempo param e voltam")
+
+	# O Esc da mochila e do mapa e deles.
+	await _apertar("mochila")
+	if not TelaDaMochila.aberta:
+		_erro("a tela da mochila nao abriu (teste)")
+	await _apertar("ui_cancel")
+	if TelaDaMochila.aberta:
+		_erro("o Esc nao fechou a mochila")
+	if Pausa.aberta:
+		_erro("o Esc que fechou a mochila abriu a pausa")
+		Pausa.fechar()
+	await _apertar("mapa")
+	if not TelaDoMapa.aberto:
+		_erro("o mapa nao abriu (teste)")
+	await _apertar("ui_cancel")
+	if TelaDoMapa.aberto:
+		_erro("o Esc nao fechou o mapa")
+	if Pausa.aberta:
+		_erro("o Esc que fechou o mapa abriu a pausa")
+		Pausa.fechar()
+	print("  o Esc da mochila e do mapa nao abre a pausa")
+
+	# No meio de uma fala de perto: a conversa espera e continua parada.
+	var texto := caixa.get_node("Caixa/Linha/Coluna/Texto") as Label
+	caixa.falar("Teste", PackedStringArray(["uma linha bem comprida para ainda estar sendo escrita quando a pausa abrir", "duas"]))
+	await _quadros(3)
+	if not get_tree().paused or not CaixaDeFala.aberta:
+		_erro("a fala de perto nao parou o jogo (teste)")
+	await _apertar("ui_cancel")
+	if not Pausa.aberta:
+		_erro("a pausa nao abriu no meio da fala de perto")
+	var letras := texto.visible_characters
+	var linha := texto.text
+	await _apertar_e()
+	await _quadros(5)
+	if texto.text != linha or texto.visible_characters != letras:
+		_erro("a conversa andou por tras do menu de pausa")
+	await _apertar("ui_cancel")
+	await _quadros(2)
+	if Pausa.aberta:
+		_erro("a pausa nao fechou no meio da fala de perto")
+	if not get_tree().paused or not CaixaDeFala.aberta:
+		_erro("fechar a pausa soltou o jogo no meio da fala de perto")
+	if Engine.time_scale != 1.0:
+		_erro("o tempo nao voltou depois da pausa (%s)" % Engine.time_scale)
+	# A conversa segue de onde estava e fecha normalmente.
+	if not await _esperar(func() -> bool: return texto.visible_characters >= texto.text.length(), 4.0):
+		_erro("a linha nao voltou a ser escrita depois da pausa")
+	await _apertar_e()
+	if texto.text != "duas":
+		_erro("depois da pausa o E nao passou para a linha seguinte (\"%s\")" % texto.text)
+	await _esperar(func() -> bool: return texto.visible_characters >= texto.text.length(), 2.0)
+	await _apertar_e()
+	await _quadros(3)
+	if get_tree().paused or CaixaDeFala.aberta:
+		_erro("o jogo ficou parado depois da fala de perto")
+	else:
+		print("  no meio da fala de perto: a conversa espera, e o jogo continua parado por ela")
+
+	# O volume.
+	for i in 15:
+		Pausa.mudar_o_volume(1)
+	if Pausa.nivel_do_volume() != Pausa.VOLUME_CHEIO:
+		_erro("o volume passou do teto (%d)" % Pausa.nivel_do_volume())
+	var mestre := AudioServer.get_bus_index("Master")
+	if absf(AudioServer.get_bus_volume_db(mestre)) > 0.01 or AudioServer.is_bus_mute(mestre):
+		_erro("volume cheio nao e 0 dB no barramento mestre")
+	for i in 5:
+		Pausa.mudar_o_volume(-1)
+	if absf(AudioServer.get_bus_volume_db(mestre) - linear_to_db(0.5)) > 0.01:
+		_erro("volume 5 de 10 nao e metade (%.2f dB)" % AudioServer.get_bus_volume_db(mestre))
+	for i in 15:
+		Pausa.mudar_o_volume(-1)
+	if Pausa.nivel_do_volume() != 0 or not AudioServer.is_bus_mute(mestre):
+		_erro("o volume nao chegou a zero mudo (%d)" % Pausa.nivel_do_volume())
+	while Pausa.nivel_do_volume() < _volume_no_comeco:
+		Pausa.mudar_o_volume(1)
+	print("  o volume vai de 0 a %d e volta" % Pausa.VOLUME_CHEIO)
+	Pausa.sempre_vale = false
+
+# --- 6. os cantos da HUD --------------------------------------------------------
+
+func _a_hud(caixa: Node, mochila: Node) -> void:
+	print("6. os cantos da HUD e a caixa de fala")
+	var hud := _rua.get_node("Hud")
+	var esquerda := hud.get_node("Esquerda") as Label
+	var direita := hud.get_node("Direita") as Label
+	var painel := caixa.get_node("Caixa") as Control
+	# As linhas mais compridas que a HUD escreve: a pedra na mao, com a arma e
+	# a garrafa no scroll, e a mochila com os tres ingredientes.
+	Travessia.arremessaveis = { "pedra": 3, "garrafa": 1 }
+	Travessia.na_mao = "pedra"
+	for ingrediente in Travessia.INGREDIENTES:
+		mochila.guardar(ingrediente)
+	Travessia.campanha = "entrega"
+	await _quadros(4)
+	if esquerda.autowrap_mode == TextServer.AUTOWRAP_OFF or direita.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		_erro("os cantos da HUD nao quebram a linha")
+	var coluna_esquerda := esquerda.offset_right - esquerda.offset_left
+	var coluna_direita := direita.offset_right - direita.offset_left
+	if esquerda.size.x > coluna_esquerda + 1.0:
+		_erro("o canto esquerdo da HUD cresceu para %d px (a coluna tem %d)" % [roundi(esquerda.size.x), roundi(coluna_esquerda)])
+	if direita.size.x > coluna_direita + 1.0:
+		_erro("o canto direito da HUD cresceu para %d px (a coluna tem %d)" % [roundi(direita.size.x), roundi(coluna_direita)])
+	if esquerda.offset_right >= painel.offset_left:
+		_erro("a caixa de fala comeca (%d) antes do fim do canto esquerdo da HUD (%d)" % [roundi(painel.offset_left), roundi(esquerda.offset_right)])
+	if -direita.offset_left >= -painel.offset_right:
+		_erro("a caixa de fala acaba depois do comeco do canto direito da HUD")
+	if esquerda.get_line_count() <= esquerda.text.count("\n") + 1:
+		_erro("a linha comprida do canto esquerdo nao quebrou (%d linhas)" % esquerda.get_line_count())
+	print("  canto esquerdo: %d px de coluna, %d linhas; caixa de fala de %d a %d da borda"
+		% [roundi(coluna_esquerda), esquerda.get_line_count(), roundi(painel.offset_left), roundi(painel.offset_right)])

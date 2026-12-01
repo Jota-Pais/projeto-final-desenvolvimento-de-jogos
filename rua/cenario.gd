@@ -85,6 +85,9 @@ const PERTO_DA_PILHA := 45.0
 ## sistema de onda: e o povoamento continuando a acontecer, no ritmo do relogio.
 const ZUMBIS_DA_NOITE := 14
 const ZUMBIS_DA_NOITE_A_MAIS_NO_FIM := 10
+## A semente do tipo dos zumbis que a noite traz (Zumbi.tipo_sorteado): somada
+## a ordem em que cada um chega, fica longe dos indices dos pontos do mapa.
+const SEMENTE_DA_NOITE := 100000
 
 ## Dentro do cerco do tutorial, quao longe do jogador o zumbi da noite nasce:
 ## um pouco alem da meia diagonal da tela (1280 x 720 com zoom 2, ~370 px), para
@@ -842,7 +845,7 @@ func _povoar_em_volta() -> void:
 		if _pontos_limpos.has(i):
 			continue
 		if distancia <= RAIO_VIVO and not vivo:
-			_zumbis_vivos[i] = _criar_zumbi(ponto, i)
+			_zumbis_vivos[i] = _criar_zumbi(ponto, i, Zumbi.tipo_sorteado(i, Travessia.dia))
 		elif distancia > RAIO_MORTO and vivo:
 			(_zumbis_vivos[i] as Node).queue_free()
 			_zumbis_vivos.erase(i)
@@ -862,7 +865,10 @@ func _a_noite_traz_mais() -> void:
 		* float(zumbis_da_noite_no_dia(Travessia.dia, Travessia.PRAZO_DA_CURA))))
 	while _zumbis_da_noite < devidos:
 		_zumbis_da_noite += 1
-		_criar_zumbi(_um_lugar_livre_no_anel())
+		# O tipo sai da mistura do dia, como o do povoamento; a semente e a ordem
+		# em que a noite o trouxe, longe dos indices dos pontos do mapa.
+		_criar_zumbi(_um_lugar_livre_no_anel(), -1,
+			Zumbi.tipo_sorteado(SEMENTE_DA_NOITE + _zumbis_da_noite, Travessia.dia))
 
 ## Um ponto livre num anel em volta do jogador.
 ##
@@ -937,9 +943,16 @@ func _dentro_de_predio(ponto: Vector2) -> bool:
 
 ## O indice e o ponto de povoamento de onde ele saiu, ou -1 para quem a noite
 ## trouxe. E o que permite anotar que aquele ponto foi limpo a tiro.
-func _criar_zumbi(onde: Vector2, indice := -1) -> Node:
+##
+## `tipo` e uma chave de Zumbi.TIPOS (30/11/2026). **Quem chama de fora e nao
+## diz nada recebe um comum**: os zumbis de posto do tutorial e as ferramentas
+## continuam com o zumbi de sempre, em qualquer dia. O povoamento e a noite,
+## aqui dentro, passam o tipo que a mistura do dia sorteou
+## (Zumbi.tipo_sorteado), e a campanha passa o de cada zumbi de missao.
+func _criar_zumbi(onde: Vector2, indice := -1, tipo := "comum") -> Node:
 	var zumbi := CENA_DO_ZUMBI.instantiate()
 	zumbi.position = onde
+	zumbi.ser(tipo)
 	add_child(zumbi)
 	zumbi.morreu.connect(_ao_morrer_o_zumbi.bind(zumbi, indice))
 	# Cada zumbi guarda a lista de corpos que a linha de visao dele ignora, e

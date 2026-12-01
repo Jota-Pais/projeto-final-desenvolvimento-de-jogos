@@ -28,6 +28,16 @@ extends Node
 ## agachado contra os 420 s de luz do dia. Missao que nao cabe no dia e
 ## problema de desenho, e ninguem descobre jogando dois minutos.
 ##
+## E, desde 30/11/2026, **os tipos e a ameaca**: cada zumbi de missao e do
+## tipo que a campanha diz (rua/zumbi.gd, TIPOS: a porta do hospital com dois
+## comuns e, no dia da entrega, com um parrudo e um vigia; os fieis podres; o
+## Ze parrudo, e a Doze que chega de manha da conta dele), o caminho rente a
+## parede do hospital fica fora do cone dos guardas nos dois dias, e no fim
+## sai **a tabela de ameaca por missao**: no dia em que cada uma cai no
+## caminho critico, quantos zumbis de cada tipo ficam perto do caminho a pe de
+## casa ate o lugar (a menos da vista deles), os de posto da missao, e um
+## numero so. E o dado do grafico de ritmo.
+##
 ## Espera por condicao com limite de tempo real, como o conferir_tutorial.
 
 const CENA_DA_RUA := preload("res://rua/rua.tscn")
@@ -40,6 +50,8 @@ const Campanha := preload("res://rua/campanha.gd")
 const CaixaDeFala := preload("res://rua/caixa_de_fala.gd")
 const Jogador := preload("res://rua/jogador.gd")
 const Relogio := preload("res://rua/relogio.gd")
+const Zumbi := preload("res://rua/zumbi.gd")
+const Arma := preload("res://rua/arma.gd")
 
 ## A grade do orcamento: o mundo inteiro, em celulas deste lado.
 const PASSO := 32.0
@@ -54,6 +66,16 @@ var _jogador: Node2D
 var _campanha: Node
 var _mochila: Node
 var _caixa: Node
+## Quanto alem da propria vista um zumbi da rua ainda conta como vizinho do
+## caminho (px de mundo, 15 m): nao ve quem passa, mas vagando chega la - cada
+## zumbi anda de 60 a 210 px por vez, sem rumo, o dia inteiro.
+const VIZINHANCA := 600.0
+
+## A grade do mundo inteiro, montada no orcamento e guardada para a tabela de
+## ameaca: o caminho a pe de casa ate cada lugar.
+var _grade: AStarGrid2D
+## Uma linha por missao, na ordem em que foram medidas (ver `_anotar_a_ameaca`).
+var _ameacas: Array = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -204,6 +226,8 @@ func _conferir() -> void:
 	await _a_entrega()
 	print("\n7. a ordem das missoes")
 	_a_ordem()
+	print("\n8. a ameaca no caminho de cada missao")
+	_a_tabela_de_ameaca()
 
 # --- 0. o orcamento -----------------------------------------------------------
 
@@ -233,16 +257,10 @@ func _orcamento() -> void:
 					grade.set_point_solid(Vector2i(c, l), true)
 					break
 
+	_grade = grade
 	var casa := Mapa.onde_o_jogador_nasce()
 	var portao := Mapa.ponto_do_png(Tutorial.CONVERSA_NO_PORTAO)
-	var lugares := {
-		"farmacia": Campanha.NOME_DA_FARMACIA,
-		"hospital": Campanha.NOME_DO_HOSPITAL,
-		"agua_benta": Campanha.NOME_DA_IGREJA,
-		"cachaca": Campanha.NOME_DO_BAR,
-		"melancia": Campanha.NOME_DA_BANCA,
-		"entrega": Campanha.NOME_DO_HOSPITAL,
-	}
+	var lugares := _lugares()
 	var dia := Relogio.DURACAO_DO_DIA
 	print("  %-11s %-22s %6s %10s %9s %10s %7s" % ["missao", "lugar", "ida", "ida+volta", "andando", "agachado", "do dia"])
 	for missao in Travessia.MISSOES:
@@ -268,6 +286,17 @@ func _orcamento() -> void:
 				missao, andando / dia * 100.0, TETO_ANDANDO * 100.0])
 	print("  o dia tem %.0f s de luz; andando a %.1f m/s, agachado a %.2f m/s" % [
 		dia, Jogador.VELOCIDADE / 40.0, Jogador.VELOCIDADE_AGACHADO / 40.0])
+
+## O lugar de cada missao, pelo nome da construcao no mapa.
+func _lugares() -> Dictionary:
+	return {
+		"farmacia": Campanha.NOME_DA_FARMACIA,
+		"hospital": Campanha.NOME_DO_HOSPITAL,
+		"agua_benta": Campanha.NOME_DA_IGREJA,
+		"cachaca": Campanha.NOME_DO_BAR,
+		"melancia": Campanha.NOME_DA_BANCA,
+		"entrega": Campanha.NOME_DO_HOSPITAL,
+	}
 
 ## O comprimento do caminho da grade entre dois pontos, em metros; 0 sem
 ## caminho.
@@ -301,7 +330,9 @@ func _a_farmacia() -> void:
 		_erro("o antiacido nao esta em movel nenhum da Farmacia")
 		return
 	print("  o antiacido esta em '%s', em %s (%s)" % [movel.rotulo, movel.position, Mapa.lugar_em(movel.position)])
+	_anotar_a_ameaca("farmacia")
 	var da_avenida: Array = _campanha._zumbis_de_posto
+	_os_tipos_de(da_avenida, ["comum"], "o zumbi da avenida")
 	if da_avenida.size() != 1 or not da_avenida[0].de_posto():
 		_erro("o zumbi de posto da avenida nao esta la (%d de posto)" % da_avenida.size())
 	elif Mapa.dentro_do_cerco((da_avenida[0] as Node2D).global_position):
@@ -374,7 +405,10 @@ func _o_hospital() -> void:
 	if not is_instance_valid(doutor) or not Construcao.contem(hospital, doutor.global_position):
 		_erro("o doutor nao esta dentro do hospital")
 		return
+	_anotar_a_ameaca("hospital")
 	var guardas: Array = _campanha._guardas
+	_os_tipos_de(guardas, Campanha.GUARDAS_DO_HOSPITAL, "os zumbis da porta do hospital")
+	_rente_a_parede(hospital, guardas)
 	var de_posto := 0
 	for zumbi in _campanha._zumbis_de_posto:
 		if is_instance_valid(zumbi) and zumbi.de_posto():
@@ -438,6 +472,8 @@ func _a_agua_benta() -> void:
 		if zumbi.de_posto() and Construcao.contem(igreja, (zumbi as Node2D).global_position) \
 				and (zumbi._olhando as Vector2).dot(altar) > 0.9:
 			certos += 1
+	_anotar_a_ameaca("agua_benta")
+	_os_tipos_de(fileiras, [Campanha.TIPO_DOS_FIEIS], "os fieis da igreja")
 	var esperados: int = Campanha.FILEIRAS_DA_IGREJA * Campanha.COLUNAS_DA_IGREJA
 	if certos != esperados:
 		_erro("%d de %d zumbis de posto na igreja, virados para o altar" % [certos, esperados])
@@ -529,6 +565,19 @@ func _a_cachaca() -> void:
 			or ze.nome_proprio != Falas.NOME_DO_ZE or not Construcao.contem(bar, ze.global_position):
 		_erro("o Ze nao esta de posto dentro do bar, com nome e com a cachaca")
 		return
+	_anotar_a_ameaca("cachaca")
+	_os_tipos_de([ze], [Campanha.TIPO_DO_ZE], "o Ze")
+	var doze: Dictionary = Arma.ARMAS[Campanha.ARMA_DO_ZE]
+	var tiros_da_doze := ceili(float(ze.vida_cheia) / (float(doze["dano"]) * float(doze["projeteis"])))
+	var tiros_da_9mm := ceili(float(ze.vida_cheia) / float(Arma.ARMAS[Travessia.ARMA_DE_COMECO]["dano"]))
+	if tiros_da_doze > Campanha.CARTUCHOS_DA_DOZE:
+		_erro("o Ze pede %d tiros da %s de perto, e a manha so da %d cartuchos" % [
+			tiros_da_doze, Campanha.ARMA_DO_ZE, Campanha.CARTUCHOS_DA_DOZE])
+	elif float(tiros_da_9mm) <= float(Travessia.BALAS_DE_COMECO) / 2.0:
+		_erro("o Ze cai com %d tiros de 9mm: nao e ele que pede a %s" % [tiros_da_9mm, Campanha.ARMA_DO_ZE])
+	else:
+		print("  o Ze e um %s: %d tiros de 9mm, ou %d da %s de perto (a manha da %d cartuchos)" % [
+			ze.tipo, tiros_da_9mm, tiros_da_doze, Campanha.ARMA_DO_ZE, Campanha.CARTUCHOS_DA_DOZE])
 	var garrafas := 0
 	var moveis: Array[Node2D] = _campanha._moveis_de(bar)
 	for movel in moveis:
@@ -571,6 +620,7 @@ func _a_melancia() -> void:
 		return
 	if not _aviso("manha:melancia"):
 		_erro("a fala da manha da melancia nao tocou")
+	_anotar_a_ameaca("melancia")
 	await _objetivo_e("melancia_ir", "de manha")
 	var caixa: Node2D = _campanha._movel_do_item
 	if caixa == null or not Falas.MELANCIA in caixa.achados:
@@ -658,6 +708,10 @@ func _a_entrega() -> void:
 	if not is_instance_valid(doutor) or not _campanha._maca.tem_biombo():
 		_erro("no dia da entrega o doutor e o biombo deviam estar no hospital")
 		return
+	_anotar_a_ameaca("entrega")
+	var porta_da_entrega: Array = _campanha._guardas
+	_os_tipos_de(porta_da_entrega, Campanha.GUARDAS_DA_ENTREGA, "os zumbis da porta no dia da entrega")
+	_rente_a_parede(_construcao(Campanha.NOME_DO_HOSPITAL), porta_da_entrega)
 	# A cena: o preparo, a maca, o biombo saindo, a revelacao, a cura.
 	_jogador.global_position = doutor.global_position + Vector2(0.0, 40.0)
 	if not await _esperar(func() -> bool: return CaixaDeFala.aberta, 3.0):
@@ -725,3 +779,136 @@ func _a_ordem() -> void:
 	for missao in Travessia.MISSOES:
 		if not Campanha.MANHAS.has(missao):
 			_erro("a missao '%s' nao tem fala da manha" % missao)
+
+# --- os tipos das missoes e a ameaca (30/11/2026) -----------------------------
+
+## Os zumbis de `quais` sao dos tipos de `tipos`, na ordem (um tipo so vale
+## para todos).
+func _os_tipos_de(quais: Array, tipos: Array, quem: String) -> void:
+	var achados: Array[String] = []
+	var certo := true
+	for i in quais.size():
+		var zumbi = quais[i]
+		if not is_instance_valid(zumbi):
+			continue
+		achados.append(zumbi.tipo)
+		if zumbi.tipo != tipos[mini(i, tipos.size() - 1)]:
+			certo = false
+	if not certo:
+		_erro("%s: os tipos sao %s e deviam ser %s" % [quem, achados, tipos])
+	elif not achados.is_empty():
+		print("  %s: %s" % [quem, ", ".join(achados)])
+
+## **O furtivo continua possivel na porta do hospital**: o caminho rente a
+## parede, da quina ate o vao, fica fora do cone dos guardas - eles olham para
+## fora, e o cone de nenhum dos tipos (nem o do vigia, de 140 graus) dobra para
+## tras. E de frente, de pe na rua, alguem ve: a porta nao esta de graca.
+## Geometria pura, pelo posto, pelo olhar e pela vista de dia de cada um - nao
+## depende de quem a horda acordou no meio da conferencia.
+func _rente_a_parede(hospital: Dictionary, guardas: Array) -> void:
+	if hospital.is_empty() or guardas.is_empty():
+		return
+	var porta := Construcao.porta_de(hospital)
+	var fora := Construcao.normal_de(hospital)
+	var ao_longo := Construcao.eixo_da_fachada(hospital)
+	var vistos := 0
+	for passo in range(-20, 21):
+		var ponto := porta + fora * 24.0 + ao_longo * (20.0 * float(passo))
+		for zumbi in guardas:
+			if is_instance_valid(zumbi) and _no_cone(zumbi, ponto):
+				vistos += 1
+	var de_frente := false
+	for zumbi in guardas:
+		if is_instance_valid(zumbi) and _no_cone(zumbi, porta + fora * 200.0):
+			de_frente = true
+	if vistos > 0:
+		_erro("rente a parede do hospital ha %d ponto(s) dentro do cone de um guarda: o furtivo nao passa" % vistos)
+	elif not de_frente:
+		_erro("de frente para a porta do hospital, a 5 m, nenhum guarda ve: a porta esta de graca")
+	else:
+		print("  rente a parede, da quina ao vao, fora do cone dos guardas; de frente, a 5 m, eles veem")
+
+## Se `ponto` cai no cone de um zumbi de posto: dentro da vista de dia do tipo
+## dele e da abertura, para onde ele olha. Sem parede: e o pior caso.
+func _no_cone(zumbi: Node2D, ponto: Vector2) -> bool:
+	var para: Vector2 = ponto - zumbi.global_position
+	if para.length() > float(zumbi.vista):
+		return false
+	return absf(rad_to_deg(para.angle_to(zumbi._olhando))) <= float(zumbi.abertura) / 2.0
+
+## Uma linha da tabela de ameaca, para a missao que acabou de ser montada no
+## dia dela: os zumbis da rua a menos da propria vista do caminho a pe de casa
+## ate a frente do lugar (pelos pontos de zumbi do dia e pelo tipo que cada um
+## sorteia - sem os que cederam a vez aos de posto), mais os de posto da
+## missao, que estao la de qualquer jeito.
+func _anotar_a_ameaca(missao: String) -> void:
+	if _grade == null:
+		return
+	var c := _construcao(_lugares()[missao])
+	if c.is_empty():
+		return
+	var casa := Mapa.onde_o_jogador_nasce()
+	var frente := Construcao.porta_de(c) + Construcao.normal_de(c) * 60.0
+	var caminho := _grade.get_point_path(_livre_perto(_grade, casa), _livre_perto(_grade, frente))
+	var metros := 0.0
+	for i in range(1, caminho.size()):
+		metros += caminho[i - 1].distance_to(caminho[i]) / 40.0
+	var cenario := _rua.get_node("Cenario")
+	var pontos: Array = cenario._pontos_de_zumbi
+	var da_rua := {}
+	var vizinhos := 0
+	var ameaca := 0.0
+	for i in pontos.size():
+		if cenario._pontos_limpos.has(i):
+			continue
+		var qual: String = Zumbi.tipo_sorteado(i, Travessia.dia)
+		if _perto_do_caminho(caminho, pontos[i], float(Zumbi.TIPOS[qual]["vista"])):
+			da_rua[qual] = int(da_rua.get(qual, 0)) + 1
+			ameaca += Zumbi.ameaca_do_tipo(qual)
+		elif _perto_do_caminho(caminho, pontos[i], float(Zumbi.TIPOS[qual]["vista"]) + VIZINHANCA):
+			vizinhos += 1
+	var de_posto := {}
+	for zumbi in _campanha._zumbis_de_posto:
+		if not is_instance_valid(zumbi):
+			continue
+		de_posto[zumbi.tipo] = int(de_posto.get(zumbi.tipo, 0)) + 1
+		ameaca += Zumbi.ameaca_do_tipo(zumbi.tipo)
+	_ameacas.append({ "missao": missao, "dia": Travessia.dia, "metros": metros,
+		"da_rua": da_rua, "vizinhos": vizinhos, "de_posto": de_posto, "ameaca": ameaca })
+
+func _perto_do_caminho(caminho: PackedVector2Array, ponto: Vector2, raio: float) -> bool:
+	for p in caminho:
+		if p.distance_to(ponto) <= raio:
+			return true
+	return false
+
+## A tabela, e duas coisas que ela tem que dizer: toda missao foi medida, e a
+## entrega - o mesmo caminho do hospital, quatro dias depois e com a porta mais
+## forte - aperta mais que o dia do doutor.
+func _a_tabela_de_ameaca() -> void:
+	var cabecalho := "  %-11s %3s %6s  " % ["missao", "dia", "ida"]
+	for qual in Zumbi.ORDEM_DOS_TIPOS:
+		cabecalho += "%9s" % qual
+	print(cabecalho + "  vizinhos   de posto                 ameaca")
+	var por_missao := {}
+	for linha in _ameacas:
+		por_missao[linha["missao"]] = linha
+		var texto := "  %-11s %3d %4.0f m  " % [linha["missao"], linha["dia"], linha["metros"]]
+		for qual in Zumbi.ORDEM_DOS_TIPOS:
+			texto += "%9d" % int((linha["da_rua"] as Dictionary).get(qual, 0))
+		var postos: Array[String] = []
+		for qual in Zumbi.ORDEM_DOS_TIPOS:
+			if (linha["de_posto"] as Dictionary).has(qual):
+				postos.append("%d %s" % [linha["de_posto"][qual], qual])
+		print("%s %9d   %-24s %6.1f" % [texto, int(linha["vizinhos"]),
+			", ".join(postos) if not postos.is_empty() else "-", linha["ameaca"]])
+	print("  (por tipo: os da rua a menos da propria vista do caminho a pe de casa ate o lugar; vizinhos: os que")
+	print("   ficam ate %.0f m alem disso, e vagando chegam la; ameaca: os a vista mais os de posto, o comum valendo 1)" % (
+		VIZINHANCA / 40.0))
+	for missao in Travessia.MISSOES:
+		if not por_missao.has(missao):
+			_erro("a missao '%s' ficou fora da tabela de ameaca" % missao)
+	if por_missao.has("hospital") and por_missao.has("entrega") \
+			and float(por_missao["entrega"]["ameaca"]) <= float(por_missao["hospital"]["ameaca"]):
+		_erro("a entrega (ameaca %.1f) nao aperta mais que o dia do doutor (%.1f), no mesmo caminho" % [
+			por_missao["entrega"]["ameaca"], por_missao["hospital"]["ameaca"]])

@@ -2,7 +2,7 @@ extends Node
 ## Ferramenta. **Rode esta cena (F6) depois de mexer no zumbi, na navegacao ou
 ## no layout do bairro.**
 ##
-## Confere as seis coisas que fazem o zumbi servir a core mechanic:
+## Confere as sete coisas que fazem o zumbi servir a core mechanic:
 ##
 ##  1. nenhum zumbi nasce dentro de parede;
 ##  2. a navegacao acha caminho da rua ate dentro de casa, do galpao e do
@@ -11,7 +11,14 @@ extends Node
 ##     barreiras (21/10/2026), ve atraves de grade e nao de tapume nem muro;
 ##  4. ele persegue, toca, e o toque **interrompe o vasculho**;
 ##  5. ele **entra na casa** atras de voce;
-##  6. quem enxerga chama a horda.
+##  6. quem enxerga chama a horda;
+##  7. **os tipos e a mistura de cada dia** (30/11/2026): o comum e o zumbi de
+##     sempre, cada tipo respeita o que promete (o corredor entre o andar e o
+##     correr do jogador, o podre abaixo do comum em tudo, o parrudo aguentando
+##     mais e mais lento, o vigia vendo mais longe), da para distinguir um do
+##     outro pelo tamanho e pela tinta, a mistura de cada dia soma 1, o dia 1 e
+##     so comum, o sorteio do tipo e o mesmo para o mesmo ponto e dia, e a
+##     ameaca cresce do dia 2 ao 7.
 ##
 ## Existe porque essa classe de bug nao aparece lendo o codigo. Na primeira
 ## rodada achou tres, todos de comportamento e nao de erro em tela:
@@ -34,6 +41,10 @@ const CENA_DA_RUA := preload("res://rua/rua.tscn")
 ## ele encolheu (20/10/2026).
 const Zumbi := preload("res://rua/zumbi.gd")
 const Camadas := preload("res://rua/camadas.gd")
+const Jogador := preload("res://rua/jogador.gd")
+const Arma := preload("res://rua/arma.gd")
+const Cenario := preload("res://rua/cenario.gd")
+const Boneco := preload("res://rua/boneco.gd")
 
 # Os estados do zumbi, na ordem do enum dele.
 const VAGANDO := 0
@@ -93,7 +104,8 @@ func _physics_process(_delta: float) -> void:
 		6: _conferir_dentro_de_casa()
 		7: _preparar_horda()
 		8: _conferir_horda()
-		9:
+		9: _os_tipos(); _passar()
+		10:
 			print("\n%s" % ("SEM PROBLEMAS" if _falhas == 0 else "%d PROBLEMA(S)" % _falhas))
 			get_tree().quit(0 if _falhas == 0 else 1)
 
@@ -597,3 +609,221 @@ func _conferir_horda() -> void:
 	else:
 		print("  1 enxergou e %d de 3 vizinhos vieram atras" % _horda_acordados.size())
 	_passar()
+
+# --- 7. os tipos e a mistura de cada dia (30/11/2026) ------------------------
+
+## Os campos que todo tipo tem que ter (rua/zumbi.gd, TIPOS).
+const CAMPOS_DO_TIPO := ["vida", "dano", "vagando", "perseguindo", "vista", "abertura", "chamado", "escala", "tinta"]
+## Quao diferentes duas tintas tem que ser (distancia no cubo RGB) para dois
+## tipos do mesmo tamanho se distinguirem de relance.
+const TINTAS_DIFERENTES := 0.3
+## Quanto a fracao sorteada de um tipo pode fugir da mistura, em 2000 sorteios.
+const FOLGA_DO_SORTEIO := 0.04
+
+func _os_tipos() -> void:
+	print("\n7. os tipos e a mistura de cada dia")
+	var tipos: Dictionary = Zumbi.TIPOS
+	var comum: Dictionary = tipos["comum"]
+
+	# Todo tipo esta na ordem do sorteio e tem todos os campos.
+	for qual in tipos:
+		if not qual in Zumbi.ORDEM_DOS_TIPOS:
+			_erro("o tipo '%s' nao esta em ORDEM_DOS_TIPOS: nunca seria sorteado" % qual)
+		for campo in CAMPOS_DO_TIPO:
+			if not (tipos[qual] as Dictionary).has(campo):
+				_erro("o tipo '%s' nao tem '%s'" % [qual, campo])
+	for qual in Zumbi.ORDEM_DOS_TIPOS:
+		if not tipos.has(qual):
+			_erro("ORDEM_DOS_TIPOS cita '%s', que nao existe em TIPOS" % qual)
+	if _falhas > 0:
+		return
+
+	print("  tipo       vida  dano  vaga  persegue  vista  abertura  chamado  escala  ameaca")
+	for qual in Zumbi.ORDEM_DOS_TIPOS:
+		var f: Dictionary = tipos[qual]
+		print("  %-9s %5.0f %5.0f %5.1f %9.1f %6.0f %9.0f %8.0f %7.2f %7.2f" % [qual, f["vida"], f["dano"],
+			f["vagando"], f["perseguindo"], f["vista"], f["abertura"], f["chamado"], f["escala"],
+			Zumbi.ameaca_do_tipo(qual)])
+
+	# O comum e o zumbi de sempre, numero por numero.
+	var de_sempre := {
+		"vida": Zumbi.VIDA_CHEIA, "dano": Zumbi.DANO, "vagando": Zumbi.VELOCIDADE_VAGANDO,
+		"perseguindo": Zumbi.VELOCIDADE_PERSEGUINDO, "vista": Zumbi.ALCANCE_DA_VISTA,
+		"abertura": Zumbi.ABERTURA_DA_VISTA, "chamado": Zumbi.ALCANCE_DO_CHAMADO, "escala": 1.0,
+	}
+	for campo in de_sempre:
+		if not is_equal_approx(float(comum[campo]), float(de_sempre[campo])):
+			_erro("o comum mudou: '%s' e %s e era %s" % [campo, comum[campo], de_sempre[campo]])
+	if (comum["tinta"] as Color) != Color(1.0, 1.0, 1.0):
+		_erro("o comum ganhou tinta: era o boneco como ele e")
+
+	# O que cada tipo promete.
+	var podre: Dictionary = tipos["podre"]
+	for campo in ["vida", "dano", "vagando", "perseguindo", "vista", "abertura", "chamado"]:
+		if float(podre[campo]) >= float(comum[campo]):
+			_erro("o podre nao esta abaixo do comum em '%s' (%s contra %s)" % [campo, podre[campo], comum[campo]])
+	var corredor: Dictionary = tipos["corredor"]
+	if float(corredor["perseguindo"]) <= Jogador.VELOCIDADE or float(corredor["perseguindo"]) >= Jogador.VELOCIDADE_CORRENDO:
+		_erro("o corredor persegue a %.1f: tinha que ficar entre o andar (%.0f) e o correr (%.0f) do jogador" % [
+			corredor["perseguindo"], Jogador.VELOCIDADE, Jogador.VELOCIDADE_CORRENDO])
+	var parrudo: Dictionary = tipos["parrudo"]
+	if float(parrudo["vida"]) <= float(comum["vida"]) or float(parrudo["dano"]) <= float(comum["dano"]):
+		_erro("o parrudo nao aguenta nem bate mais que o comum")
+	if float(parrudo["perseguindo"]) >= float(comum["perseguindo"]):
+		_erro("o parrudo persegue a %.1f: tinha que ser mais lento que o comum (%.1f), para dar para contornar" % [
+			parrudo["perseguindo"], comum["perseguindo"]])
+	var vigia: Dictionary = tipos["vigia"]
+	for campo in ["vista", "abertura", "chamado"]:
+		if float(vigia[campo]) <= float(comum[campo]):
+			_erro("o vigia nao passa do comum em '%s' (%s contra %s)" % [campo, vigia[campo], comum[campo]])
+	# Ninguem alcanca quem corre: fugir tem que continuar possivel.
+	for qual in tipos:
+		if float(tipos[qual]["perseguindo"]) >= Jogador.VELOCIDADE_CORRENDO:
+			_erro("o %s persegue a %.1f, mais que o jogador correndo (%.0f): nao da para fugir" % [
+				qual, tipos[qual]["perseguindo"], Jogador.VELOCIDADE_CORRENDO])
+
+	# Quantos tiros cada tipo aguenta, com a 9mm e com a Doze de perto.
+	var beretta: Dictionary = Arma.ARMAS["Beretta 9mm"]
+	var doze: Dictionary = Arma.ARMAS["Doze 2 canos"]
+	var dano_da_beretta: float = float(beretta["dano"]) * float(beretta["projeteis"])
+	var dano_da_doze: float = float(doze["dano"]) * float(doze["projeteis"])
+	var linha := "  tiros para derrubar (9mm / Doze de perto):"
+	for qual in Zumbi.ORDEM_DOS_TIPOS:
+		linha += "  %s %d/%d" % [qual, ceili(float(tipos[qual]["vida"]) / dano_da_beretta),
+			ceili(float(tipos[qual]["vida"]) / dano_da_doze)]
+	print(linha)
+	if ceili(float(parrudo["vida"]) / dano_da_beretta) < 10:
+		_erro("o parrudo cai com menos de 10 tiros de 9mm: nao e o que pede mais que a 9mm")
+	if ceili(float(parrudo["vida"]) / dano_da_doze) > 4:
+		_erro("o parrudo pede mais de 4 tiros da Doze de perto: a arma que o jogador ganha para ele nao resolve")
+
+	# Da para distinguir de relance: dois tipos nunca tem o mesmo tamanho e a
+	# tinta parecida.
+	for i in Zumbi.ORDEM_DOS_TIPOS.size():
+		for j in range(i + 1, Zumbi.ORDEM_DOS_TIPOS.size()):
+			var a: Dictionary = tipos[Zumbi.ORDEM_DOS_TIPOS[i]]
+			var b: Dictionary = tipos[Zumbi.ORDEM_DOS_TIPOS[j]]
+			var ta: Color = a["tinta"]
+			var tb: Color = b["tinta"]
+			var longe := Vector3(ta.r - tb.r, ta.g - tb.g, ta.b - tb.b).length()
+			if is_equal_approx(float(a["escala"]), float(b["escala"])) and longe < TINTAS_DIFERENTES:
+				_erro("%s e %s tem o mesmo tamanho e tinta parecida (%.2f): nao se distinguem de relance" % [
+					Zumbi.ORDEM_DOS_TIPOS[i], Zumbi.ORDEM_DOS_TIPOS[j], longe])
+
+	_os_tipos_no_jogo()
+	_a_mistura_de_cada_dia()
+
+## Um zumbi de cada tipo, criado como o cenario cria: os numeros valem nele, o
+## boneco veste o tamanho e a tinta com o pe na borda de baixo da caixa, e o
+## parrudo aguenta os tiros que a tabela diz.
+func _os_tipos_no_jogo() -> void:
+	var cenario := _bairro.get_node("Cenario")
+	var canto := Mapa.MUNDO.position + Vector2(900.0, 300.0)
+	var i := 0
+	for qual in Zumbi.ORDEM_DOS_TIPOS:
+		i += 1
+		var ficha: Dictionary = Zumbi.TIPOS[qual]
+		var zumbi = cenario._criar_zumbi(canto + Vector2(120.0 * i, 0.0), -1, qual)
+		if zumbi.tipo != qual or not is_equal_approx(zumbi.vida, float(ficha["vida"])) \
+				or not is_equal_approx(zumbi.dano, float(ficha["dano"])) \
+				or not is_equal_approx(zumbi.velocidade_perseguindo, float(ficha["perseguindo"])) \
+				or not is_equal_approx(zumbi.vista, float(ficha["vista"])) \
+				or not is_equal_approx(zumbi.chamado, float(ficha["chamado"])):
+			_erro("o zumbi criado como '%s' nao ficou com os numeros do tipo" % qual)
+		if not is_equal_approx(zumbi.alcance_da_vista(), float(ficha["vista"])):
+			_erro("o %s ve a %.0f de dia, e o tipo diz %.0f" % [qual, zumbi.alcance_da_vista(), ficha["vista"]])
+		var boneco: Node2D = zumbi.get_node("Boneco")
+		if not is_equal_approx(boneco.scale.x, Boneco.ESCALA * float(ficha["escala"])):
+			_erro("o boneco do %s esta em escala %.2f, e seria %.2f" % [qual, boneco.scale.x, Boneco.ESCALA * float(ficha["escala"])])
+		if boneco.modulate != (ficha["tinta"] as Color):
+			_erro("o boneco do %s nao pegou a tinta do tipo" % qual)
+		# O pe (o boneco desenha o pe da rotacao sul a `pe` px do desenho abaixo
+		# do centro dele) na borda de baixo da caixa de colisao.
+		var pe: float = boneco.position.y + float(boneco.get("pe")) * boneco.scale.y
+		if absf(pe - Zumbi.TAMANHO.y / 2.0) > 0.01:
+			_erro("o pe do %s esta em %.2f, e a borda de baixo da caixa e %.2f" % [qual, pe, Zumbi.TAMANHO.y / 2.0])
+		# Os tiros de 9mm que ele aguenta: o ultimo derruba, o penultimo nao.
+		var tiros := ceili(float(ficha["vida"]) / 20.0)
+		for _n in tiros - 1:
+			zumbi.levar_tiro(20.0, Vector2.RIGHT)
+		if zumbi.morto:
+			_erro("o %s caiu antes do %do tiro de 9mm" % [qual, tiros])
+		zumbi.levar_tiro(20.0, Vector2.RIGHT)
+		if not zumbi.morto:
+			_erro("o %s nao caiu no %do tiro de 9mm" % [qual, tiros])
+		zumbi.queue_free()
+	# Sem dizer o tipo, quem chama de fora recebe um comum - em qualquer dia.
+	var dia := Travessia.dia
+	Travessia.dia = 7
+	var de_fora = cenario._criar_zumbi(canto + Vector2(0.0, 200.0))
+	Travessia.dia = dia
+	if de_fora.tipo != "comum":
+		_erro("_criar_zumbi sem tipo deu um '%s' no dia 7: o zumbi de posto do tutorial tem que ser comum" % de_fora.tipo)
+	de_fora.queue_free()
+	if _falhas == 0:
+		print("  um de cada tipo: numeros, tamanho, tinta e pe no lugar; cada um cai no tiro que a tabela diz")
+
+## A mistura de cada dia, o sorteio e a ameaca.
+func _a_mistura_de_cada_dia() -> void:
+	var dias: int = Zumbi.MISTURA_POR_DIA.size()
+	print("  dia   " + "  ".join(Zumbi.ORDEM_DOS_TIPOS) + "   pontos  ameaca media  ameaca do dia")
+	var pontos: int = Mapa.mundo()["zumbis"].size()
+	var anterior := -INF
+	for dia in range(1, Travessia.PRAZO_DA_CURA + 1):
+		var mistura: Dictionary = Zumbi.mistura_do_dia(dia)
+		var soma := 0.0
+		for qual in mistura:
+			if not Zumbi.TIPOS.has(qual):
+				_erro("a mistura do dia %d cita '%s', que nao e tipo" % [dia, qual])
+			soma += float(mistura[qual])
+		if absf(soma - 1.0) > 0.001:
+			_erro("a mistura do dia %d soma %.3f, e tinha que somar 1" % [dia, soma])
+		var na_rua := pontos + Cenario.zumbis_a_mais_no_dia(pontos, dia, Travessia.PRAZO_DA_CURA)
+		var ameaca := float(na_rua) * Zumbi.ameaca_da_mistura(dia)
+		var fracoes := ""
+		for qual in Zumbi.ORDEM_DOS_TIPOS:
+			fracoes += "%7.0f%%" % (float(mistura.get(qual, 0.0)) * 100.0)
+		print("  %3d %s %8d %13.2f %14.1f" % [dia, fracoes, na_rua, Zumbi.ameaca_da_mistura(dia), ameaca])
+		# Do dia 2 ao 7 a rua so aperta. (O dia 2 pode ser mais leve que o 1: e a
+		# primeira saida do bairro, e o podre esta la para isso.)
+		if dia >= 3 and dia <= 7 and ameaca <= anterior:
+			_erro("a ameaca do dia %d (%.1f) nao passa a do dia %d (%.1f)" % [dia, ameaca, dia - 1, anterior])
+		anterior = ameaca
+	# O dia 1 e so comum; depois do ultimo dia da tabela vale o ultimo.
+	var primeiro: Dictionary = Zumbi.mistura_do_dia(1)
+	if primeiro.size() != 1 or not is_equal_approx(float(primeiro.get("comum", 0.0)), 1.0):
+		_erro("o dia 1 nao e so comum: o tutorial e as ferramentas contam com isso")
+	if Zumbi.mistura_do_dia(dias + 5) != Zumbi.mistura_do_dia(dias):
+		_erro("depois do dia %d a mistura nao e a do ultimo dia da tabela" % dias)
+	for semente in 200:
+		if Zumbi.tipo_sorteado(semente, 1) != "comum":
+			_erro("o sorteio do dia 1 deu '%s' para o ponto %d" % [Zumbi.tipo_sorteado(semente, 1), semente])
+			break
+
+	# O sorteio: o mesmo ponto no mesmo dia da o mesmo tipo, e as fracoes
+	# sorteadas batem com a mistura.
+	for dia in range(2, dias + 1):
+		var contagem := {}
+		for semente in 2000:
+			var qual: String = Zumbi.tipo_sorteado(semente, dia)
+			if qual != Zumbi.tipo_sorteado(semente, dia):
+				_erro("o ponto %d deu dois tipos no dia %d" % [semente, dia])
+				break
+			contagem[qual] = int(contagem.get(qual, 0)) + 1
+		var mistura: Dictionary = Zumbi.mistura_do_dia(dia)
+		for qual in Zumbi.ORDEM_DOS_TIPOS:
+			var sorteada := float(contagem.get(qual, 0)) / 2000.0
+			var pedida := float(mistura.get(qual, 0.0))
+			if absf(sorteada - pedida) > FOLGA_DO_SORTEIO:
+				_erro("no dia %d o sorteio deu %.0f%% de %s, e a mistura pede %.0f%%" % [
+					dia, sorteada * 100.0, qual, pedida * 100.0])
+	# Um dia nao repete o sorteio do outro: senao o mesmo ponto teria o mesmo
+	# zumbi a semana inteira.
+	var iguais := 0
+	for semente in 400:
+		if Zumbi.tipo_sorteado(semente, 6) == Zumbi.tipo_sorteado(semente, 7):
+			iguais += 1
+	if iguais > 360:
+		_erro("o sorteio do dia 6 e o do dia 7 deram o mesmo tipo em %d de 400 pontos" % iguais)
+	if _falhas == 0:
+		print("  cada mistura soma 1, o dia 1 e so comum, o sorteio e estavel e bate com a mistura, e a ameaca cresce do dia 2 ao 7")
