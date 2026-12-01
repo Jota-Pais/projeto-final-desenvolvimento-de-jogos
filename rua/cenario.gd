@@ -196,6 +196,14 @@ const PASTA_DOS_DESENHOS := "res://rua/arte/objetos/"
 ## sala. Porta ao norte fica sem giro: girar 180 graus poria a face da frente
 ## em cima, onde a vista de cima inclinada nao mostra face nenhuma.
 const GIRO_POR_PORTA := { "norte": 0.0, "sul": 0.0, "leste": -PI / 2.0, "oeste": PI / 2.0 }
+## **Movel de predio com porta a leste ou a oeste nao gira mais** (01/12/2026,
+## Joao, na Farmacia: "esses itens nao tao numa posicao certa e nao combinam
+## com o estilo grafico do cenario"). O desenho e de frente; girado 90 graus o
+## armario aparecia deitado no chao. Encostado na parede do fundo, que nesses
+## predios e uma parede de lado, ele olha para a porta e mostra o lado,
+## desenhado por regra (rua/vasculhavel.gd, `olhando`) - a mesma saida que a
+## mobilia escrita a mao ja tinha desde 21/10/2026.
+const OLHANDO_POR_PORTA := { "leste": "leste", "oeste": "oeste" }
 const COR_PISO := Color("46403a")
 const COR_PISO_SEU := Color("463a2e")
 const COR_PAREDE := Color("6b6154")
@@ -709,9 +717,10 @@ func _povoar(construcao: Dictionary) -> void:
 		var posicoes := Construcao.posicoes_de_movel(construcao, quarto, tipos)
 		for j in tipos.size():
 			var chave := "%s#%d/%d" % [chave_do_predio, i, j]
+			var de_lado: String = OLHANDO_POR_PORTA.get(construcao["porta"], "")
 			_criar_movel(tipos[j], posicoes[j], chave,
 				Construcao.tamanho_do_movel(construcao, tipos[j]),
-				GIRO_POR_PORTA.get(construcao["porta"], 0.0))
+				0.0 if de_lado != "" else GIRO_POR_PORTA.get(construcao["porta"], 0.0), false, de_lado)
 
 ## A mobilia escrita a mao (rua/arquitetura.gd, 21/10/2026): cada movel de
 ## vasculho no lugar dele e virado para o lado que faz sentido, com a pegada do

@@ -69,6 +69,17 @@ const PEGADAS := {
 	# garrafas nao tem corpo: nao fecham caminho de ninguem.
 	"banca_melancia": Vector2(118, 34),
 	"altar": Vector2(150, 36),
+	# Os lugares das missoes por dentro (01/12/2026). Gondola, balcao, banco e
+	# leito sao sob medida (o `tamanho` do pedido manda); o suporte de soro, a
+	# cadeira de rodas, a banqueta e o que ficou no chao nao tem corpo.
+	"gondola": Vector2(180, 26),
+	"balcao_loja": Vector2(120, 28),
+	"banco_igreja": Vector2(340, 18),
+	"leito": Vector2(30, 62),
+	"biombo": Vector2(54, 6),
+	"balanca": Vector2(16, 12),
+	"sinuca": Vector2(80, 44),
+	"confessionario": Vector2(64, 30),
 }
 
 ## Os tipos com desenho gerado (rua/arte/objetos/mobilia/<tipo>.png).
@@ -210,6 +221,18 @@ func _draw() -> void:
 		"placa": _placa()
 		"altar": _altar()
 		"garrafas": _garrafas()
+		"gondola": _gondola()
+		"balcao_loja": _balcao_loja()
+		"banco_igreja": _banco_igreja()
+		"leito": _leito()
+		"biombo": _biombo()
+		"suporte_soro": _suporte_soro()
+		"cadeira_de_rodas": _cadeira_de_rodas()
+		"balanca": _balanca()
+		"sinuca": _sinuca()
+		"banqueta": _banqueta()
+		"confessionario": _confessionario()
+		"caixas_de_remedio": _caixas_de_remedio()
 
 # --- ajudas ---------------------------------------------------------------------
 
@@ -1200,3 +1223,386 @@ func _garrafas() -> void:
 			draw_rect(Rect2(p + Vector2(-2, -9), Vector2(4, 9)), CONTORNO, false, 1.0)
 	for k in 3:
 		draw_rect(Rect2(Vector2(10.0 + float(k) * 4.0, 2.0 - float(k % 2) * 3.0), Vector2(2, 1)), Color(0.6, 0.75, 0.6, 0.7))
+
+# --- os lugares das missoes por dentro (01/12/2026) -------------------------------
+#
+# Joao, jogando: "o interno da farmacia e so um galpao gigante sem nada". A
+# Farmacia, o Hospital, o Bar do Ze e a Igreja ganharam mobilia escrita a mao
+# (rua/arquitetura.gd), e estes sao os enfeites dela - por regra, na mesma
+# vista dos outros (o tampo em cima, a frente embaixo), nenhum girado. Cada
+# lugar tem o objeto que diz que lugar e: a gondola e a balanca da farmacia, o
+# leito do hospital, a sinuca do bar, o banco da igreja.
+
+## Um numero estavel por enfeite (a posicao dele no mundo e a variante), para
+## o que e sorteado no desenho nao mudar de um quadro para o outro.
+func _semente() -> int:
+	return int(absf(position.x) * 3.0 + absf(position.y) * 7.0) + variante * 131
+
+## O tampo e a frente de uma caixa de `altura` sobre a `base`.
+func _tampo(base: Rect2, altura: float) -> Rect2:
+	return Rect2(base.position - Vector2(0.0, altura), base.size)
+
+func _frente(base: Rect2, altura: float) -> Rect2:
+	return Rect2(Vector2(base.position.x, base.end.y - altura), Vector2(base.size.x, altura))
+
+## A gondola: a estante baixa de aco que fica no meio da loja, com o pouco que
+## o saque deixou. Sob medida. Deitada (leste-oeste) mostra a face com as
+## tabuas; de pe (norte-sul), o tampo comprido e a ponta.
+func _gondola() -> void:
+	var base := _base()
+	var altura := 24.0
+	var aco := Color("7d8386")
+	var cima := _tampo(base, altura)
+	var face := _frente(base, altura)
+	var s := _semente()
+	var cores := [Color("8e4438"), Color("44597a"), Color("556e4c"), Color("b08a3e"), Color("d6d2c4")]
+	draw_rect(Rect2(base.position.x + 3.0, -2.0, base.size.x, 5.0), SOMBRA)
+	draw_rect(face, Color("2b2f33"))
+	if base.size.x >= base.size.y:
+		# As duas tabuas e o rodape, e a mercadoria que sobrou em cada uma.
+		for linha in 3:
+			var chao := face.end.y - 2.0 if linha == 2 else face.position.y + 7.0 + float(linha) * 7.0
+			if linha < 2:
+				draw_line(Vector2(face.position.x, chao), Vector2(face.end.x, chao), aco, 1.0)
+			var x := face.position.x + 4.0
+			var k := 0
+			while x < face.end.x - 8.0:
+				var h := absi(s * (linha * 7 + 3) + k * 37 + k * k * 11) % 100
+				if h < 48:
+					x += 7.0 + float(h % 10)
+				else:
+					var largo := 3.0 + float(h % 4)
+					var alto := 4.0 + float(h % 3)
+					draw_rect(Rect2(x, chao - alto, largo, alto), cores[h % cores.size()])
+					x += largo + 1.0
+				k += 1
+		draw_rect(Rect2(face.position.x, face.end.y - 2.0, face.size.x, 2.0), aco.darkened(0.45))
+		var vaos := maxf(1.0, roundf(face.size.x / 60.0))
+		for k in int(vaos) + 1:
+			var x_do_montante := face.position.x + (face.size.x - 2.0) * float(k) / vaos
+			draw_rect(Rect2(x_do_montante, face.position.y, 2.0, face.size.y), aco.darkened(0.2))
+	else:
+		# A ponta: a chapa lisa com a etiqueta de preco.
+		draw_rect(face, aco.darkened(0.25))
+		draw_rect(Rect2(face.get_center() + Vector2(-5.0, -3.0), Vector2(10.0, 6.0)), Color("d8d2bf"))
+	draw_rect(cima, aco)
+	draw_rect(Rect2(cima.position, Vector2(cima.size.x, 2.0)), aco.lightened(0.18))
+	if base.size.x >= base.size.y:
+		draw_line(Vector2(cima.position.x, cima.get_center().y), Vector2(cima.end.x, cima.get_center().y), aco.darkened(0.25), 1.0)
+	else:
+		draw_line(Vector2(cima.get_center().x, cima.position.y), Vector2(cima.get_center().x, cima.end.y), aco.darkened(0.25), 1.0)
+		# De pe, a mercadoria aparece de cima, dos dois lados da espinha.
+		var y := cima.position.y + 5.0
+		var k := 0
+		while y < cima.end.y - 6.0:
+			var h := absi(s * 5 + k * 41 + k * k * 7) % 100
+			if h >= 50:
+				var lado := -1.0 if h % 2 == 0 else 1.0
+				draw_rect(Rect2(cima.get_center().x + lado * cima.size.x * 0.25 - 3.0, y, 6.0, 4.0 + float(h % 3)), cores[h % cores.size()])
+			y += 8.0
+			k += 1
+	draw_rect(face, CONTORNO, false, 1.0)
+	draw_rect(cima, CONTORNO, false, 1.0)
+
+## A registradora, o monitor de tubo e os copos: o que fica em cima de um
+## balcao. `c` e onde o objeto pousa no tampo.
+func _registradora(c: Vector2) -> void:
+	var corpo := Rect2(c + Vector2(-8.0, -13.0), Vector2(16.0, 11.0))
+	draw_rect(corpo, Color("3a3c3e"))
+	draw_rect(Rect2(corpo.position + Vector2(2.0, 2.0), Vector2(7.0, 3.0)), Color("6f9a6a"))
+	for k in 6:
+		draw_rect(Rect2(corpo.position + Vector2(2.0 + float(k % 3) * 3.0, 6.0 + float(k / 3) * 2.0), Vector2(2.0, 1.0)), Color("a8aaa6"))
+	draw_rect(Rect2(corpo.position.x - 1.0, corpo.end.y, corpo.size.x + 2.0, 3.0), Color("2a2c2e"))
+	draw_rect(corpo, CONTORNO, false, 1.0)
+
+func _monitor(c: Vector2) -> void:
+	var corpo := Rect2(c + Vector2(-8.0, -16.0), Vector2(16.0, 13.0))
+	draw_rect(corpo, Color("c9c2ac"))
+	draw_rect(corpo.grow(-2.0), Color("26302c"))
+	draw_line(corpo.position + Vector2(4.0, 9.0), corpo.position + Vector2(9.0, 4.0), Color(0.6, 0.9, 0.7, 0.35), 1.0)
+	draw_rect(Rect2(c + Vector2(-4.0, -3.0), Vector2(8.0, 2.0)), Color("a39c88"))
+	draw_rect(corpo, CONTORNO, false, 1.0)
+
+func _copos(c: Vector2, quantos: int) -> void:
+	for k in quantos:
+		var p := c + Vector2(-8.0 + float(k) * 6.0, -float((k * 3) % 4))
+		if k % 3 == 1:
+			draw_rect(Rect2(p + Vector2(-1.5, -11.0), Vector2(3.0, 9.0)), Color("6a4a2a"))
+			draw_rect(Rect2(p + Vector2(-0.5, -14.0), Vector2(1.0, 3.0)), Color("6a4a2a"))
+		else:
+			draw_rect(Rect2(p + Vector2(-2.0, -6.0), Vector2(4.0, 5.0)), Color(0.8, 0.88, 0.9, 0.75))
+			draw_rect(Rect2(p + Vector2(-2.0, -6.0), Vector2(4.0, 5.0)), Color(0.2, 0.25, 0.28, 0.7), false, 1.0)
+
+## O balcao de loja, sob medida. A variante diz de onde: 0 a farmacia (tampo
+## claro, vitrine de vidro e a registradora), 1 a recepcao do hospital
+## (formica, o monitor e a papelada), 2 o bar (madeira, copos e garrafas).
+## De 3 em diante repete, com o que fica em cima em outro lugar. De pe
+## (norte-sul) aparece o tampo comprido e a ponta.
+func _balcao_loja() -> void:
+	var base := _base()
+	var altura := 22.0
+	var qual := variante % 3
+	var tampo: Color = [Color("d6cdb4"), Color("b3ac9a"), Color("7a5636")][qual]
+	var frente: Color = [Color("5f8468"), Color("76828b"), Color("5a3e28")][qual]
+	_caixa(base, altura, tampo, frente)
+	var cima := _tampo(base, altura)
+	var face := _frente(base, altura)
+	var deitado := base.size.x >= base.size.y
+	if deitado:
+		if qual == 0:
+			# A vitrine: o vidro, a prateleira de dentro e duas caixinhas esquecidas.
+			var vidro := Rect2(face.position.x + 5.0, face.position.y + 4.0, face.size.x * 0.6, face.size.y - 9.0)
+			draw_rect(vidro, Color("2f3a3a"))
+			draw_rect(Rect2(vidro.position + Vector2(6.0, vidro.size.y - 5.0), Vector2(6.0, 4.0)), Color("d6d2c4"))
+			draw_rect(Rect2(vidro.position + Vector2(vidro.size.x * 0.6, vidro.size.y - 6.0), Vector2(5.0, 5.0)), Color("8e4438"))
+			draw_rect(vidro, Color(0.72, 0.86, 0.9, 0.25))
+			draw_line(vidro.position + Vector2(4.0, vidro.size.y - 2.0), vidro.position + Vector2(14.0, 2.0), Color(1, 1, 1, 0.3), 1.0)
+			draw_rect(vidro, CONTORNO, false, 1.0)
+		else:
+			var paineis := maxi(2, int(face.size.x / 28.0))
+			for k in range(1, paineis):
+				var x := face.position.x + face.size.x * float(k) / float(paineis)
+				draw_line(Vector2(x, face.position.y + 2.0), Vector2(x, face.end.y - 3.0), frente.darkened(0.3), 1.0)
+		draw_rect(Rect2(face.position.x, face.end.y - 3.0, face.size.x, 3.0), frente.darkened(0.4))
+	draw_rect(Rect2(cima.position, Vector2(cima.size.x, 2.0)), tampo.lightened(0.15))
+	if not deitado:
+		# De pe, a beira da frente (o lado para onde ele olha) na cor da frente:
+		# e o que faz o tampo comprido se ler como balcao, e nao como pilar.
+		var beira := Rect2(cima.end.x - 5.0 if olhando == "leste" else cima.position.x, cima.position.y, 5.0, cima.size.y)
+		draw_rect(beira, frente)
+		draw_rect(beira, CONTORNO, false, 1.0)
+	var ao_longo := cima.size.x if deitado else cima.size.y
+	var onde := func(t: float) -> Vector2:
+		return cima.position + (Vector2(ao_longo * t, cima.size.y * 0.75) if deitado else Vector2(cima.size.x * 0.5, ao_longo * t))
+	var troca := variante >= 3
+	match qual:
+		0:
+			if not troca:
+				_registradora(onde.call(0.8))
+			var papel: Vector2 = onde.call(0.6 if troca else 0.35)
+			draw_rect(Rect2(papel + Vector2(-5.0, -8.0), Vector2(9.0, 6.0)), Color("ddd8ca"))
+			draw_rect(Rect2(papel + Vector2(6.0, -9.0), Vector2(5.0, 7.0)), Color("d6d2c4"))
+			draw_rect(Rect2(papel + Vector2(6.0, -7.0), Vector2(5.0, 2.0)), Color("5f8468"))
+		1:
+			_monitor(onde.call(0.7 if troca else 0.3))
+			var papel: Vector2 = onde.call(0.3 if troca else 0.65)
+			for k in 3:
+				var folha := Rect2(papel + Vector2(-8.0 + float(k) * 5.0, -9.0 + float(k % 2) * 2.0), Vector2(8.0, 6.0))
+				draw_rect(folha, Color(0.88, 0.86, 0.8))
+				draw_rect(folha, Color(0.3, 0.3, 0.3, 0.5), false, 1.0)
+		2:
+			_copos(onde.call(0.3), 4)
+			_copos(onde.call(0.7), 3)
+
+## O banco da igreja, sob medida, virado para o altar (o norte): de quem vem
+## da porta aparecem as costas do encosto e, por cima, a beira do assento.
+func _banco_igreja() -> void:
+	var base := _base()
+	var madeira := Color("5a4632")
+	var encosto := 20.0
+	draw_rect(Rect2(base.position.x + 3.0, -2.0, base.size.x, 5.0), SOMBRA)
+	var assento := Rect2(base.position.x, base.position.y - 9.0, base.size.x, base.size.y - 4.0)
+	draw_rect(assento, madeira.lightened(0.16))
+	draw_rect(assento, CONTORNO, false, 1.0)
+	var costas := Rect2(base.position.x, base.end.y - encosto, base.size.x, encosto)
+	draw_rect(costas, madeira.darkened(0.12))
+	draw_rect(Rect2(costas.position.x, costas.position.y - 3.0, costas.size.x, 3.0), madeira.lightened(0.06))
+	var x := costas.position.x + 24.0
+	while x < costas.end.x - 6.0:
+		draw_line(Vector2(x, costas.position.y + 1.0), Vector2(x, costas.end.y - 1.0), madeira.darkened(0.35), 1.0)
+		x += 24.0
+	draw_rect(Rect2(costas.position.x, costas.position.y - 3.0, costas.size.x, costas.size.y + 3.0), CONTORNO, false, 1.0)
+	# As duas pontas, mais altas, com o braco.
+	for ponta_x in [costas.position.x, costas.end.x - 5.0]:
+		var ponta := Rect2(ponta_x, costas.position.y - 7.0, 5.0, encosto + 7.0)
+		draw_rect(ponta, madeira.darkened(0.25))
+		draw_rect(ponta, CONTORNO, false, 1.0)
+
+## O leito de hospital visto de cima, sob medida: de pe, a cabeceira ao norte;
+## deitado, a oeste. Variante: 0 o lencol revirado, 1 a mancha, 2 alguem que
+## ficou debaixo do lencol, 3 o colchao nu.
+func _leito() -> void:
+	var base := _base()
+	var alto := 9.0
+	var de_pe := base.size.y >= base.size.x
+	var aco := Color("8f9599")
+	draw_rect(Rect2(base.position.x + 3.0, -3.0, base.size.x, 5.0), SOMBRA)
+	# As pernas e o estrado, de frente.
+	var face := _frente(base, alto)
+	draw_rect(face, Color("26282a"))
+	draw_rect(Rect2(face.position, Vector2(face.size.x, 3.0)), aco.darkened(0.2))
+	for x in [face.position.x, face.end.x - 2.0]:
+		draw_rect(Rect2(x, face.position.y, 2.0, face.size.y), aco.darkened(0.35))
+	var colchao := _tampo(base, alto)
+	# A grade da cabeceira, atras do colchao.
+	if de_pe:
+		var grade := Rect2(colchao.position.x, colchao.position.y - 11.0, colchao.size.x, 11.0)
+		draw_rect(grade, aco, false, 2.0)
+		draw_line(Vector2(grade.get_center().x, grade.position.y), Vector2(grade.get_center().x, grade.end.y), aco, 1.0)
+	else:
+		var cabeceira := Rect2(colchao.position.x - 2.0, colchao.position.y - 9.0, 3.0, colchao.size.y + 9.0)
+		draw_rect(cabeceira, aco)
+		draw_rect(cabeceira, CONTORNO, false, 1.0)
+	var lencol := Color("c9cbc2") if variante % 4 != 3 else Color("a9a591")
+	draw_rect(colchao, lencol)
+	draw_rect(colchao.grow(-2.0), lencol.lightened(0.08))
+	# O travesseiro, na cabeceira.
+	var travesseiro := Rect2(colchao.position + Vector2(4.0, 3.0), Vector2(colchao.size.x - 8.0, 11.0))
+	if not de_pe:
+		travesseiro = Rect2(colchao.position + Vector2(3.0, 4.0), Vector2(11.0, colchao.size.y - 8.0))
+	draw_rect(travesseiro, Color("e4e5dc"))
+	draw_rect(travesseiro, Color("9ea199"), false, 1.0)
+	var meio := colchao.get_center() + (Vector2(0.0, 8.0) if de_pe else Vector2(8.0, 0.0))
+	match variante % 4:
+		0:
+			# O lencol puxado para um lado.
+			var dobra := PackedVector2Array([meio + Vector2(-10.0, -4.0), meio + Vector2(11.0, -9.0), meio + Vector2(12.0, 12.0), meio + Vector2(-8.0, 14.0)])
+			draw_colored_polygon(dobra, Color("aeb5b0"))
+			draw_line(dobra[0], dobra[1], Color("8d948f"), 1.0)
+		1:
+			draw_circle(meio + Vector2(-2.0, -2.0), 7.0, Color("7a3a30"))
+			draw_circle(meio + Vector2(4.0, 4.0), 4.0, Color("8a4a3a"))
+			draw_circle(meio + Vector2(-3.0, -3.0), 3.0, Color("5e2a24"))
+		2:
+			# O vulto debaixo do lencol: a cabeca, o tronco e os pes.
+			var ao_longo := Vector2(0.0, 1.0) if de_pe else Vector2(1.0, 0.0)
+			var de_lado := Vector2(ao_longo.y, ao_longo.x)
+			var comprido := colchao.size.y if de_pe else colchao.size.x
+			var inicio := colchao.get_center() - ao_longo * (comprido * 0.5 - 8.0)
+			_elipse(inicio, de_lado * 5.0 + ao_longo * 5.0, Color("dfe1d8"), false)
+			_elipse(inicio + ao_longo * 20.0, de_lado * 9.0 + ao_longo * 16.0, Color("d6d8cf"), false)
+			_elipse(inicio + ao_longo * 42.0, de_lado * 6.0 + ao_longo * 6.0, Color("dfe1d8"), false)
+			draw_circle(inicio + ao_longo * 14.0 + de_lado * 3.0, 3.0, Color(0.48, 0.2, 0.17, 0.7))
+		3:
+			draw_circle(meio + Vector2(2.0, 0.0), 9.0, Color(0.3, 0.2, 0.1, 0.35))
+			draw_circle(meio + Vector2(-4.0, 6.0), 5.0, Color(0.3, 0.2, 0.1, 0.3))
+	draw_rect(colchao, CONTORNO, false, 1.0)
+	draw_rect(face, CONTORNO, false, 1.0)
+
+## O biombo: tres folhas de pano verde-claro em armacao de aco.
+func _biombo() -> void:
+	var base := _base()
+	var altura := 44.0
+	draw_rect(Rect2(base.position.x + 3.0, -2.0, base.size.x, 4.0), SOMBRA)
+	var folha := base.size.x / 3.0
+	for k in 3:
+		var r := Rect2(base.position.x + folha * float(k), -altura - float(k % 2) * 3.0, folha, altura - 4.0)
+		draw_rect(r, Color("9db3a4") if k % 2 == 0 else Color("8ea596"))
+		draw_line(r.position + Vector2(folha * 0.5, 2.0), r.position + Vector2(folha * 0.5, r.size.y - 2.0), Color(0, 0, 0, 0.1), 1.0)
+		draw_rect(r, Color("5a6064"), false, 1.0)
+		for x in [r.position.x + 1.0, r.end.x - 1.0]:
+			draw_line(Vector2(x, r.end.y), Vector2(x, 0.0), Color("5a6064"), 1.0)
+	if variante % 2 == 1:
+		draw_circle(Vector2(base.position.x + folha * 1.4, -altura * 0.45), 5.0, Color(0.48, 0.2, 0.17, 0.55))
+
+## O suporte de soro: a haste, o gancho e a bolsa pendurada.
+func _suporte_soro() -> void:
+	_elipse(Vector2(1.0, 0.0), Vector2(7.0, 2.5), SOMBRA, false)
+	draw_line(Vector2(-6.0, 0.0), Vector2(6.0, 0.0), Color("5a6064"), 2.0)
+	draw_line(Vector2(0.0, 0.0), Vector2(0.0, -46.0), Color("8f9599"), 1.0)
+	draw_line(Vector2(-5.0, -46.0), Vector2(5.0, -46.0), Color("8f9599"), 1.0)
+	var bolsa := Rect2(2.0, -45.0, 6.0, 10.0)
+	draw_rect(bolsa, Color(0.82, 0.86, 0.8, 0.9))
+	draw_rect(Rect2(bolsa.position.x, bolsa.position.y + 6.0, bolsa.size.x, 4.0), Color(0.75, 0.72, 0.5, 0.9))
+	draw_rect(bolsa, CONTORNO, false, 1.0)
+	draw_line(Vector2(5.0, -35.0), Vector2(4.0, -14.0), Color(0.8, 0.84, 0.8, 0.7), 1.0)
+
+## A cadeira de rodas, de lado: a roda grande, o assento e a manopla.
+func _cadeira_de_rodas() -> void:
+	var para := -1.0 if variante % 2 == 1 else 1.0
+	_elipse(Vector2(1.0, 0.0), Vector2(10.0, 3.0), SOMBRA, false)
+	draw_rect(Rect2(-6.0, -17.0, 12.0, 4.0), Color("2f4f6a"))
+	draw_rect(Rect2(-6.0 if para > 0.0 else 4.0, -27.0, 2.0, 12.0), Color("2f4f6a"))
+	draw_line(Vector2(-6.0 * para, -27.0), Vector2(-10.0 * para, -28.0), Color("3a3c3e"), 2.0)
+	draw_arc(Vector2(-2.0 * para, -8.0), 8.0, 0.0, TAU, 14, Color("2a2c2e"), 2.0)
+	draw_arc(Vector2(-2.0 * para, -8.0), 5.0, 0.0, TAU, 10, Color("8f9599"), 1.0)
+	draw_arc(Vector2(8.0 * para, -3.0), 3.0, 0.0, TAU, 8, Color("2a2c2e"), 2.0)
+	draw_line(Vector2(6.0 * para, -14.0), Vector2(8.0 * para, -5.0), Color("8f9599"), 1.0)
+
+## A balanca de farmacia: a base, a coluna e o mostrador redondo. E o objeto
+## que toda farmacia de bairro tem na porta.
+func _balanca() -> void:
+	var base := _base()
+	_caixa(base, 4.0, Color("6a7074"), Color("43484b"))
+	var coluna := Rect2(-2.0, -46.0, 4.0, 42.0 - base.size.y * 0.5)
+	draw_rect(coluna, Color("c9c6ba"))
+	draw_rect(coluna, CONTORNO, false, 1.0)
+	draw_circle(Vector2(0.0, -50.0), 8.0, Color("d8d4c6"))
+	draw_arc(Vector2(0.0, -50.0), 8.0, 0.0, TAU, 16, CONTORNO, 1.0)
+	draw_line(Vector2(0.0, -50.0), Vector2(4.0, -55.0), Color("a83a32"), 1.0)
+	draw_rect(Rect2(-5.0, -41.0, 10.0, 4.0), Color("5f8468"))
+
+## A mesa de sinuca do boteco: a moldura de madeira, o feltro, as cacapas, as
+## bolas que ficaram e o taco largado em cima.
+func _sinuca() -> void:
+	var base := _base()
+	var altura := 18.0
+	_caixa(base, altura, MADEIRA, MADEIRA.darkened(0.3))
+	var cima := _tampo(base, altura)
+	var feltro := cima.grow(-5.0)
+	draw_rect(feltro, Color("3f6a4a"))
+	draw_rect(feltro, Color("2f4f38"), false, 1.0)
+	for fx in [0.0, 0.5, 1.0]:
+		for fy in [0.0, 1.0]:
+			draw_circle(feltro.position + Vector2(feltro.size.x * fx, feltro.size.y * fy), 3.0, Color("14110e"))
+	var bolas := [Color("d8d4c6"), Color("a83a32"), Color("c9a03a"), Color("2f4a8a"), Color("1a1a1a")]
+	for k in bolas.size():
+		draw_circle(feltro.position + Vector2(feltro.size.x * (0.2 + 0.15 * float(k)), feltro.size.y * (0.35 + 0.3 * float((k * 2) % 3) / 2.0)), 2.0, bolas[k])
+	draw_line(feltro.position + Vector2(feltro.size.x * 0.3, feltro.size.y + 3.0), feltro.position + Vector2(feltro.size.x * 0.95, -2.0), Color("b08a5e"), 1.0)
+	var face := _frente(base, altura)
+	for x in [face.position.x + 3.0, face.end.x - 7.0]:
+		draw_rect(Rect2(x, face.position.y + 4.0, 4.0, face.size.y - 4.0), MADEIRA.darkened(0.45))
+
+## A banqueta do balcao: o assento redondo e os pes.
+func _banqueta() -> void:
+	_elipse(Vector2(1.0, 0.0), Vector2(6.0, 2.0), SOMBRA, false)
+	for x in [-4.0, 3.0]:
+		draw_line(Vector2(x, 0.0), Vector2(x * 0.6, -14.0), Color("4a4c4e"), 1.0)
+	draw_line(Vector2(-3.0, -6.0), Vector2(3.0, -6.0), Color("4a4c4e"), 1.0)
+	_elipse(Vector2(0.0, -15.0), Vector2(6.0, 3.0), Color("7a2c26") if variante % 2 == 0 else Color("4a4c4e"))
+
+## O confessionario: o armario alto de madeira escura, a cortina roxa no meio
+## e a cruz em cima.
+func _confessionario() -> void:
+	var base := _base()
+	var altura := 58.0
+	var madeira := Color("4e3826")
+	_caixa(base, altura, madeira.lightened(0.1), madeira)
+	var face := _frente(base, altura)
+	var terco := face.size.x / 3.0
+	for k in 3:
+		var r := Rect2(face.position.x + terco * float(k) + 2.0, face.position.y + 5.0, terco - 4.0, face.size.y - 10.0)
+		if k == 1:
+			draw_rect(r, Color("4a2a3e"))
+			for d in 3:
+				draw_line(r.position + Vector2(3.0 + float(d) * 5.0, 1.0), r.position + Vector2(2.0 + float(d) * 5.0, r.size.y - 1.0), Color("36202e"), 1.0)
+		else:
+			draw_rect(r, madeira.darkened(0.2))
+			draw_rect(Rect2(r.position + Vector2(3.0, 6.0), Vector2(r.size.x - 6.0, 12.0)), Color("1e1612"))
+			for d in 3:
+				draw_line(r.position + Vector2(3.0, 9.0 + float(d) * 3.0), r.position + Vector2(r.size.x - 3.0, 9.0 + float(d) * 3.0), madeira, 1.0)
+		draw_rect(r, CONTORNO, false, 1.0)
+	var topo := face.position.y - base.size.y
+	draw_rect(Rect2(-1.5, topo - 14.0, 3.0, 14.0), Color("8a743e"))
+	draw_rect(Rect2(-5.0, topo - 10.0, 10.0, 3.0), Color("8a743e"))
+
+## O que o saque largou no chao da farmacia: caixinhas de remedio, cartelas
+## e um frasco rolado. Sem corpo: e so chao.
+func _caixas_de_remedio() -> void:
+	var s := _semente()
+	var faixas := [Color("5f8468"), Color("8e4438"), Color("44597a"), Color("b08a3e")]
+	for k in 6:
+		var h := absi(s * (k + 3) * 17 + k * 53) % 1000
+		var p := Vector2(-22.0 + float(h % 44), -2.0 - float((h / 44) % 16))
+		match k % 3:
+			0:
+				draw_rect(Rect2(p, Vector2(8.0, 5.0)), Color("d6d2c4"))
+				draw_rect(Rect2(p + Vector2(0.0, 1.0), Vector2(8.0, 2.0)), faixas[h % faixas.size()])
+				draw_rect(Rect2(p, Vector2(8.0, 5.0)), Color(0.1, 0.09, 0.08, 0.6), false, 1.0)
+			1:
+				draw_rect(Rect2(p, Vector2(7.0, 4.0)), Color("a9b0b3"))
+				for b in 3:
+					draw_rect(Rect2(p + Vector2(1.0 + float(b) * 2.0, 1.0), Vector2(1.0, 2.0)), Color("e6e3da"))
+			2:
+				draw_rect(Rect2(p, Vector2(6.0, 3.0)), Color("8a5a2e"))
+				draw_rect(Rect2(p + Vector2(6.0, 0.5), Vector2(2.0, 2.0)), Color("d6d2c4"))
