@@ -494,7 +494,7 @@ const PREDIOS := [
 	# reconhecer de longe (o letreiro em pe no telhado, a cruz, a torre) e de
 	# perto (o letreiro da fachada sul, a placa em poste, a banca). Em
 	# 30/11/2026 era so por fora. **Em 01/12/2026 a Farmacia, o Hospital, a
-	# Igreja e o Bar ganharam o de dentro** (Joao, jogando: "o interno da
+	# Igreja, o Bar e o barraco do vendedor ganharam o de dentro** (Joao, jogando: "o interno da
 	# farmacia e so um galpao gigante sem nada e esses itens nao tao numa
 	# posicao certa"): mobilia, piso e, na farmacia, uma meia parede. Sem
 	# recorte: a planta continua a do desenho. A campanha (rua/campanha.gd)
@@ -847,7 +847,26 @@ const PREDIOS := [
 			{ "tipo": "melancias", "em": Vector2(250.0, 496.0), "variante": 1 },
 			{ "tipo": "melancias", "em": Vector2(268.0, 262.0), "variante": 2 },
 			{ "tipo": "placa", "em": Vector2(282.0, 30.0), "variante": 0, "olhando": "oeste" },
-		] },
+		],
+		# Por dentro (01/12/2026): o barraco do vendedor. Os cinco moveis de
+		# vasculho de antes (dois armarios, a geladeira e duas caixas), agora de
+		# frente na parede norte e as caixas no fundo sul - e na caixa mais longe
+		# da porta que a missao poe a melancia -, a mesa de venda e as melancias
+		# que sobraram pelo chao.
+		"mobilia": [
+			{ "tipo": "armario", "em": Vector2(55.0, 50.0) },
+			{ "tipo": "armario", "em": Vector2(125.0, 50.0) },
+			{ "tipo": "geladeira", "em": Vector2(190.0, 50.0) },
+			{ "tipo": "balcao_loja", "em": Vector2(110.0, 214.0), "tamanho": Vector2(110.0, 26.0), "variante": 5 },
+			{ "tipo": "caixa", "em": Vector2(50.0, 362.0) },
+			{ "tipo": "caixa", "em": Vector2(112.0, 362.0) },
+			{ "tipo": "melancias", "em": Vector2(180.0, 344.0), "variante": 2 },
+			{ "tipo": "melancias", "em": Vector2(60.0, 280.0) },
+			{ "tipo": "melancias", "em": Vector2(170.0, 250.0), "variante": 1 },
+			{ "tipo": "engradado", "em": Vector2(196.0, 300.0), "variante": 2 },
+		],
+		"pisos": [["cimento", Rect2(20.0, 20.0, 200.0, 344.0)]],
+	},
 ]
 
 # --- o estilo padrao ---------------------------------------------------------
