@@ -45,8 +45,9 @@ func _ready() -> void:
 		_telhados.append(telhado)
 		_cobrir(construcao)
 		# A marquise da porta que o telhado esconde (01/12/2026): a que olha
-		# para o sul tem a dela desenhada na fachada (rua/telhado.gd).
-		if construcao["porta"] != "sul":
+		# para o sul tem a dela desenhada na fachada (rua/telhado.gd), e a casa
+		# selada nao tem: nao e para entrar.
+		if construcao["porta"] != "sul" and not construcao.get("selada", false):
 			var marquise := Marquise.new()
 			marquise.montar(construcao)
 			add_child(marquise)
