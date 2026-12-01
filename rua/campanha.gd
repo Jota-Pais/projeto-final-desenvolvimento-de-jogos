@@ -524,6 +524,10 @@ func _ingrediente_no_chao() -> Vector2:
 			return _largados[ingrediente]
 	return Vector2(NAN, NAN)
 
+## A faixa do topo da tela que o painel do dia, a placa do objetivo e a do
+## aviso ocupam (rua/hud.gd), em pixel da janela de 1280 x 720.
+const TOPO_DA_HUD := Rect2(370.0, 0.0, 540.0, 150.0)
+
 ## Uma marca em cima do alvo, quando ele esta na tela; senao, uma seta na beira
 ## da tela apontando para ele (a mesma do tutorial).
 func _desenhar_a_seta() -> void:
@@ -538,6 +542,12 @@ func _desenhar_a_seta() -> void:
 	var dentro := Rect2(Vector2.ONE * margem, tela - Vector2.ONE * margem * 2.0)
 	if dentro.has_point(no_ecra):
 		var p := no_ecra + Vector2(0.0, -30.0)
+		# Debaixo do painel do dia e da placa do objetivo (rua/hud.gd, 01/12/2026)
+		# a marca sumia: ali ela passa para baixo do alvo, de ponta para cima.
+		if TOPO_DA_HUD.has_point(p):
+			p = no_ecra + Vector2(0.0, 30.0)
+			_seta.draw_colored_polygon(PackedVector2Array([p + Vector2(-8, 10), p + Vector2(8, 10), p]), COR_DA_SETA)
+			return
 		_seta.draw_colored_polygon(PackedVector2Array([p + Vector2(-8, -10), p + Vector2(8, -10), p]), COR_DA_SETA)
 		return
 	var centro := tela / 2.0
