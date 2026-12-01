@@ -3,7 +3,7 @@ extends Node2D
 ## (`res://casa/arte/<comodo>.png`, 1280 x 720, cortada em 16:9 por
 ## design/casa_fotos.js) e, por cima, o que a foto nao tem ou o que muda
 ## durante a noite - o olho magico, o radio, a TV ligada, os ingredientes da
-## cura na bancada, ela no quarto -, o destaque sob o mouse e o close do exame.
+## cura na bancada, ela no quarto - e o destaque sob o mouse.
 ## A foto entra como e, sem filtro (21/10/2026).
 ##
 ## Ate 16/10/2026 havia aqui um greybox de poligono e traco para cada comodo;
@@ -23,8 +23,6 @@ const Comodos := preload("res://casa/comodos.gd")
 var comodo := "entrada"
 ## O id do ponto sob o mouse, para acender.
 var destaque := ""
-## A parte do corpo dela em close, ou vazio.
-var close_up := ""
 var estagio := 0
 var olho_magico := false
 var zumbis_na_rua := 1
@@ -70,8 +68,6 @@ func _draw() -> void:
 		"cozinha": _na_cozinha()
 		"quarto": _no_quarto()
 	_destaque()
-	if close_up != "":
-		_close_up()
 
 # --------------------------------------------------------------- utilitarios
 
@@ -279,6 +275,13 @@ const CABELO := Color("1d1713")
 const SANGUE := Color("4a1410")
 const CONTORNO := Color(0.05, 0.04, 0.035)
 
+## A casa chama quando ele entra no quarto: ela vira o rosto para a porta.
+func entrou_no_quarto() -> void:
+	_t_no_quarto = 0.0
+
+## Ha quanto tempo ele esta no quarto, em segundos.
+var _t_no_quarto := 0.0
+
 ## Os quadros dela ja montados, por estagio e quadro da fervura.
 var _quadros_dela := {}
 ## De qual estagio e o contorno dela que esta em Comodos.contornos_vivos.
@@ -310,6 +313,8 @@ func _contorno_dela(im: Image, origem: Vector2, bloco: float) -> Array:
 	return partes
 
 func _desenhar_ela(s: int, quadro: int) -> Image:
+	# O boneco e de quando ela tinha 4 degraus; os 6 de hoje caem neles.
+	s = clampi(s * PELE.size() / 6, 0, PELE.size() - 1)
 	var im := Image.create(ELA_LARGURA, ELA_ALTURA, false, Image.FORMAT_RGBA8)
 	var pele: Color = PELE[s]
 	var cx := 18.0
@@ -503,118 +508,3 @@ func _olho_magico() -> void:
 	for k in 10:
 		draw_arc(c, raio - k * 2.5, 0, TAU, 64, Color(0, 0, 0, 0.13), 3.0)
 	draw_arc(c, raio + 60.0, 0, TAU, 96, PRETO, 120.0)
-
-# --------------------------------------------------------------- close-up
-
-## O quadro recortado do exame, como o de *No, I'm Not a Human*: a parte do
-## corpo em close, com borda branca, ao lado dela.
-const QUADRO_DO_CLOSE := Rect2(186, 24, 126, 76)
-
-func _close_up() -> void:
-	var r := QUADRO_DO_CLOSE
-	draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
-	draw_rect(r, Color("0a0c0b"))
-	match close_up:
-		"olhos": _close_olhos(r)
-		"dentes": _close_dentes(r)
-		"pele": _close_pele(r)
-		"maos": _close_maos(r)
-	draw_rect(r, Color(0.92, 0.96, 0.93), false, 1.0)
-
-func _close_olhos(r: Rect2) -> void:
-	var s := estagio
-	var c := r.get_center()
-	draw_rect(r, PELE[s])
-	_manchas(r, PELE[s].darkened(0.15), 60, 200)
-	var esclera := [Color("e8e2d6"), Color("e6cfc4"), Color("d8cf8a"), Color("dcdcd0")][s] as Color
-	_poli(Array(_elipse(c, 42, 17)), esclera)
-	for i in 2 + s * 5:
-		var a := TAU * _h(i, 1, 201)
-		var de := c + Vector2(cos(a) * 41, sin(a) * 16)
-		var meio := de.lerp(c, 0.4) + Vector2(_h(i, 2, 201) - 0.5, _h(i, 3, 201) - 0.5) * 8.0
-		draw_polyline(PackedVector2Array([de, meio, meio.lerp(c, 0.4)]), Color(0.62, 0.16, 0.12, 0.8), 1.0)
-	var iris := [Color("5a4636"), Color("54402f"), Color("7a7240"), Color("c9c9bd")][s] as Color
-	draw_circle(c, 12.0, iris)
-	var pupila := [4.0, 7.5, 5.5, 0.0][s] as float
-	if pupila > 0.0:
-		draw_circle(c, pupila, Color("0a0806"))
-	draw_circle(c + Vector2(-4, -4), 1.6, Color(1, 1, 1, 0.8 if s < 3 else 0.3))
-	# Palpebras.
-	_poli([Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(r.end.x, c.y - 6),
-		c + Vector2(42, -2), c + Vector2(0, -19), c + Vector2(-42, -2), Vector2(r.position.x, c.y - 6)], PELE[s])
-	_traco(c + Vector2(-43, 0), c + Vector2(0, -18), TRACO, 2.0, 202, 0.4)
-	_traco(c + Vector2(0, -18), c + Vector2(43, 0), TRACO, 2.0, 203, 0.4)
-	_traco(c + Vector2(-42, 1), c + Vector2(0, 17), TRACO, 1.0, 204, 0.4)
-	_traco(c + Vector2(0, 17), c + Vector2(42, 1), TRACO, 1.0, 205, 0.4)
-	for i in 9:
-		var p := c + Vector2(-32 + i * 8, -14 + abs(i - 4) * 1.5)
-		_traco(p, p + Vector2(-1, -5), TRACO, 1.0, 206 + i, 0.2)
-
-func _close_dentes(r: Rect2) -> void:
-	var s := estagio
-	var c := r.get_center()
-	draw_rect(r, PELE[s])
-	_poli(Array(_elipse(c, 50, 24)), Color("6a2a2a"))
-	_poli(Array(_elipse(c, 44, 18)), Color("140606"))
-	var gengiva := [Color("c77b7b"), Color("a0605e"), Color("6e4a48"), Color("4a3a38")][s] as Color
-	var dente := [Color("f2eee2"), Color("e8dfc0"), Color("d4c89a"), Color("bdb591")][s] as Color
-	draw_rect(Rect2(c.x - 40, c.y - 17, 80, 6), gengiva)
-	draw_rect(Rect2(c.x - 40, c.y + 11, 80, 6), gengiva)
-	for i in 8:
-		if s >= 3 and i in [2, 5]:
-			continue
-		var x := c.x - 36 + i * 9
-		var comprido := 11.0 + (s * 1.5 if s >= 3 else 0.0)
-		_bloco(Rect2(x, c.y - 12, 8, comprido - abs(i - 3.5) * 0.8), dente, 210 + i)
-		_bloco(Rect2(x + 1, c.y + 11 - (9.0 - abs(i - 3.5) * 0.6), 7, 9.0 - abs(i - 3.5) * 0.6), dente, 220 + i)
-	if s >= 2:
-		for i in 4:
-			var x := c.x - 28 + i * 17
-			_traco(Vector2(x, c.y - 11), Vector2(x + 1, c.y - 4 + _h(i, 1, 230) * 5), Color("5a0e0a"), 1.0, 231 + i, 0.3)
-	_contorno_de(Array(_elipse(c, 50, 24, 20)), TRACO, 1.0, 240, 0.5)
-
-func _close_pele(r: Rect2) -> void:
-	var s := estagio
-	draw_rect(r, PELE[s])
-	_manchas(r, PELE[s].darkened(0.12), 120, 250)
-	var veia := [Color("8a6f6a"), Color("5f5a70"), Color("3f4a5a"), Color("22303a")][s] as Color
-	for k in 1 + s * 4:
-		var p := Vector2(r.position.x + _h(k, 1, 251) * r.size.x, r.end.y)
-		var pts := PackedVector2Array([p])
-		for passo in 7:
-			p += Vector2((_h(k, passo, 252) - 0.5) * 18.0, -8.0 - _h(k, passo, 253) * 6.0)
-			pts.append(p)
-		draw_polyline(pts, veia, 1.0 + (1.0 if s >= 2 and k % 2 == 0 else 0.0))
-	if s >= 2:
-		for k in 3 + s:
-			var p := r.position + Vector2(_h(k, 4, 254) * r.size.x, _h(k, 5, 254) * r.size.y)
-			_brilho(p, 7.0 + _h(k, 6, 254) * 8.0, Color(0.1, 0.15, 0.12, 0.45), 4)
-	# A mordida, embaixo, no canto.
-	var mordida := r.position + Vector2(24, r.size.y - 16)
-	for i in 6:
-		var a := PI + PI * i / 5.0
-		draw_rect(Rect2(mordida + Vector2(cos(a) * 10, sin(a) * 5), Vector2(2, 2)), Color("5a1a14"))
-	_brilho(mordida, 12.0, Color(0.5, 0.1, 0.08, 0.4 - s * 0.08), 4)
-
-func _close_maos(r: Rect2) -> void:
-	var s := estagio
-	var pele: Color = PELE[s]
-	draw_rect(r, Color("15120f"))
-	var base := Vector2(r.get_center().x, r.end.y + 4)
-	var palma := [base + Vector2(-26, 0), base + Vector2(26, 0), base + Vector2(24, -26), base + Vector2(-24, -26)]
-	_poli(palma, pele)
-	_contorno_de(palma, TRACO, 1.0, 260)
-	var unha := [Color("e8c9b8"), Color("c9a89a"), Color("6a5a50"), Color("2e2a26")][s] as Color
-	for i in 4:
-		var x := base.x - 22 + i * 12
-		var alto := [34.0, 40.0, 38.0, 30.0][i] as float
-		var dedo := Rect2(x, base.y - 26 - alto, 10, alto + 2)
-		_bloco(dedo, pele, 261 + i)
-		draw_line(Vector2(x + 1, base.y - 26 - alto * 0.45), Vector2(x + 9, base.y - 26 - alto * 0.45), pele.darkened(0.3), 1.0)
-		var comprimento := 5.0 + s * 2.5
-		_bloco(Rect2(x + 1.5, dedo.position.y - comprimento + 5, 7, comprimento), unha, 270 + i)
-		if s >= 2:
-			draw_rect(Rect2(x + 1.5, dedo.position.y + 4, 7, 1.5), Color("1a1008"))
-		if s >= 1:
-			draw_rect(Rect2(x, dedo.position.y + 5, 10, 5), Color(0.2, 0.18, 0.2, 0.25 * s))
-	_traco(base + Vector2(-26, -12), base + Vector2(-40, -34), pele, 8.0, 280, 0.5)

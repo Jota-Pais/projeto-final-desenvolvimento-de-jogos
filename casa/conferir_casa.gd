@@ -1,6 +1,6 @@
 extends Node
 ## Ferramenta. **Rode esta cena (F6) depois de mexer na casa** - comodos,
-## pontos de clique, energia, o exame ou os textos da noite.
+## pontos de clique, o quarto, o radio ou os textos da noite.
 ##
 ## Confere:
 ##
@@ -9,24 +9,29 @@ extends Node
 ##  2. **da para chegar em todo comodo** partindo da entrada, e voltar;
 ##  3. todo ponto que nao e porta tem resposta - clicar nele abre uma fala -,
 ##     sem campanha, no meio dela e com a cura em casa;
-##  4. a energia: o exame gasta uma, nunca passa de zero, sem energia as
-##     opcoes do exame apagam, e a bancada nao gasta nada;
-##  5. **a noite da campanha** (30/11/2026): a transmissao do doutor toca
-##     sozinha, uma vez, na noite em que o tutorial acabou; o radio muda com o
-##     ponto em que a campanha esta; a bancada mostra o que ja chegou (no texto
-##     e no desenho); a abertura diz o que entrou pela porta ou o que ficou na
-##     rua; a TV tem um boletim por dia;
-##  6. **a cura**: sem ela o quarto so examina e o sofa so dorme; com ela o
-##     quarto oferece dar (sem custo de energia) e isso leva a vitoria, o sofa
-##     tambem; sem ela no ultimo dia, dormir leva a derrota; com ela no ultimo
-##     dia, a vitoria vem antes do prazo;
+##  4. **o quarto** (01/12/2026, quando o exame e a energia sairam): entrar
+##     nele mostra como ela esta hoje, uma vez por noite; clicar nela mostra
+##     de novo, com "falar com ela"; nao sobrou exame, close nem energia;
+##  5. **a noite da campanha** (30/11/2026): o radio muda com o ponto em que a
+##     campanha esta e fala num painel proprio; a bancada mostra o que ja
+##     chegou (no texto e no desenho); a abertura diz o que entrou pela porta
+##     ou o que ficou na rua; a TV tem um boletim por dia. **A ordem da cura**
+##     (01/12/2026): a primeira noite nao tem doutor - a abertura aponta o
+##     quarto, a primeira visita tem texto proprio e o sofa nao deixa dormir
+##     sem ve-la -, e a transmissao toca sozinha, uma vez, na noite em que a
+##     missao da farmacia fechou;
+##  6. **a cura**: sem ela o quarto so mostra e o sofa so dorme; com ela o
+##     quarto oferece dar e isso leva a vitoria, o sofa tambem; sem ela no
+##     ultimo dia, dormir leva a derrota; com ela no ultimo dia, a vitoria vem
+##     antes do prazo;
 ##  7. **nenhum texto da casa tem colchete** - era a marca do que faltava a
 ##     equipe de narrativa escrever, e nao pode sobrar nenhuma;
-##  8. o estagio dela anda do primeiro ao ultimo dia do prazo sem voltar, passa
-##     por todos, o ultimo so aparece no fim do prazo, e todo estagio tem laudo
-##     para toda parte;
-##  9. todo comodo tem a sua foto (casa/arte/<comodo>.png, 1280 x 720) - sem
-##     ela a tela fica preta (16/10/2026);
+##  8. o degrau dela anda do primeiro ao ultimo dia do prazo sem voltar nem
+##     pular, passa por todos, o primeiro e so o do dia 1, o ultimo so aparece
+##     no fim do prazo, e todo degrau tem o seu texto, a sua conversa e o seu
+##     desenho (ela e o quarto);
+##  9. todo comodo tem a sua foto (casa/arte/<comodo>.png, 1280 x 720; o quarto
+##     tem uma por degrau) - sem ela a tela fica preta (16/10/2026);
 ## 10. o contorno de cada objeto (21/10/2026): cabe na tela, nao entra na
 ##     faixa de voltar, o `rect` e a caixa dele, e o miolo dele responde por
 ##     ele (nenhum ponto de antes na lista o tampa) - o dela tambem, que o
@@ -58,7 +63,7 @@ func _process(_delta: float) -> void:
 	_os_pontos_cabem()
 	_todo_comodo_se_alcanca()
 	_todo_ponto_responde()
-	_a_energia()
+	_o_quarto()
 	_a_noite_da_campanha()
 	_a_cura()
 	_nenhum_colchete()
@@ -89,6 +94,9 @@ func _limpar() -> void:
 func _campanha(missao: String, em_casa: Array = [], feita := false) -> void:
 	Travessia.campanha = missao
 	Travessia.missao_feita = feita
+	# No meio da campanha ele ja a viu: a primeira noite (01/12/2026) tem o seu
+	# proprio trecho, que apaga esta marca.
+	Travessia.campanha_avisos["viu_ela"] = true
 	Travessia.ingredientes.clear()
 	for ingrediente in em_casa:
 		Travessia.ingredientes.append(ingrediente)
@@ -232,8 +240,16 @@ func _todo_ponto_responde() -> void:
 				if ponto.has("vai"):
 					continue
 				casa._fechar_fala()
+				casa._radio.fechar()
 				casa._clicar(ponto)
 				quantos += 1
+				if ponto["id"] == "radio":
+					if not casa._radio.aberto or casa._radio.falas.is_empty():
+						_erro("%s: o radio nao abriu o painel" % estado)
+					for linha in casa._radio.falas:
+						if _tem_colchete(linha[1]):
+							_erro("%s: o radio fala com colchete: %s" % [estado, linha[1]])
+					continue
 				if not casa._caixa.visible or casa._fala.text.is_empty():
 					_erro("%s: %s/%s nao abriu fala nenhuma" % [estado, comodo, ponto["id"]])
 				elif _tem_colchete(casa._fala.text):
@@ -242,66 +258,189 @@ func _todo_ponto_responde() -> void:
 	_limpar()
 	print("  %d cliques, todos com fala" % quantos)
 
-func _a_energia() -> void:
-	print("\n4. a energia")
+## Fecha o radio aberto, clique a clique (cada linha leva um para completar e
+## outro para passar). Devolve quantos cliques levou, ou -1 se nao fechou.
+func _passar_o_radio(casa: Control) -> int:
+	for i in 60:
+		if not casa._radio.aberto:
+			return i
+		_clique(casa)
+	return -1
+
+func _o_quarto() -> void:
+	print("\n4. o quarto")
+	_limpar()
+	Travessia.dia = 5
 	var casa := _uma_casa()
-	if casa.energia != casa.ENERGIA_POR_NOITE:
-		_erro("a noite comecou com %d de energia" % casa.energia)
-	# A bancada nao gasta: olhar o que ja chegou e de graca.
-	casa._bancada()
-	if casa.energia != casa.ENERGIA_POR_NOITE:
-		_erro("olhar a bancada gastou energia")
-	for i in casa.ENERGIA_POR_NOITE:
-		casa._examinar(Ela.PARTES[i % Ela.PARTES.size()])
-	if casa.energia != 0:
-		_erro("%d exames deixaram %d de energia" % [casa.ENERGIA_POR_NOITE, casa.energia])
-	if casa._desenho.close_up.is_empty():
-		_erro("o exame nao mostrou o close")
+	casa._fechar_fala()
+	var hoje: int = Ela.estagio(5, Travessia.PRAZO_DA_CURA)
+	if casa._desenho.estagio != hoje:
+		_erro("no dia 5 o desenho esta no degrau %d, e nao no %d" % [casa._desenho.estagio, hoje])
+	# Entrar mostra como ela esta, uma vez por noite.
+	casa._ir("quarto")
+	if not casa._caixa.visible or casa._fala.text != Ela.ESTADO[hoje]:
+		_erro("entrar no quarto nao mostrou como ela esta hoje: %s" % casa._fala.text)
+	if casa._escolhas.get_child_count() != 0:
+		_erro("o texto de entrar no quarto veio com escolhas")
+	_clique(casa)
+	casa._ir("corredor")
+	casa._fechar_fala()
+	casa._ir("quarto")
+	if casa._caixa.visible:
+		_erro("voltar ao quarto na mesma noite repetiu o texto sozinho: %s" % casa._fala.text)
+	# Clicar nela: o estado de novo, falar com ela e sair - e nada de exame.
 	casa._ela()
-	var acesas := 0
+	if casa._fala.text != Ela.ESTADO[hoje]:
+		_erro("clicar nela nao mostrou como ela esta: %s" % casa._fala.text)
 	for botao in casa._escolhas.get_children():
-		if not (botao as Button).disabled:
-			acesas += 1
-	# So "deixar ela em paz" continua clicavel.
-	if acesas != 1:
-		_erro("sem energia, %d opcoes do exame continuaram clicaveis" % acesas)
-	var total: int = casa.ENERGIA_POR_NOITE
+		if (botao as Button).text.to_lower().contains("examinar") or (botao as Button).text.contains("energia"):
+			_erro("sobrou escolha de exame: %s" % (botao as Button).text)
+		if (botao as Button).disabled:
+			_erro("escolha apagada no quarto: %s" % (botao as Button).text)
+	var falar := _botao(casa, Falas.FALAR_COM_ELA)
+	if falar == null or _botao(casa, Falas.SAIR_DE_PERTO) == null:
+		_erro("clicar nela nao oferece falar com ela e sair de perto")
+	else:
+		falar.pressed.emit()
+		if casa._fala.text != Ela.CONVERSA[hoje]:
+			_erro("falar com ela nao mostrou a conversa de hoje: %s" % casa._fala.text)
+	for sobra in ["energia", "_pips"]:
+		if sobra in casa:
+			_erro("a casa ainda tem '%s', que era do exame" % sobra)
+	if casa.has_method("_examinar"):
+		_erro("a casa ainda tem o exame")
+	if "close_up" in casa._desenho:
+		_erro("o desenho ainda tem o close do exame")
 	casa.free()
-	print("  %d exames gastaram tudo, sem energia o exame apaga, e a bancada e de graca" % total)
+	_limpar()
+	print("  entrar mostra o estado de hoje uma vez; clicar nela mostra de novo e oferece a conversa; sem exame nem energia")
 
 func _a_noite_da_campanha() -> void:
 	print("\n5. a noite da campanha")
 
-	# --- a transmissao: sozinha, uma vez, na noite em que o tutorial acabou.
+	# --- sem campanha: a abertura fecha e nada mais.
 	_limpar()
 	var casa := _uma_casa()
 	_clique(casa)
-	if casa._caixa.visible:
-		_erro("sem campanha, fechar a abertura abriu outra fala: %s" % casa._fala.text)
+	if casa._caixa.visible or casa._radio.aberto:
+		_erro("sem campanha, fechar a abertura abriu outra coisa: %s" % casa._fala.text)
 	if Travessia.campanha_avisos.has("transmissao"):
 		_erro("a transmissao foi marcada sem campanha")
+	if casa.falta_ve_la():
+		_erro("sem campanha a casa cobra ver ela")
 	casa.free()
 
+	# --- a primeira noite (o tutorial acabou hoje): e dela, sem doutor.
 	_campanha("farmacia")
+	Travessia.campanha_avisos.erase("viu_ela")
 	casa = _uma_casa()
 	if not casa._fala.text.begins_with("Dia 1."):
 		_erro("a noite nao abriu com a linha do dia: %s" % casa._fala.text)
+	if not casa._fala.text.ends_with(Falas.AINDA_NAO_A_VIU):
+		_erro("a primeira noite nao abre apontando o quarto: %s" % casa._fala.text)
 	_clique(casa)
-	if not casa._caixa.visible or casa._fala.text != Falas.TRANSMISSAO:
-		_erro("na noite em que o tutorial acabou, a transmissao nao tocou depois da abertura")
-	if not Travessia.campanha_avisos.has("transmissao"):
-		_erro("a transmissao tocou e nao ficou marcada")
+	if casa._radio.aberto or casa._caixa.visible:
+		_erro("na primeira noite alguma coisa tocou depois da abertura (a transmissao so vem depois da farmacia)")
+	if Travessia.campanha_avisos.has("transmissao"):
+		_erro("a transmissao ficou marcada na primeira noite")
+	casa._sofa()
+	if casa._fala.text != Falas.SOFA_ANTES_DE_VE_LA or _botao(casa, "Dormir") != null:
+		_erro("na primeira noite o sofa deixa dormir sem ver ela: %s" % casa._fala.text)
 	_clique(casa)
-	if casa._caixa.visible:
-		_erro("a transmissao nao fechou com um clique")
+	casa._ir("quarto")
+	if casa._fala.text != Falas.PRIMEIRA_VISITA:
+		_erro("a primeira visita ao quarto nao tem o texto dela: %s" % casa._fala.text)
+	if not Travessia.campanha_avisos.has("viu_ela") or casa.falta_ve_la():
+		_erro("a primeira visita nao ficou marcada")
+	_clique(casa)
+	casa._ir("corredor")
+	casa._fechar_fala()
+	casa._sofa()
+	if _botao(casa, "Dormir") == null:
+		_erro("depois de ver ela o sofa ainda nao deixa dormir: %s" % casa._fala.text)
 	casa.free()
+	# A palavra inteira: "curativo" nao e "cura".
+	var palavra := RegEx.new()
+	for fala in [Falas.AINDA_NAO_A_VIU, Falas.SOFA_ANTES_DE_VE_LA, Falas.PRIMEIRA_VISITA]:
+		for proibida in ["doutor", "cura", "farias", "hospital"]:
+			palavra.compile("\\b%s\\b" % proibida)
+			if palavra.search((fala as String).to_lower()) != null:
+				_erro("um texto da primeira noite ja fala de '%s': %s" % [proibida, fala])
+	# O texto diz o prazo por extenso: se o prazo mudar, ele muda junto.
+	if Falas.DIAS_DO_PRAZO_NO_TEXTO != Travessia.PRAZO_DA_CURA:
+		_erro("os textos dizem %d dias de prazo e o Travessia tem %d: acertar Falas.PRIMEIRA_VISITA e a manha da farmacia" % [
+			Falas.DIAS_DO_PRAZO_NO_TEXTO, Travessia.PRAZO_DA_CURA])
 
+	# --- a farmacia nao fechou no dia 2: a transmissao espera.
 	Travessia.dia = 2
 	casa = _uma_casa()
+	if casa._fala.text.contains(Falas.AINDA_NAO_A_VIU):
+		_erro("ja tendo visto ela, a noite ainda abre apontando o quarto")
 	_clique(casa)
+	if casa._radio.aberto:
+		_erro("a transmissao tocou com a farmacia por fazer")
+	casa.free()
+
+	# --- a farmacia fechou: a transmissao toca sozinha, no painel do radio.
+	_campanha("farmacia", [], true)
+	casa = _uma_casa()
+	_clique(casa)
+	if not casa._radio.aberto or casa._radio.falas != Falas.TRANSMISSAO:
+		_erro("na noite em que a farmacia fechou, a transmissao nao tocou depois da abertura")
 	if casa._caixa.visible:
+		_erro("a transmissao abriu a caixa comum, e nao o painel do radio")
+	if not Travessia.campanha_avisos.has("transmissao"):
+		_erro("a transmissao tocou e nao ficou marcada")
+	if casa._radio.quem_fala() != "":
+		_erro("a transmissao nao abre pela narracao")
+	var cliques := _passar_o_radio(casa)
+	if cliques != Falas.TRANSMISSAO.size() * 2:
+		_erro("a transmissao de %d linhas fechou em %d cliques (um completa, outro passa)" % [Falas.TRANSMISSAO.size(), cliques])
+	if casa._caixa.visible:
+		_erro("fechar a transmissao abriu outra fala")
+	casa.free()
+	var doutor_fala := false
+	for linha in Falas.TRANSMISSAO:
+		doutor_fala = doutor_fala or linha[0] == Falas.QUEM_E_O_DOUTOR
+	if not doutor_fala:
+		_erro("na transmissao o doutor nao fala")
+
+	# --- na manha seguinte a missao e o hospital: ela nao toca de novo.
+	Travessia.dia = 3
+	_campanha("hospital")
+	casa = _uma_casa()
+	_clique(casa)
+	if casa._radio.aberto:
 		_erro("a transmissao tocou de novo na noite seguinte")
 	casa.free()
+	# A rede: o hospital virou a missao sem ela ter tocado.
+	Travessia.campanha_avisos.erase("transmissao")
+	casa = _uma_casa()
+	_clique(casa)
+	if not casa._radio.aberto:
+		_erro("com o hospital por fazer e a transmissao sem tocar, ela nao tocou")
+	casa.free()
+
+	# --- o painel: retrato e voz para quem fala, e todo texto e [quem, linha].
+	var constantes: Dictionary = (Falas as Script).get_script_constant_map()
+	var painel := preload("res://casa/painel_do_radio.gd")
+	for nome in constantes:
+		if not (nome as String).begins_with("RADIO_") and nome != "TRANSMISSAO":
+			continue
+		for fala in _as_falas_de_radio(constantes[nome]):
+			if (fala as Array).is_empty():
+				_erro("%s tem uma fala vazia" % nome)
+			for linha in fala:
+				if not linha is Array or (linha as Array).size() != 2 or (linha[1] as String).is_empty():
+					_erro("%s: linha fora do molde de quem e texto: %s" % [nome, linha])
+					continue
+				var quem: String = linha[0]
+				if quem == "":
+					continue
+				if not painel.RETRATOS.has(quem) or not ResourceLoader.exists(painel.RETRATOS[quem]):
+					_erro("%s: '%s' fala no radio e nao tem retrato" % [nome, quem])
+				if not painel.VOZES.has(quem):
+					_erro("%s: '%s' fala no radio e nao tem voz" % [nome, quem])
 
 	# --- o radio, conforme o ponto da campanha.
 	var radios := {}
@@ -311,9 +450,18 @@ func _a_noite_da_campanha() -> void:
 	if radios["sem campanha"] != Falas.RADIO_ESTATICA:
 		_erro("sem campanha o radio nao e so estatica")
 	_campanha("farmacia")
+	radios["so o antonio"] = casa.o_radio_diz()
+	if not radios["so o antonio"] in Falas.RADIO_SO_O_ANTONIO:
+		_erro("antes da transmissao o radio nao e so o Antonio")
+	for fala in Falas.RADIO_SO_O_ANTONIO:
+		for linha in fala:
+			if linha[0] == Falas.QUEM_E_O_DOUTOR or (linha[1] as String).to_lower().contains("cura"):
+				_erro("o radio de antes da transmissao ja tem o doutor ou a cura: %s" % [linha])
+	Travessia.campanha_avisos["transmissao"] = true
+	_campanha("farmacia", [], true)
 	radios["antes do doutor"] = casa.o_radio_diz()
 	if not radios["antes do doutor"] in Falas.RADIO_ANTES_DO_DOUTOR:
-		_erro("na missao da farmacia o radio nao toca a gravacao do doutor")
+		_erro("na noite da transmissao o radio clicado nao toca a gravacao do doutor")
 	_campanha("hospital")
 	if not casa.o_radio_diz() in Falas.RADIO_ANTES_DO_DOUTOR:
 		_erro("com o hospital por fazer o radio nao toca a gravacao do doutor")
@@ -341,12 +489,16 @@ func _a_noite_da_campanha() -> void:
 		if vistos.has(radios[estado]):
 			_erro("o radio diz o mesmo em '%s' e em '%s'" % [vistos[radios[estado]], estado])
 		vistos[radios[estado]] = estado
-	# Clicado, e isso que a fala mostra.
+	# Clicado, e isso que o painel toca - e fecha clicando.
 	casa.comodo = "sala_tv"
 	casa._fechar_fala()
 	casa._clicar({ "id": "radio" })
-	if casa._fala.text != Falas.RADIO_COM_A_CURA:
-		_erro("clicar no radio nao mostrou o que o radio diz")
+	if not casa._radio.aberto or casa._radio.falas != Falas.RADIO_COM_A_CURA:
+		_erro("clicar no radio nao abriu o painel com o que o radio diz")
+	if casa._caixa.visible:
+		_erro("clicar no radio abriu a caixa comum")
+	if _passar_o_radio(casa) < 0:
+		_erro("o painel do radio nao fechou clicando")
 	casa.free()
 
 	# --- a bancada: o texto e o desenho mostram o que ja chegou.
@@ -445,11 +597,22 @@ func _a_noite_da_campanha() -> void:
 		_erro("caindo com a melancia a noite diz: %s" % casa.o_que_voltou())
 	casa.free()
 	_limpar()
-	print("  a transmissao toca uma vez, o radio tem %d falas diferentes, a bancada e a abertura acompanham" % radios.size())
+	print("  a primeira noite e dela, a transmissao toca uma vez depois da farmacia, o radio tem %d falas diferentes, a bancada e a abertura acompanham" % radios.size())
+
+## As falas de radio dentro de uma constante: ela mesma, se ja e uma lista de
+## [quem, linha], ou cada uma das de dentro (as que tem uma por noite).
+func _as_falas_de_radio(valor: Variant) -> Array:
+	var lista := valor as Array
+	if lista.is_empty():
+		return [lista]
+	var primeira: Variant = lista[0]
+	if primeira is Array and not (primeira as Array).is_empty() and (primeira as Array)[0] is String:
+		return [lista]
+	return lista
 
 func _a_cura() -> void:
 	print("\n6. a cura")
-	# Sem ela: o quarto so examina, o sofa so dorme.
+	# Sem ela: o quarto so mostra, o sofa so dorme.
 	_limpar()
 	_campanha("melancia", [AGUA_BENTA, CACHACA])
 	var casa := _uma_casa()
@@ -463,22 +626,19 @@ func _a_cura() -> void:
 		_erro("a casa oferece a cura sem ela ter chegado")
 	casa.free()
 
-	# Com ela, e sem energia nenhuma: o quarto oferece, e dar leva a vitoria.
+	# Com ela: o quarto oferece, e dar leva a vitoria.
 	_campanha("entrega", [], true)
 	Travessia.tem_a_cura = true
 	casa = _uma_casa()
-	casa.energia = 0
 	casa.comodo = "quarto"
 	casa._ela()
 	var dar := _botao(casa, Falas.DAR_A_CURA)
 	if dar == null or dar.disabled:
-		_erro("com a cura em casa (e sem energia) o quarto nao oferece dar a cura")
+		_erro("com a cura em casa o quarto nao oferece dar a cura")
 	else:
 		dar.pressed.emit()
 		if casa._fala.text != Falas.CURA_DADA:
 			_erro("dar a cura nao mostrou o texto dela: %s" % casa._fala.text)
-		if casa.energia != 0:
-			_erro("dar a cura mexeu na energia")
 		Travessia.desfecho = Travessia.Desfecho.PRAZO_ESGOTADO
 		_sem_ser_a_cena_atual(_clique.bind(casa))
 		if Travessia.desfecho != Travessia.Desfecho.VITORIA:
@@ -527,7 +687,7 @@ func _a_cura() -> void:
 
 ## O colchete era a marca do texto que faltava ("[O que o noticiario diz e da
 ## equipe de narrativa.]"). Tres lugares: os textos escritos (falas_da_casa.gd
-## e os laudos dela), e o proprio codigo da casa, que e onde eles moravam.
+## e os textos dela), e o proprio codigo da casa, que e onde eles moravam.
 func _nenhum_colchete() -> void:
 	print("\n7. nenhum texto com colchete")
 	var textos := 0
@@ -537,13 +697,12 @@ func _nenhum_colchete() -> void:
 			textos += 1
 			if _tem_colchete(texto):
 				_erro("falas_da_casa.gd, %s: %s" % [nome, texto])
-	for parte in Ela.LAUDO:
-		for texto in Ela.LAUDO[parte]:
-			textos += 1
-			if _tem_colchete(texto):
-				_erro("o laudo de %s: %s" % [parte, texto])
+	for texto in Ela.ESTADO + Ela.CONVERSA:
+		textos += 1
+		if _tem_colchete(texto):
+			_erro("um texto dela: %s" % texto)
 	var literais := 0
-	for arquivo in ["res://casa/casa.gd", "res://casa/ela.gd", "res://casa/comodos.gd"]:
+	for arquivo in ["res://casa/casa.gd", "res://casa/comodos.gd", "res://casa/painel_do_radio.gd"]:
 		for literal in _literais_de(arquivo):
 			literais += 1
 			if _tem_colchete(literal):
@@ -609,16 +768,23 @@ func _o_estagio_dela() -> void:
 	for e in Ela.ESTAGIOS:
 		if not dias_por_estagio.has(e):
 			_erro("em %d dias de prazo ela nunca passa pelo estagio %d" % [prazo, e])
-	# O ultimo estagio e o fim do prazo chegando: no maximo a fatia dele (um
-	# quarto do prazo, arredondado para baixo). A conta de antes de 30/11/2026
-	# dava tres dias de dez.
+	# O primeiro degrau e ela "ainda bem": so a noite do choque (01/12/2026).
+	if dias_por_estagio.get(0, 0) != 1:
+		_erro("o primeiro degrau dura %d dias: era para ser so o dia 1" % dias_por_estagio.get(0, 0))
+	# O ultimo degrau e o fim do prazo chegando: no maximo a fatia dele (o
+	# prazo pelos degraus, arredondado para baixo). A conta de antes de
+	# 30/11/2026 dava tres dias de dez.
 	var fatia := maxi(1, floori(prazo / float(Ela.ESTAGIOS)))
 	if dias_por_estagio.get(Ela.ESTAGIOS - 1, 0) > fatia:
 		_erro("o ultimo estagio comeca no dia %d de %d e dura %d dias: cedo demais (no maximo %d)" % [
 			comeco_do_ultimo, prazo, dias_por_estagio[Ela.ESTAGIOS - 1], fatia])
-	for parte in Ela.PARTES:
-		if (Ela.LAUDO[parte] as Array).size() != Ela.ESTAGIOS:
-			_erro("%s tem %d laudos para %d estagios" % [parte, Ela.LAUDO[parte].size(), Ela.ESTAGIOS])
+	if Ela.ESTADO.size() != Ela.ESTAGIOS or Ela.CONVERSA.size() != Ela.ESTAGIOS:
+		_erro("ela tem %d textos de estado e %d conversas para %d degraus" % [Ela.ESTADO.size(), Ela.CONVERSA.size(), Ela.ESTAGIOS])
+	var vistos := {}
+	for texto in Ela.ESTADO + Ela.CONVERSA:
+		if vistos.has(texto):
+			_erro("dois degraus dela com o mesmo texto: %s" % texto)
+		vistos[texto] = true
 	var quantos := PackedStringArray()
 	for e in Ela.ESTAGIOS:
 		quantos.append(str(dias_por_estagio.get(e, 0)))
