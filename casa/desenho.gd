@@ -365,9 +365,20 @@ func _corrente(de: Vector2, ate: Vector2, frouxa := 1.0) -> void:
 	for i in n + 1:
 		var t := float(i) / n
 		var p := de.lerp(ate, t) + Vector2(0, sin(t * PI) * BARRIGA_DA_CORRENTE * frouxa)
-		draw_rect(Rect2(p - Vector2(b, b) * 0.5, Vector2(b, b)), Color("4a2c22") if i % 2 == 0 else Color("70463a"))
+		draw_rect(Rect2(p - Vector2(b, b) * 0.5, Vector2(b, b)), _elo(0) if i % 2 == 0 else _elo(1))
 		if i % 2 == 0:
-			draw_rect(Rect2(p - Vector2(b, b) * 0.5, Vector2(b, b * 0.4)), Color("86584a"))
+			draw_rect(Rect2(p - Vector2(b, b) * 0.5, Vector2(b, b * 0.4)), _elo(2))
+
+## A cor de um elo (0 escuro, 1 medio, 2 o brilho de cima): aco no comeco,
+## ferrugem no fim, no passo das correntes da parede (design/sujar_quarto.js,
+## FERRUGEM). Em cor de ferrugem desde o primeiro dia, sobre o painel escuro,
+## elas se liam como sangue escorrido (01/12/2026).
+const ELO_DE_ACO := [Color("565b61"), Color("7d838a"), Color("a4aab0")]
+const ELO_DE_FERRUGEM := [Color("4a2c22"), Color("70463a"), Color("86584a")]
+const FERRUGEM := [0.0, 0.25, 0.55, 1.0, 1.0, 1.0]
+
+func _elo(qual: int) -> Color:
+	return (ELO_DE_ACO[qual] as Color).lerp(ELO_DE_FERRUGEM[qual], FERRUGEM[estagio])
 
 ## O contorno do clique "ela" e o dela, do quadro em que ela olha para quem
 ## entrou (21/10/2026): refeito quando o estagio muda, em

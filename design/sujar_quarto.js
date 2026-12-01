@@ -4,12 +4,12 @@
 //
 // Sao 6 degraus (casa/ela.gd, ESTAGIOS), do limpo ao destruido:
 //
-//   0  a foto da equipe, com a cama feita, mais clara, sem a mancha de sangue
-//      que ela tem na colcha - e com as correntes na parede;
-//   1  a mesma foto como a equipe fez (a mancha na colcha), um pouco mais
-//      escura;
+//   0  o quarto limpo: a foto da equipe de cama feita, sem a mancha de sangue
+//      da colcha, com o chuvisco da foto alisado, as paredes sem o encardido,
+//      a luz de abajur aberta e as correntes da parede em aco, sem ferrugem;
+//   1  a mesma foto com a mancha na colcha, menos limpa e menos clara;
 //   2  a foto ainda de cama feita, com os primeiros arranhoes no painel, o
-//      crucifixo e as primeiras manchas;
+//      crucifixo, as primeiras manchas e as correntes comecando a enferrujar;
 //   3  a cama destruida (casa-equipe/quarto_colado.png: a foto com a cama e as
 //      correntes do PixelLab coladas, de 16/10/2026), com mofo comecando;
 //   4  mais sangue, mais arranhao, a primeira marca de mao;
@@ -23,6 +23,15 @@
 // As correntes da parede dos degraus 0 a 2 sao as da foto colada, trazidas
 // para a foto de cama feita. Semente fixa por degrau: rodar de novo da os
 // mesmos quartos. Sem dependencia.
+//
+// **O degrau 0 nao parecia limpo (01/12/2026, rodada 2).** Era a foto so um
+// pouco mais clara: continuava escura e sepia, e as correntes, cor de
+// ferrugem sobre o painel escuro, se liam como sangue escorrido na parede. A
+// foto da equipe e uma foto de noite, entao o limpo e feito por regra, e vale
+// cada vez menos ate o degrau 2 (LIMPA): alisa o grao, leva as paredes
+// claras para a cor mediana delas, abre as sombras (GAMA), acende o abajur
+// (ABAJUR) e pinta as correntes de aco (FERRUGEM). Do 3 em diante a conta e a
+// de antes, e o 5 continua sendo o macabro de 16/10.
 //
 // Uso: node design/sujar_quarto.js
 const fs = require('fs');
@@ -105,7 +114,17 @@ const dentro = (x, y, r) => x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1
 
 // A luz de cada degrau: quanto clareia ou escurece no meio, quanto os cantos
 // fecham e quanta cor sobra. O 5 e a conta do quarto macabro de 16/10/2026.
-const MEIO = [1.3, 1.14, 1.02, 0.96, 0.9, 0.86];
+const MEIO = [1.12, 1.07, 1.03, 0.99, 0.92, 0.86];
+// O expoente da curva de luz: abaixo de 1 abre as sombras (a foto e de noite).
+const GAMA = [0.56, 0.68, 0.8, 0.9, 0.96, 1.0];
+// Quanto da limpeza vale em cada degrau, quanto o abajur acende e quanto as
+// correntes da parede ja enferrujaram (0 aco, 1 a ferrugem da foto colada).
+const LIMPA = [1.0, 0.7, 0.4, 0, 0, 0];
+const ABAJUR = [0.2, 0.13, 0.06, 0, 0, 0];
+const FERRUGEM = [0.0, 0.25, 0.55, 1, 1, 1];
+// Onde a luz do abajur bate: [x, y, raio] na grade - a parede da esquerda,
+// por cima do criado-mudo, e a da direita, ao lado da planta.
+const LUZES = [[26, 70, 46], [138, 58, 34]];
 const CANTOS = [0.06, 0.08, 0.1, 0.12, 0.14, 0.16];
 const COR = [1.0, 0.95, 0.9, 0.85, 0.8, 0.75];
 
@@ -128,6 +147,9 @@ function quarto(s) {
   // crescendo ate 1 no ultimo.
   const quanto = (de) => s < de ? 0 : (s - de + 1) / (DEGRAUS - de);
 
+  // Onde ha corrente na parede: a limpeza nao alisa esses pixels, e e neles
+  // que a ferrugem entra.
+  const corrente = new Uint8Array(W * H);
   if (s <= 2) {
     // As correntes (e, do degrau 2 em diante, o crucifixo) vem da colada: so
     // o que mudou no painel, acima da cama.
@@ -136,6 +158,7 @@ function quarto(s) {
       const d = Math.abs(original[o] - colada.px[o]) + Math.abs(original[o + 1] - colada.px[o + 1]) + Math.abs(original[o + 2] - colada.px[o + 2]);
       if (d <= 24 || (dentro(x, y, CRUCIFIXO) && s < 2)) continue;
       colada.px.copy(px, o, o, o + 3);
+      if (!dentro(x, y, CRUCIFIXO)) corrente[y * W + x] = 1;
     }
   }
   if (s === 0) {
@@ -156,11 +179,73 @@ function quarto(s) {
     }
   }
 
-  // 1. A luz: clareia ou escurece, fecha os cantos e tira cor.
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [r, g, b] = pega(x, y); const l = 0.299 * r + 0.587 * g + 0.114 * b;
+  // 0. A limpeza dos primeiros degraus (rodada 2).
+  const limpa = LIMPA[s];
+  if (limpa > 0) {
+    // O grao: cada pixel vai para a media dos vizinhos parecidos com ele, o
+    // que apaga o chuvisco da foto sem borrar a borda dos moveis.
+    const antes = Buffer.from(px);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (corrente[y * W + x]) continue;
+      const o = (y * W + x) * 4; let r = 0, g = 0, b = 0, n = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H || corrente[yy * W + xx]) continue;
+        const p = (yy * W + xx) * 4;
+        if (Math.abs(antes[p] - antes[o]) + Math.abs(antes[p + 1] - antes[o + 1]) + Math.abs(antes[p + 2] - antes[o + 2]) > 34) continue;
+        r += antes[p]; g += antes[p + 1]; b += antes[p + 2]; n++;
+      }
+      const f = limpa * 0.9;
+      px[o] = antes[o] + (r / n - antes[o]) * f; px[o + 1] = antes[o + 1] + (g / n - antes[o + 1]) * f; px[o + 2] = antes[o + 2] + (b / n - antes[o + 2]) * f;
+    }
+    // As paredes: o que e parede clara vai para a cor mediana da propria
+    // parede - sai a nuvem de encardido, ficam a planta e o que esta na frente.
+    for (const parede of [PAREDE_DIR, PAREDE_ESQ]) {
+      const lums = [];
+      for (let y = parede[1]; y < parede[1] + parede[3]; y++) for (let x = parede[0]; x < parede[0] + parede[2]; x++)
+        if (!dentro(x, y, JANELA)) lums.push(lum(x, y));
+      lums.sort((a, b) => a - b);
+      const alvo = lums[Math.floor(lums.length * 0.62)];
+      let mr = 0, mg = 0, mb = 0, mn = 0;
+      for (let y = parede[1]; y < parede[1] + parede[3]; y++) for (let x = parede[0]; x < parede[0] + parede[2]; x++) {
+        const l = lum(x, y); if (dentro(x, y, JANELA) || Math.abs(l - alvo) > 0.05) continue;
+        const [r, g, b] = pega(x, y); mr += r; mg += g; mb += b; mn++;
+      }
+      if (mn === 0) continue;
+      const cor = [mr / mn, mg / mn, mb / mn];
+      for (let y = parede[1]; y < parede[1] + parede[3]; y++) for (let x = parede[0]; x < parede[0] + parede[2]; x++) {
+        if (dentro(x, y, JANELA) || corrente[y * W + x]) continue;
+        const l = lum(x, y);
+        // So o que e parede: bem mais escuro que ela e movel, planta ou sombra;
+        // e a cama (colcha e travesseiro sao claros como a parede) fica de
+        // fora, com a limpeza sumindo nas linhas logo acima dela.
+        const fora_da_cama = dentro(x, y, CAMA) ? 0 : Math.max(0, Math.min(1, (CAMA[1] - y) / 6 + (x < CAMA[0] || x >= CAMA[0] + CAMA[2] ? 1 : 0)));
+        const eh = fora_da_cama * Math.max(0, Math.min(1, (l - alvo * 0.36) / (alvo * 0.2)));
+        // Uma sombra leve subindo do rodape, para a parede nao virar chapa.
+        const queda = 1 - 0.1 * Math.max(0, (y - parede[1]) / parede[3] - 0.5);
+        poe(x, y, [cor[0] * queda, cor[1] * queda, cor[2] * queda], eh * Math.min(1, limpa * 0.94));
+      }
+    }
+  }
+  // As correntes da parede em aco, enferrujando com os degraus: a cor de
+  // ferrugem da foto colada, sobre o painel escuro, parecia sangue escorrido.
+  if (FERRUGEM[s] < 1) for (let y = 0; y < PE_DAS_CORRENTES; y++) for (let x = 50; x < 112; x++) {
+    if (!corrente[y * W + x]) continue;
+    const [r, g, b] = pega(x, y); const l = 0.299 * r + 0.587 * g + 0.114 * b;
+    poe(x, y, [l * 0.7 + 30, l * 0.7 + 31, l * 0.7 + 33], 1 - FERRUGEM[s]);
+  }
+
+  // 1. A luz: abre as sombras (nos primeiros degraus), clareia ou escurece,
+  // fecha os cantos, tira cor e acende o abajur.
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let [r, g, b] = pega(x, y);
+    r = 255 * Math.pow(r / 255, GAMA[s]); g = 255 * Math.pow(g / 255, GAMA[s]); b = 255 * Math.pow(b / 255, GAMA[s]);
+    const l = 0.299 * r + 0.587 * g + 0.114 * b;
     const v = MEIO[s] - CANTOS[s] * Math.min(1, Math.hypot((x - W / 2) / (W / 2), (y - H * 0.55) / (H * 0.6)) ** 2);
+    let luz = 0;
+    if (ABAJUR[s] > 0) for (const [lx, ly, raio] of LUZES) luz += Math.max(0, 1 - Math.hypot(x - lx, (y - ly) * 1.15) / raio) ** 2;
+    luz *= ABAJUR[s] * Math.min(1, l / 70 + 0.25);
     const o = (y * W + x) * 4;
-    px[o] = Math.min(255, (l + (r - l) * COR[s]) * v); px[o + 1] = Math.min(255, (l + (g - l) * COR[s]) * v); px[o + 2] = Math.min(255, (l + (b - l) * COR[s]) * v); }
+    px[o] = Math.min(255, (l + (r - l) * COR[s]) * v + 255 * luz); px[o + 1] = Math.min(255, (l + (g - l) * COR[s]) * v + 214 * luz); px[o + 2] = Math.min(255, (l + (b - l) * COR[s]) * v + 150 * luz); }
 
   // 2. Mofo: desce do teto e sobe dos cantos, so nas paredes claras.
   const mofo = quanto(3);
