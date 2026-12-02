@@ -889,8 +889,10 @@ func _desenhar_as_maos_ocupadas(r: Rect2) -> void:
 	var peso := "melancia" if mochila != null and mochila.tem("melancia") else "caixa"
 	Interface.icone_do_item(t, peso, r.position + Vector2(10.0, 14.0), 2.0)
 	Interface.texto(t, r.position + Vector2(52.0, 9.0), "mãos ocupadas", 15, Interface.AMBAR_CLARO, 0)
-	var fim := r.position.x + 52.0 + Interface.tecla(t, r.position + Vector2(52.0, 32.0), "Tab", 10)
-	Interface.texto(t, Vector2(fim + 6.0, r.position.y + 34.0), "para largar no chão", 11, Interface.APAGADO, 0)
+	# Largar e num toque (01/12/2026): o clique de atirar ou o Q, sem abrir a
+	# mochila, que fecha a cada golpe de zumbi.
+	var fim := r.position.x + 52.0 + Interface.tecla(t, r.position + Vector2(52.0, 32.0), "clique", 10)
+	Interface.texto(t, Vector2(fim + 6.0, r.position.y + 34.0), "larga e saca a arma", 11, Interface.APAGADO, 0)
 
 ## A linha de cima do canto: o que as maos fazem agora. Agachado, a dica do
 ## arremesso, e a roda do mouse que troca o que esta na mao.

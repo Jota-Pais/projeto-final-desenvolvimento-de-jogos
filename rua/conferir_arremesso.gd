@@ -14,7 +14,10 @@ extends Node
 ##     "arremessei uma garrafa e ficou com o som de arremessar em loop, so parou
 ##     quando entrei em casa"): nem o assobio, nem a garrafa no chao, nem o
 ##     som de dentro dos lugares, que ficava preso tocando na rua quando se
-##     saia, entrava e saia de um predio em menos de um segundo.
+##     saia, entrava e saia de um predio em menos de um segundo;
+##  6. **as maos ocupadas se soltam num toque** (01/12/2026): com a melancia
+##     nos bracos, o botao de atirar a larga no chao, aos pes dele, e a mao
+##     volta para a arma - sem abrir a mochila e sem gastar bala.
 
 const CENA_DA_RUA := preload("res://rua/rua.tscn")
 const Jogador := preload("res://rua/jogador.gd")
@@ -135,6 +138,7 @@ func _conferir() -> void:
 		print("  o monte deu %d pedras" % (depois - antes))
 
 	await _os_sons(jogador, mao)
+	await _as_maos_ocupadas(jogador)
 
 ## O que esta tocando agora nos tres canais do Som e solto no mundo.
 func _tocando() -> PackedStringArray:
@@ -153,6 +157,42 @@ func _esperar(segundos: float) -> void:
 	var ate := Time.get_ticks_msec() + int(segundos * 1000.0)
 	while Time.get_ticks_msec() < ate:
 		await get_tree().process_frame
+
+func _as_maos_ocupadas(jogador: Node2D) -> void:
+	print("\n6. largar a melancia num toque")
+	var mochila := _rua.get_node("Mochila")
+	var campanha_de_antes := Travessia.campanha
+	Travessia.campanha = "melancia"
+	Travessia.na_mao = "arma"
+	mochila.guardar("melancia")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not jogador.carregando_peso() or Travessia.na_mao != "":
+		_erro("com a melancia na mochila no dia dela, as maos deviam estar ocupadas (na mao: '%s')" % Travessia.na_mao)
+	var balas := Travessia.municao
+	Input.action_press("atirar")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release("atirar")
+	await get_tree().process_frame
+	var no_chao := false
+	for pilha in get_tree().get_nodes_in_group("largado"):
+		if "melancia" in pilha.achados and (pilha as Node2D).global_position.distance_to(jogador.global_position) < 40.0:
+			no_chao = true
+	if mochila.tem("melancia"):
+		_erro("o clique de atirar nao largou a melancia")
+	elif not no_chao:
+		_erro("a melancia saiu da mochila e nao esta no chao, aos pes dele")
+	elif Travessia.na_mao != "arma":
+		_erro("largada a melancia, a mao devia voltar para a arma (esta em '%s')" % Travessia.na_mao)
+	elif Travessia.municao != balas:
+		_erro("o clique que largou a melancia tambem atirou (%d -> %d balas)" % [balas, Travessia.municao])
+	else:
+		print("  um clique: a melancia no chao, a arma na mao, nenhuma bala gasta")
+	for pilha in get_tree().get_nodes_in_group("largado"):
+		pilha.queue_free()
+	Travessia.campanha = campanha_de_antes
+	await get_tree().process_frame
 
 func _os_sons(jogador: Node2D, mao: Node) -> void:
 	print("\n5. nenhum som fica tocando")

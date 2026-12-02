@@ -375,6 +375,12 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 	var tecla := evento as InputEventKey
 	if tecla == null or not tecla.pressed or tecla.echo or tecla.keycode != KEY_Q:
 		return
+	# Com as duas maos na melancia, o `Q` a larga e saca a arma (01/12/2026;
+	# rua/jogador.gd, `largar_o_peso`).
+	var dono := get_parent()
+	if not TelaDaMochila.aberta and not TelaDoMapa.aberto and dono != null and dono.has_method("largar_o_peso") \
+			and dono.largar_o_peso():
+		return
 	# Desarmado nao troca; e no tutorial a arma e a 9mm do Antonio, so ela.
 	if TelaDaMochila.aberta or not Travessia.armado or Travessia.na_mao != "arma" or Travessia.no_tutorial():
 		return
