@@ -41,7 +41,10 @@ signal amanheceu
 ## O conferir_relogio.tscn refaz a conta do vasculho e reclama se o dia crescer
 ## o bastante para o mapa todo caber nele. Se ficar apertado ou frouxo, e este
 ## numero que se mexe primeiro.
-const DURACAO_DO_DIA := 420.0
+##
+## **450 desde 02/12/2026** (Joao, jogando: "faz os dias durar um pouco mais,
+## uns 30 a mais").
+const DURACAO_DO_DIA := 450.0
 
 ## Segundos reais de noite - 19:00 as 05:00. **Proposta.**
 ##
