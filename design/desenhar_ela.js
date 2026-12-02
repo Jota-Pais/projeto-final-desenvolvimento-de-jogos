@@ -58,7 +58,9 @@ const PELE = 1, PANO = 2, CABELO = 3, CURATIVO = 4, METAL = 5, OLHO = 6, BOCA = 
 const COR_DA_PELE = [[236, 204, 182], [224, 198, 178], [204, 190, 170], [176, 176, 154], [150, 162, 140], [128, 146, 124]];
 const COR_DO_PANO = [[230, 224, 212], [224, 217, 204], [208, 200, 186], [190, 182, 166], [170, 160, 144], [148, 138, 124]];
 const COR_DO_LABIO = [[190, 110, 104], [170, 112, 108], [148, 106, 104], [116, 94, 92], [88, 62, 60], [62, 36, 34]];
-const COR_DO_CABELO = [46, 31, 25];
+// Loira, como na cena inicial (02/12/2026, Joao: "faz a Leticia loira que
+// nem na animacao"). Era castanho-escuro.
+const COR_DO_CABELO = [198, 158, 86];
 const COR_DO_CURATIVO = [236, 232, 220];
 const COR_DO_SANGUE = [122, 26, 20];
 const COR_DA_VEIA = [[96, 86, 104], [86, 78, 98], [70, 66, 86], [54, 52, 68], [38, 38, 48], [24, 24, 30]];
@@ -241,14 +243,22 @@ function desenhar(s, q) {
   // 4. O pescoco, com a sombra do queixo.
   for (let y = Math.round(p.cy + 8); y <= O - 1; y++) for (let x = 40; x <= 47; x++) {
     const xx = x + Math.round((p.cx - 44) * 0.5);
-    pinta(im, xx, y, tom(pele, y < p.cy + 13 ? -2 : (x >= 46 ? -1 : 0)), PELE);
+    // So a linha logo abaixo do queixo e escura; o resto do pescoco e meia
+    // sombra (a faixa toda escura parecia barba).
+    const n = y >= p.cy + 15 && y < p.cy + 17 ? -2 : (y < p.cy + 17 || x >= 46 ? -1 : 0);
+    pinta(im, xx, y, tom(pele, n), PELE);
   }
 
   // 5. O rosto.
   const hx = p.cx, hy = p.cy;
-  for (let y = Math.floor(hy - 12); y <= hy + 12; y++) for (let x = Math.floor(hx - 10); x <= hx + 10; x++) {
+  // A metade de baixo e mais comprida que a de cima e afina no queixo
+  // (02/12/2026, Joao: "arruma um pouco o rosto dela, ela ta sem queixo"):
+  // com 12 px a boca ficava a 2 px da borda e a sombra do pescoco colava nela.
+  const BAIXO = 15;
+  for (let y = Math.floor(hy - 12); y <= hy + BAIXO; y++) for (let x = Math.floor(hx - 10); x <= hx + 10; x++) {
     const dx = x + 0.5 - hx, dy = y + 0.5 - hy;
-    const meia = 10 * Math.sqrt(Math.max(0, 1 - (dy / 12) * (dy / 12))) * (1 - 0.2 * Math.max(0, dy / 12));
+    const r = dy > 0 ? BAIXO : 12;
+    const meia = 10 * Math.sqrt(Math.max(0, 1 - (dy / r) * (dy / r))) * (1 - 0.3 * Math.max(0, dy / r));
     if (Math.abs(dx) > meia) continue;
     // A sombra do lado direito do rosto, e do rosto inteiro quando esta caido.
     let n = dx > meia - 2.2 ? -1 : (dx < -meia + 2 && dy < 4 ? 1 : 0);
@@ -272,7 +282,7 @@ function desenhar(s, q) {
       if (s < 5) for (let k = -2; k <= 2; k++) {
         const dentro = k * -lado; // > 0 perto do nariz
         const sobe = s < 3 ? (dentro >= 1 ? -1 : 0) : (dentro >= 1 ? 1 : 0);
-        pinta(im, ex + k, fy - 3 + sobe, tom(COR_DO_CABELO, 0), PELE);
+        pinta(im, ex + k, fy - 3 + sobe, vezes(COR_DO_CABELO, 0.55), PELE);
       }
       if (p.olhos === 'fechados') {
         for (let x = ex - 2; x <= ex + 2; x++) pinta(im, x, fy + 1, [50, 32, 28], OLHO);
