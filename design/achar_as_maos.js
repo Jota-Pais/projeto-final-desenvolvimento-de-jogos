@@ -19,6 +19,14 @@ const zlib = require('zlib');
 
 const PELE = ['e6b9a1', 'd09781', 'b27560'];
 const MENOR_MANCHA = 3;
+// Agachado, o rosto desce abaixo da linha do pescoco e entrava na lista como
+// mao: a garrafa parada era desenhada em cima do olho (01/12/2026). Nos
+// quadros agachados fica de fora a mancha que esta acima de ROSTO_ATE, e a
+// grande (de ROSTO_GRANDE px para cima) que esta ate ROSTO_GRANDE_ATE: as maos
+// tem de 3 a 30 px e ficam do joelho para baixo; o rosto tem de 30 a 120.
+const ROSTO_ATE = 63;
+const ROSTO_GRANDE_ATE = 67;
+const ROSTO_GRANDE = 28;
 
 function lerPng(arquivo) {
   const buf = fs.readFileSync(arquivo);
@@ -65,7 +73,7 @@ function cor(x, y) {
 
 // O pescoco: a linha de baixo da pele do rosto na rotacao sul, mais uma folga.
 // Abaixo dela, pele e mao.
-function maosDaCelula(cx, cy, pescoco) {
+function maosDaCelula(cx, cy, pescoco, agachado) {
   const visto = new Set();
   const maos = [];
   for (let y = pescoco; y < ch; y++) for (let x = 0; x < cw; x++) {
@@ -84,7 +92,9 @@ function maosDaCelula(cx, cy, pescoco) {
         visto.add(nk); fila.push([nx, ny]);
       }
     }
-    if (n >= MENOR_MANCHA) maos.push([Math.round(sx / n * 10) / 10, Math.round(sy / n * 10) / 10]);
+    if (n < MENOR_MANCHA) continue;
+    if (agachado && (sy / n < ROSTO_ATE || (sy / n <= ROSTO_GRANDE_ATE && n >= ROSTO_GRANDE))) continue;
+    maos.push([Math.round(sx / n * 10) / 10, Math.round(sy / n * 10) / 10]);
   }
   return maos.sort((a, b) => a[0] - b[0]);
 }
@@ -103,7 +113,7 @@ for (const linha of layout.rows) {
   }
   const acao = linha.animation.replace(/-v\d+$/, '');
   const quadros = [];
-  for (let i = 0; i < linha.frame_count; i++) quadros.push(maosDaCelula(i * cw, y0, pescoco));
+  for (let i = 0; i < linha.frame_count; i++) quadros.push(maosDaCelula(i * cw, y0, pescoco, acao.startsWith('agachado')));
   saida.maos[acao + '_' + nomes[linha.direction]] = quadros;
 }
 const destino = path.join(path.dirname(json), 'maos.json');

@@ -39,15 +39,57 @@ extends Node2D
 ## ## O arremesso
 ##
 ## A pedra e a garrafa ficam na mao. Mirando o arremesso, a mao sobe para tras
-## do ombro com ela (a mao desenhada some debaixo da manga), puxando mais
-## conforme a carga cresce (rua/mao.gd, `carga`), e, ao soltar, passa para a
-## frente de braco esticado e volta. Desde a rodada 2 (01/12/2026) e o mesmo
-## braco de dois ossos da arma, com cotovelo, e nao mais um risco fino.
+## do ombro com ela, puxando mais conforme a carga cresce (rua/mao.gd,
+## `carga`), e, ao soltar, passa para a frente de braco esticado e volta.
+## Desde a rodada 2 (01/12/2026) e o mesmo braco de dois ossos da arma, com
+## cotovelo, e nao mais um risco fino. Que braco joga, e o que acontece com o
+## do desenho, esta em "O fim dos tres bracos", abaixo.
+##
+## ## O fim dos tres bracos (01/12/2026)
+##
+## O Joao, jogando: "a animacao do personagem jogando pedra e garrafa ta
+## deixando ele com 3 bracos". O braco erguido era desenhado aqui e o do
+## desenho continuava caido do lado do corpo - o remendo so cobria a mao.
+## Pintar por cima nao apaga silhueta. Sao duas saidas, conforme a vista:
+##
+##  - **de frente e de costas** os dois bracos do desenho ficam fora do tronco.
+##    O que o codigo ergue **some do desenho**: um shader no boneco apaga os
+##    pixels dele, lidos de uma mascara (rua/arte/jogador/bracos.png, feita por
+##    design/apagar_bracos.js, que acha o braco em cada quadro). Vale para o
+##    arremesso e para a arma (a curta erguida apaga o braco dela; a longa, os
+##    dois, que as duas maos estao nela);
+##  - **de lado e na diagonal** o braco do desenho fica por cima do tronco, e
+##    apagar abriria um buraco. Ai **quem joga e o braco de tras**, o que o
+##    corpo esconde: ele e desenhado atras do boneco (o no `BracoDeTras`) e so
+##    aparece onde passa da silhueta - atras da cabeca de lado, ao lado do
+##    capuz na diagonal. O desenho nao e tocado: o braco de ca fica caido, como
+##    o de qualquer um que joga com o outro.
 ##
 ## Filho do boneco: herda a escala, o agachar e o passo do recuo do tiro, e
 ## desenha logo depois dele. Coordenadas em px do desenho, como as do boneco.
 
 const MAOS := "res://rua/arte/jogador/maos.json"
+## A mascara dos bracos caidos do desenho (vermelho, o da esquerda da tela;
+## verde, o da direita) e, por animacao e quadro, quais ela tem
+## (design/apagar_bracos.js grava as duas).
+const MASCARA := "res://rua/arte/jogador/bracos.png"
+const APAGAVEIS := "res://rua/arte/jogador/bracos.json"
+## Para onde o desenho olha na tela, pelo fim do nome da animacao.
+const SETORES := {
+	"sul": Vector2(0, 1), "sudeste": Vector2(1, 1), "leste": Vector2(1, 0), "nordeste": Vector2(1, -1),
+	"norte": Vector2(0, -1), "noroeste": Vector2(-1, -1), "oeste": Vector2(-1, 0), "sudoeste": Vector2(-1, 1),
+}
+## O shader do boneco: some com os pixels do braco pedido em `apagar`.
+const APAGA_O_BRACO := """shader_type canvas_item;
+uniform sampler2D mascara : filter_nearest;
+uniform vec2 apagar = vec2(0.0);
+void fragment() {
+	vec4 m = texture(mascara, UV);
+	if (m.r * apagar.x + m.g * apagar.y > 0.5) {
+		COLOR.a = 0.0;
+	}
+}
+"""
 
 ## As cores, tiradas da folha do jogador: o contorno, a manga do casaco (e a
 ## luz dela) e a pele da mao.
@@ -131,8 +173,20 @@ const BALANCO := 0.24
 ## cheia - e o botao segurado que se ve no braco.
 const SOBE_ATE := 0.3
 const PUXA_MAIS := 4.0
+## Ao soltar, ate onde a mao chega a partir do ombro (x de lado, y de frente).
+const ALCANCE_DO_ARREMESSO := Vector2(20.0, 9.0)
+## **O braco de tras** (ver o cabecalho), em px do desenho: o ombro do lado de
+## la (o x so vale na diagonal; de lado ele fica atras do meio do corpo), onde
+## a mao arma - de lado, atras da cabeca; na diagonal, ao lado do capuz -, ate
+## onde ela chega ao soltar, e quanto abaixo do ombro ela descansa, escondida.
+const OMBRO_DE_TRAS := Vector2(6.0, -27.0)
+const ARMA_DE_LADO := Vector2(15.0, -40.0)
+const ARMA_NA_DIAGONAL := Vector2(16.0, -38.0)
+const ALCANCE_DE_TRAS := Vector2(24.0, 11.0)
+const REPOUSO_DE_TRAS := 16.0
 
 static var _tabela := {}
+static var _apagaveis := {}
 
 var _jogador: Node2D
 var _boneco: AnimatedSprite2D
@@ -141,6 +195,11 @@ var _desenho: Sprite2D
 var _mao: Node2D
 var _mangas: Node2D
 var _punhos: Node2D
+## O braco de tras, desenhado atras do boneco; o material que apaga o braco
+## do desenho; e o que saiu neste quadro: (o da esquerda da tela, o da direita).
+var _atras: Node2D
+var _material: ShaderMaterial
+var _apagado := Vector2.ZERO
 var _celula := Vector2(116.0, 116.0)
 ## As maos do quadro de agora (ver _ler_as_maos) e as da rotacao parada da
 ## mesma direcao, refeitas a cada quadro.
@@ -179,6 +238,23 @@ func montar(jogador: Node2D, boneco: AnimatedSprite2D, arma: Node2D, mao: Node2D
 	_arma.add_child(_punhos)
 	_punhos.draw.connect(_desenhar_os_punhos)
 	_arma.bracos = self
+	# O braco de tras: filho do boneco, desenhado atras dele.
+	_atras = Node2D.new()
+	_atras.name = "BracoDeTras"
+	_atras.show_behind_parent = true
+	_boneco.add_child(_atras)
+	_atras.draw.connect(_desenhar_atras)
+	if ResourceLoader.exists(MASCARA):
+		var shader := Shader.new()
+		shader.code = APAGA_O_BRACO
+		_material = ShaderMaterial.new()
+		_material.shader = shader
+		_material.set_shader_parameter("mascara", load(MASCARA))
+		_boneco.material = _material
+	if _apagaveis.is_empty() and FileAccess.file_exists(APAGAVEIS):
+		var lidos = JSON.parse_string(FileAccess.get_file_as_string(APAGAVEIS))
+		if lidos is Dictionary:
+			_apagaveis = lidos
 	if _tabela.is_empty() and FileAccess.file_exists(MAOS):
 		var lido = JSON.parse_string(FileAccess.get_file_as_string(MAOS))
 		if lido is Dictionary:
@@ -194,14 +270,16 @@ func _process(delta: float) -> void:
 	_agachou = move_toward(_agachou, OMBRO_AGACHADO if _jogador.get("agachado") else 0.0, 60.0 * delta)
 	_lado_suave = move_toward(_lado_suave, _lado, 2.0 * delta / SEGUNDOS_DA_TROCA_DE_MAO)
 	posar()
+	_apagar()
 	queue_redraw()
+	_atras.queue_redraw()
 	_mangas.queue_redraw()
 	_punhos.queue_redraw()
 
 func _ao_arremessar(_qual: String, _onde: Vector2) -> void:
 	_balanco = BALANCO
-	var olhando: Vector2 = _jogador.para_onde_olha()
-	_saiu_de = _atras_do_ombro(olhando) - Vector2(olhando.x, olhando.y * 0.5) * PUXA_MAIS
+	# A mao sai de onde arma com a carga cheia, mesmo num arremesso curto.
+	_saiu_de = _mao_armada(_jogador.para_onde_olha(), Vector2.ZERO, 1.0)
 
 func _com_a_arma() -> bool:
 	return Travessia.armado and Travessia.na_mao == "arma" and _arma.visible
@@ -249,6 +327,54 @@ func _mao_direita(olhando: Vector2) -> Vector2:
 ## o de la um pouco acima.
 func _ombro(olhando: Vector2, lado: float) -> Vector2:
 	return OMBRO + Vector2(-lado * olhando.y * MEIO_OMBRO, lado * olhando.x * OMBRO_DE_CA + _agachou) 		+ Vector2(olhando.x * INCLINA_AGACHADO * _agachou / OMBRO_AGACHADO, 0.0)
+
+# --- o que some do desenho ------------------------------------------------------
+
+## Para onde o desenho de agora olha na tela (ver SETORES).
+func _setor() -> Vector2:
+	var nome := String(_boneco.animation)
+	var setor: Vector2 = SETORES.get(nome.substr(nome.rfind("_") + 1), Vector2.DOWN)
+	if _boneco.flip_h:
+		setor.x = -setor.x
+	return setor
+
+## Se o arremesso esta no ar: armando ou soltando.
+func _arremessando() -> bool:
+	if _com_a_arma():
+		return false
+	return _balanco > 0.0 or (Travessia.na_mao in Travessia.ARREMESSAVEIS and _mao.mirando())
+
+## Acha que bracos do desenho somem neste quadro e avisa o shader. So de
+## frente e de costas, so o braco que o codigo esta desenhando, e so se a
+## mascara o tem neste quadro (ver o cabecalho).
+func _apagar() -> void:
+	_apagado = Vector2.ZERO
+	var setor := _setor()
+	if _material != null and setor.x == 0.0:
+		var de_costas := setor.y < 0.0
+		var quer := Vector2.ZERO
+		if _com_a_arma():
+			if _arma.ficha().has("apoio"):
+				quer = Vector2.ONE
+			elif _arma.erguida() > MOSTRA_O_BRACO:
+				# A direita dele fica a esquerda da tela de frente, e a direita de costas.
+				var lado := signf(_lado_suave) if absf(_lado_suave) > 0.001 else _lado
+				quer = Vector2(0.0, 1.0) if (lado > 0.0) == de_costas else Vector2(1.0, 0.0)
+		elif _arremessando():
+			quer = Vector2(0.0, 1.0) if de_costas else Vector2(1.0, 0.0)
+		var quadros: Array = _apagaveis.get(String(_boneco.animation), [])
+		if quer != Vector2.ZERO and _boneco.frame < quadros.size():
+			var tem: Array = quadros[_boneco.frame]
+			if _boneco.flip_h:
+				tem = [tem[1], tem[0]]
+			_apagado = Vector2(quer.x if tem[0] else 0.0, quer.y if tem[1] else 0.0)
+	if _material != null:
+		# A mascara e da folha: com o desenho espelhado, os lados trocam.
+		_material.set_shader_parameter("apagar", Vector2(_apagado.y, _apagado.x) if _boneco.flip_h else _apagado)
+
+## Se a mao desenhada em `mao` ja saiu do desenho com o braco dela.
+func _saiu(mao: Vector2) -> bool:
+	return (_apagado.x if mao.x < PEITO.x else _apagado.y) > 0.0
 
 # --- a arma ---------------------------------------------------------------------
 
@@ -359,21 +485,42 @@ func _braco(no: CanvasItem, ombro: Vector2, mao: Vector2) -> void:
 
 func _ombro_direito(olhando: Vector2) -> Vector2:
 	var direita := olhando.rotated(PI / 2.0)
-	return Vector2(0.0, -24.0) + Vector2(direita.x * 8.0, direita.y * 4.0)
+	return Vector2(0.0, -24.0 + _agachou) + Vector2(direita.x * 8.0, direita.y * 4.0)
 
 ## A mao erguida para jogar: para fora do ombro, acima e para tras - de
 ## frente, ao lado do capuz (em cima dele, escuro no escuro, nao se ve). Mais
 ## alta e mais para tras desde a rodada 2 (eram 6 px para cima e 7 para
-## tras): de lado ela ficava colada na nuca, sem se ler.
+## tras): de lado ela ficava colada na nuca, sem se ler. Desce com o agachar.
 func _atras_do_ombro(olhando: Vector2) -> Vector2:
 	var direita := olhando.rotated(PI / 2.0)
-	return Vector2(0.0, -24.0) + Vector2(direita.x * 15.0, direita.y * 6.0) - Vector2(olhando.x * 10.0, olhando.y * 5.0) + Vector2(0.0, -10.0)
+	return Vector2(0.0, -24.0 + _agachou) + Vector2(direita.x * 15.0, direita.y * 6.0) - Vector2(olhando.x * 10.0, olhando.y * 5.0) + Vector2(0.0, -10.0)
 
-## A mao no arremesso armado, com `carga` de 0 a 1 (ver SOBE_ATE).
-func _armado(mao_da_folha: Vector2, olhando: Vector2, carga: float) -> Vector2:
-	var atras := _atras_do_ombro(olhando)
-	var onde := mao_da_folha.lerp(atras, smoothstep(0.0, SOBE_ATE, carga))
-	onde -= Vector2(olhando.x, olhando.y * 0.5) * PUXA_MAIS * carga
+## O ombro do braco de tras e onde a mao dele arma (ver OMBRO_DE_TRAS): na
+## diagonal, o lado de la e o de `setor.x` de frente para a camera e o
+## contrario de costas para ela.
+func _ombro_de_tras(setor: Vector2) -> Vector2:
+	var x := 0.0 if setor.y == 0.0 else setor.x * signf(setor.y) * OMBRO_DE_TRAS.x
+	return Vector2(x, OMBRO_DE_TRAS.y + _agachou)
+
+func _atras_do_ombro_de_tras(setor: Vector2) -> Vector2:
+	if setor.y == 0.0:
+		return Vector2(-setor.x * ARMA_DE_LADO.x, ARMA_DE_LADO.y + _agachou)
+	return Vector2(setor.x * signf(setor.y) * ARMA_NA_DIAGONAL.x, ARMA_NA_DIAGONAL.y + _agachou)
+
+## A mao no arremesso armado, com `carga` de 0 a 1 (ver SOBE_ATE): sai de
+## `repouso`, sobe ate onde arma e dali puxa mais um pouco.
+func _mao_armada(olhando: Vector2, repouso: Vector2, carga: float) -> Vector2:
+	var setor := _setor()
+	var onde: Vector2
+	if setor.x == 0.0:
+		onde = repouso.lerp(_atras_do_ombro(olhando), smoothstep(0.0, SOBE_ATE, carga))
+		onde -= Vector2(olhando.x, olhando.y * 0.5) * PUXA_MAIS * carga
+	else:
+		# O braco de tras puxa para longe do ombro: para tras de lado, para fora
+		# na diagonal - para dentro ele sumiria atras da cabeca.
+		var atras := _atras_do_ombro_de_tras(setor)
+		onde = repouso.lerp(atras, smoothstep(0.0, SOBE_ATE, carga))
+		onde += (atras - _ombro_de_tras(setor)).normalized() * PUXA_MAIS * carga
 	if carga >= 1.0:
 		onde += Vector2(0.0, sin(_tempo * 38.0) * 0.6)
 	return onde
@@ -387,28 +534,50 @@ func _draw() -> void:
 		return
 	var qual := Travessia.na_mao if Travessia.na_mao in Travessia.ARREMESSAVEIS else ""
 	var mao := _mao_direita(olhando)
-	var ombro := _ombro_direito(olhando)
+	if _arremessando():
+		# De lado e na diagonal quem joga e o braco de tras (`_desenhar_atras`),
+		# e o desenho fica como esta.
+		if _setor().x == 0.0:
+			# O braco do desenho saiu com a mascara; sem ela, a mao some debaixo
+			# do remendo.
+			if _desenhadas and not _saiu(mao):
+				var c := mao.round()
+				draw_rect(Rect2(c - Vector2(2.0, 2.0), Vector2(5.0, 4.0)), MANGA)
+			_arremesso(self, qual, olhando, mao, _ombro_direito(olhando), ALCANCE_DO_ARREMESSO)
+		return
+	if qual != "":
+		# Parado com ela na mao.
+		_coisa(self, qual, mao + Vector2(0.0, 1.0))
+
+## O braco de tras, atras do boneco: de lado e na diagonal e ele que joga.
+func _desenhar_atras() -> void:
+	if _boneco == null or _maos.is_empty() or not _arremessando():
+		return
+	var setor := _setor()
+	if setor.x == 0.0:
+		return
+	var qual := Travessia.na_mao if Travessia.na_mao in Travessia.ARREMESSAVEIS else ""
+	var ombro := _ombro_de_tras(setor)
+	_arremesso(_atras, qual, _jogador.para_onde_olha(), ombro + Vector2(0.0, REPOUSO_DE_TRAS), ombro, ALCANCE_DE_TRAS)
+
+## O arremesso, desenhado em `no`. Armando, a mao sobe de `repouso` para onde
+## arma, com a coisa por cima do punho - e ela que diz o que vai ser jogado.
+## Ao soltar, a mao chicoteia de la para a frente, de braco esticado, no
+## primeiro terco, e volta devagar para `repouso`.
+func _arremesso(no: CanvasItem, qual: String, olhando: Vector2, repouso: Vector2, ombro: Vector2, alcance: Vector2) -> void:
 	if _balanco > 0.0:
-		# Soltou: a mao chicoteia de tras do ombro para a frente, de braco
-		# esticado, no primeiro terco, e volta para baixo devagar.
-		var frente := ombro + Vector2(olhando.x * 20.0, olhando.y * 9.0 + 3.0)
+		var frente := ombro + Vector2(olhando.x * alcance.x, olhando.y * alcance.y + 3.0)
 		var s := 1.0 - _balanco / BALANCO
 		var onde := _saiu_de.lerp(frente, ease(s / 0.35, 0.5)) if s < 0.35 \
-			else frente.lerp(mao, smoothstep(0.0, 1.0, (s - 0.35) / 0.65))
-		_braco_erguido(mao, ombro, onde)
+			else frente.lerp(repouso, smoothstep(0.0, 1.0, (s - 0.35) / 0.65))
+		_braco(no, ombro, onde)
+		_punho(no, onde)
 		return
-	if qual == "":
-		return
-	if _mao.mirando():
-		var carga: float = _mao.carga()
-		var atras := _armado(mao, olhando, carga)
-		_braco_erguido(mao, ombro, atras)
-		# A coisa por cima do punho, e nao debaixo dele: e ela que diz o que
-		# vai ser jogado.
-		_coisa(qual, atras + Vector2(0.0, -4.0))
-		return
-	# Parado com ela na mao.
-	_coisa(qual, mao + Vector2(0.0, 1.0))
+	var armada := _mao_armada(olhando, repouso, _mao.carga())
+	_braco(no, ombro, armada)
+	_punho(no, armada)
+	if qual != "":
+		_coisa(no, qual, armada + Vector2(0.0, -4.0))
 
 ## Com a arma na mao, as maos desenhadas do boneco que estao segurando a arma
 ## em outro lugar somem debaixo de um remendo da cor da manga: a da arma,
@@ -425,19 +594,13 @@ func _esconder_as_maos_da_folha(olhando: Vector2) -> void:
 		_remendo(_mao_do_lado(_maos, olhando, -lado))
 
 func _remendo(mao_da_folha: Vector2) -> void:
+	# De frente e de costas o braco inteiro ja saiu do desenho (`_apagar`).
+	if _saiu(mao_da_folha):
+		return
 	var c := mao_da_folha.round()
 	draw_rect(Rect2(c - Vector2(2.0, 2.0), Vector2(5.0, 5.0)), MANGA)
 
 # --- o desenho -------------------------------------------------------------------
-
-## A mao fora do lugar: a mao desenhada some debaixo da manga, e um braco curto
-## vai do ombro ate `onde`, com o punho na ponta.
-func _braco_erguido(mao_da_folha: Vector2, ombro: Vector2, onde: Vector2) -> void:
-	if _desenhadas:
-		var c := mao_da_folha.round()
-		draw_rect(Rect2(c - Vector2(2.0, 2.0), Vector2(5.0, 4.0)), MANGA)
-	_braco(self, ombro, onde)
-	_punho(self, onde)
 
 func _punho(no: CanvasItem, p: Vector2) -> void:
 	var c := p.round()
@@ -445,15 +608,15 @@ func _punho(no: CanvasItem, p: Vector2) -> void:
 	no.draw_rect(Rect2(c - Vector2(1.0, 1.0), Vector2(3.0, 3.0)), PELE)
 	no.draw_rect(Rect2(c - Vector2(1.0, 1.0), Vector2(2.0, 1.0)), PELE_CLARA)
 
-## A pedra ou a garrafa na mao, em `p`.
-func _coisa(qual: String, p: Vector2) -> void:
+## A pedra ou a garrafa na mao, em `p`, desenhada em `no`.
+func _coisa(no: CanvasItem, qual: String, p: Vector2) -> void:
 	var c := p.round()
 	if qual == "pedra":
-		draw_rect(Rect2(c + Vector2(-2.0, -1.0), Vector2(5.0, 4.0)), CONTORNO)
-		draw_rect(Rect2(c + Vector2(-1.0, 0.0), Vector2(3.0, 2.0)), PEDRA)
-		draw_rect(Rect2(c + Vector2(-1.0, 0.0), Vector2(1.0, 1.0)), PEDRA_CLARA)
+		no.draw_rect(Rect2(c + Vector2(-2.0, -1.0), Vector2(5.0, 4.0)), CONTORNO)
+		no.draw_rect(Rect2(c + Vector2(-1.0, 0.0), Vector2(3.0, 2.0)), PEDRA)
+		no.draw_rect(Rect2(c + Vector2(-1.0, 0.0), Vector2(1.0, 1.0)), PEDRA_CLARA)
 	elif qual == "garrafa":
-		draw_rect(Rect2(c + Vector2(-2.0, -5.0), Vector2(4.0, 9.0)), CONTORNO)
-		draw_rect(Rect2(c + Vector2(-1.0, -1.0), Vector2(2.0, 4.0)), GARRAFA)
-		draw_rect(Rect2(c + Vector2(-1.0, -1.0), Vector2(1.0, 3.0)), GARRAFA_CLARA)
-		draw_rect(Rect2(c + Vector2(-1.0, -4.0), Vector2(1.0, 3.0)), GARRAFA)
+		no.draw_rect(Rect2(c + Vector2(-2.0, -5.0), Vector2(4.0, 9.0)), CONTORNO)
+		no.draw_rect(Rect2(c + Vector2(-1.0, -1.0), Vector2(2.0, 4.0)), GARRAFA)
+		no.draw_rect(Rect2(c + Vector2(-1.0, -1.0), Vector2(1.0, 3.0)), GARRAFA_CLARA)
+		no.draw_rect(Rect2(c + Vector2(-1.0, -4.0), Vector2(1.0, 3.0)), GARRAFA)
