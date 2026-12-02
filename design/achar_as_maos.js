@@ -8,9 +8,14 @@
 // zumbi), o codigo cobre a mao desenhada com a manga e leva o antebraco dali
 // ate o cabo - e para isso precisa saber onde a mao esta em cada quadro.
 //
-// A mao e a mancha de pele abaixo do pescoco: so os tres tons claros da pele
-// (o marrom do rosto e o mesmo da mochila, entao fica de fora). Grava, por
-// animacao e direcao, a lista de maos de cada quadro em px da celula.
+// A mao e a mancha de pele abaixo do pescoco. Ate 02/12/2026 eram so os tres
+// tons claros da pele; os quadros andando tem outros, e a mao de alguns nao
+// era achada (o braco de codigo ficava sem saber onde ela estava, e o remendo
+// nao a cobria). Agora e pele qualquer tom quente e rosado (o couro da mochila
+// tem bem menos azul), so em pe e andando; a mancha sem nenhum dos tres tons
+// da lista vale se nao for o pescoco na gola nem o tornozelo (ver
+// maosDaCelula). Agachado continua pelos tres tons. Grava, por animacao e
+// direcao, a lista de maos de cada quadro em px da celula.
 //
 // Uso: node design/achar_as_maos.js rua/arte/jogador/Jogador_rua-Idle.json
 const fs = require('fs');
@@ -19,6 +24,16 @@ const zlib = require('zlib');
 
 const PELE = ['e6b9a1', 'd09781', 'b27560'];
 const MENOR_MANCHA = 3;
+// Mancha sem nenhum dos tres tons da lista so e mao se tiver este tamanho,
+// estiver a esta distancia abaixo da linha do pescoco (a gola) e longe assim
+// da pele parada que nao e mao. E abaixo de CANELA e tornozelo.
+const MAO_SEM_TOM_DA_LISTA = 4;
+const GOLA = 8;
+const PERTO_DA_GOLA = 3;
+const CANELA = 82;
+// O azul da pele e pelo menos tantos por cento do vermelho; no couro da
+// mochila fica em uns 34.
+const AZUL_DA_PELE = 42;
 // Agachado, o rosto desce abaixo da linha do pescoco e entrava na lista como
 // mao: a garrafa parada era desenhada em cima do olho (01/12/2026). Nos
 // quadros agachados fica de fora a mancha que esta acima de ROSTO_ATE, e a
@@ -71,32 +86,70 @@ function cor(x, y) {
   return [0, 1, 2].map((c) => img.rgba[i + c].toString(16).padStart(2, '0')).join('');
 }
 
-// O pescoco: a linha de baixo da pele do rosto na rotacao sul, mais uma folga.
-// Abaixo dela, pele e mao.
-function maosDaCelula(cx, cy, pescoco, agachado) {
+// Pele, contando os tons de sombra e de luz que a lista nao tem.
+function e_pele(x, y) {
+  const i = (y * img.w + x) * 4;
+  if (img.rgba[i + 3] < 128) return false;
+  const r = img.rgba[i], g = img.rgba[i + 1], b = img.rgba[i + 2];
+  return r > g && g > b && r >= 100 && g - b <= 40 && b * 100 >= r * AZUL_DA_PELE;
+}
+
+// As manchas de pele da celula abaixo da linha do pescoco, pelo teste `pele`:
+// o centro, o tamanho e quantos pixels tem um dos tres tons da lista.
+function manchas(cx, cy, pescoco, pele) {
   const visto = new Set();
-  const maos = [];
+  const lista = [];
   for (let y = pescoco; y < ch; y++) for (let x = 0; x < cw; x++) {
     const k = y * cw + x;
-    if (visto.has(k) || !PELE.includes(cor(cx + x, cy + y))) continue;
+    if (visto.has(k) || !pele(cx + x, cy + y)) continue;
     const fila = [[x, y]]; visto.add(k);
-    let sx = 0, sy = 0, n = 0;
+    let sx = 0, sy = 0, n = 0, da_lista = 0, x0 = x, x1 = x, y0 = y, y1 = y;
     while (fila.length) {
       const [px, py] = fila.pop();
       sx += px; sy += py; n++;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      if (PELE.includes(cor(cx + px, cy + py))) da_lista++;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = px + dx, ny = py + dy;
         if (nx < 0 || ny < pescoco || nx >= cw || ny >= ch) continue;
         const nk = ny * cw + nx;
-        if (visto.has(nk) || !PELE.includes(cor(cx + nx, cy + ny))) continue;
+        if (visto.has(nk) || !pele(cx + nx, cy + ny)) continue;
         visto.add(nk); fila.push([nx, ny]);
       }
     }
-    if (n < MENOR_MANCHA) continue;
-    if (agachado && (sy / n < ROSTO_ATE || (sy / n <= ROSTO_GRANDE_ATE && n >= ROSTO_GRANDE))) continue;
-    maos.push([Math.round(sx / n * 10) / 10, Math.round(sy / n * 10) / 10]);
+    if (n >= MENOR_MANCHA) lista.push({ x: sx / n, y: sy / n, n, da_lista, x0, x1, y0, y1 });
   }
-  return maos.sort((a, b) => a[0] - b[0]);
+  return lista;
+}
+
+// Agachado, a mancha de pele que e o rosto (ver ROSTO_ATE).
+function e_rosto(m) {
+  return m.y < ROSTO_ATE || (m.y <= ROSTO_GRANDE_ATE && m.n >= ROSTO_GRANDE);
+}
+
+// As maos da celula. Agachado, so os tres tons da lista, sem o rosto (ver
+// ROSTO_ATE). Em pe e andando entram os outros tons de pele: a mancha que tem
+// tom da lista vale; a que nao tem so vale se for grande, estiver abaixo do
+// pescoco e longe da pele que nao e mao (`fixas`: o que a rotacao parada da
+// mesma direcao tem de pele sem tom da lista - o pescoco na gola). Tornozelo
+// nao e mao.
+function maosDaCelula(cx, cy, pescoco, agachado, fixas) {
+  let lista;
+  if (agachado) {
+    // O rosto inteiro, com todos os tons: o que esta dentro dele e rosto, mesmo
+    // que os tres tons da lista o deixem em pedacos (o queixo virava "mao").
+    const rostos = manchas(cx, cy, 0, e_pele).filter(e_rosto);
+    lista = manchas(cx, cy, pescoco, (x, y) => PELE.includes(cor(x, y)))
+      .filter((m) => !e_rosto(m) && !rostos.some((r) => m.x >= r.x0 - 1 && m.x <= r.x1 + 1 && m.y >= r.y0 - 1 && m.y <= r.y1 + 1));
+  } else {
+    lista = manchas(cx, cy, pescoco, e_pele).filter((m) => {
+      if (m.y > CANELA) return false;
+      if (m.da_lista > 0) return true;
+      if (m.n < MAO_SEM_TOM_DA_LISTA || m.y < pescoco + GOLA) return false;
+      return !fixas.some((f) => Math.abs(f.x - m.x) <= PERTO_DA_GOLA && Math.abs(f.y - m.y) <= PERTO_DA_GOLA);
+    });
+  }
+  return lista.map((m) => [Math.round(m.x * 10) / 10, Math.round(m.y * 10) / 10]).sort((p, q) => p[0] - q[0]);
 }
 
 // O rosto da rotacao sul: a pele mais baixa acima do meio da celula.
@@ -105,15 +158,20 @@ for (let y = 0; y < ch / 2; y++) for (let x = 0; x < cw; x++) if (PELE.includes(
 const pescoco = fimDoRosto + 4;
 
 const saida = { celula: [cw, ch], pescoco, maos: {} };
+const fixas = {};
 for (const linha of layout.rows) {
   const y0 = linha.row * ch;
   if (linha.type === 'rotations') {
-    linha.directions.forEach((d, i) => { saida.maos['parado_' + nomes[d]] = [maosDaCelula(i * cw, y0, pescoco)]; });
+    linha.directions.forEach((d, i) => {
+      // A pele parada que nao e mao desta direcao: a que nao tem tom da lista.
+      fixas[nomes[d]] = manchas(i * cw, y0, pescoco, e_pele).filter((m) => m.da_lista === 0);
+      saida.maos['parado_' + nomes[d]] = [maosDaCelula(i * cw, y0, pescoco, false, fixas[nomes[d]])];
+    });
     continue;
   }
   const acao = linha.animation.replace(/-v\d+$/, '');
   const quadros = [];
-  for (let i = 0; i < linha.frame_count; i++) quadros.push(maosDaCelula(i * cw, y0, pescoco, acao.startsWith('agachado')));
+  for (let i = 0; i < linha.frame_count; i++) quadros.push(maosDaCelula(i * cw, y0, pescoco, acao.startsWith('agachado'), fixas[nomes[linha.direction]] || []));
   saida.maos[acao + '_' + nomes[linha.direction]] = quadros;
 }
 const destino = path.join(path.dirname(json), 'maos.json');
