@@ -1,0 +1,42 @@
+{
+  "character": {
+    "name": "Doutor",
+    "prompt": "feito por regra a partir das rotacoes do zumbi (design/desenhar_doutor_da_rua.js): homem de quarenta e tantos, cabelo curto escuro, pele morena, jaqueta de couro marrom com gola de pelo creme sobre camiseta branca, calca cinza escura, botas marrons",
+    "size": {
+      "width": 112,
+      "height": 112
+    },
+    "directions": 8,
+    "view": "high top-down"
+  },
+  "spritesheet": {
+    "path": "Doutor_rua-Idle.png",
+    "cell_size": {
+      "width": 112,
+      "height": 112
+    },
+    "sheet_size": {
+      "width": 896,
+      "height": 112
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      }
+    ]
+  }
+}
