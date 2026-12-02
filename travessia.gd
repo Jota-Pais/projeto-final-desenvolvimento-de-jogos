@@ -24,6 +24,8 @@ signal saiu_para_a_rua
 const CENA_DO_TITULO := "res://titulo.tscn"
 const CENA_DA_RUA := "res://rua/rua.tscn"
 const CENA_DA_CASA := "res://casa/casa.tscn"
+## A tela de queda (queda.gd): entre a rua e a casa, quando o dia acaba a forca.
+const CENA_DA_QUEDA := "res://queda.tscn"
 const CENA_DO_FIM := "res://fim_de_jogo.tscn"
 const CENA_INICIAL := "res://cena_inicial/cena_inicial.tscn"
 
@@ -389,7 +391,13 @@ var fim_do_dia := FimDoDia.PELA_PORTA
 func entrar_em_casa(motivo := FimDoDia.PELA_PORTA) -> void:
 	fim_do_dia = motivo
 	chegou_em_casa.emit()
-	get_tree().change_scene_to_file(CENA_DA_CASA)
+	get_tree().change_scene_to_file(cena_do_fim_do_dia(motivo))
+
+## A cena que abre quando o dia acaba: a casa, para quem entrou pela porta; a
+## tela de queda (01/12/2026, queda.gd), para quem caiu ou amanheceu na rua -
+## ela conta o que aconteceu e o que se perdeu, e dai segue para a casa.
+func cena_do_fim_do_dia(motivo: FimDoDia) -> String:
+	return CENA_DA_CASA if motivo == FimDoDia.PELA_PORTA else CENA_DA_QUEDA
 
 ## Quantos dias sobram depois de hoje.
 func dias_restantes() -> int:

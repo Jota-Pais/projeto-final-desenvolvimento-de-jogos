@@ -49,6 +49,7 @@ const Desenho := preload("res://casa/desenho.gd")
 const Falas := preload("res://casa/falas_da_casa.gd")
 const CENA_DA_CASA := preload("res://casa/casa.tscn")
 const Campanha := preload("res://rua/campanha.gd")
+const Queda := preload("res://queda.gd")
 
 const AGUA_BENTA := "água benta"
 const CACHACA := "cachaça"
@@ -67,6 +68,7 @@ func _process(_delta: float) -> void:
 	_todo_ponto_responde()
 	_o_quarto()
 	_a_noite_da_campanha()
+	_a_queda()
 	_a_cura()
 	_nenhum_colchete()
 	_o_estagio_dela()
@@ -139,7 +141,7 @@ func _sem_ser_a_cena_atual(chamada: Callable) -> void:
 	chamada.call()
 	get_tree().current_scene = cena_atual
 	for filho in get_tree().root.get_children():
-		if filho.name in ["Rua", "Casa", "FimDeJogo"]:
+		if filho.name in ["Rua", "Casa", "FimDeJogo", "Queda"]:
 			filho.free()
 
 func _os_pontos_cabem() -> void:
@@ -619,6 +621,79 @@ func _a_noite_da_campanha() -> void:
 	casa.free()
 	_limpar()
 	print("  a primeira noite e dela, a transmissao toca uma vez depois da farmacia, o radio tem %d falas diferentes, a bancada e a abertura acompanham" % radios.size())
+
+## **A tela de queda** (01/12/2026, Joao: "hoje eu morro e surjo na casa do
+## nada, o que aconteceu? ou o jogo so volta pra antes de eu morrer?"). O dia
+## que acaba a forca passa por ela antes de a casa abrir, e ela diz o que
+## aconteceu e o que custou: o dia, o que ficou na rua, o que continua com
+## ele, a missao e o prazo. Aqui se confere o texto em cada caso; o caminho
+## inteiro (cair, a tela, o E, a casa) e do robo da partida.
+func _a_queda() -> void:
+	print("\n5b. a tela de queda")
+	_limpar()
+	if Travessia.cena_do_fim_do_dia(Travessia.FimDoDia.PELA_PORTA) != Travessia.CENA_DA_CASA:
+		_erro("quem entra pela porta nao vai direto para a casa")
+	for motivo in [Travessia.FimDoDia.SEM_VIDA, Travessia.FimDoDia.AMANHECEU_NA_RUA]:
+		if Travessia.cena_do_fim_do_dia(motivo) != Travessia.CENA_DA_QUEDA:
+			_erro("o dia que acaba a forca (motivo %d) nao passa pela tela de queda" % motivo)
+	if not ResourceLoader.exists(Travessia.CENA_DA_QUEDA):
+		_erro("a cena da queda nao existe: %s" % Travessia.CENA_DA_QUEDA)
+		return
+	var queda: Control = (load(Travessia.CENA_DA_QUEDA) as PackedScene).instantiate()
+	add_child(queda)
+	if not queda.has_method("custos"):
+		_erro("a tela de queda nao compilou (queda.gd) - ver os erros acima")
+		queda.free()
+		return
+	if queda.pronta():
+		_erro("a tela de queda aceita seguir no mesmo quadro em que abre (quem cai esta apertando tudo)")
+
+	# Caiu no dia 5 com a cachaca na mochila e a missao por fechar.
+	_campanha("cachaca", [AGUA_BENTA])
+	Travessia.dia = 5
+	Travessia.fim_do_dia = Travessia.FimDoDia.SEM_VIDA
+	Travessia.ficou_na_rua.append(CACHACA)
+	var texto := _o_texto_da_queda(queda)
+	if queda.titulo() != Queda.TITULO_SEM_VIDA or queda.relato() != Queda.RELATO_SEM_VIDA:
+		_erro("caindo, a tela de queda abre com: %s" % queda.titulo())
+	for trecho in [Queda.O_DIA_FOI_GASTO % 5, "a cachaça do Zé", Queda.O_QUE_CONTINUA, Queda.A_MISSAO_REPETE, Queda.FALTAM_DIAS % 5]:
+		if not trecho in texto:
+			_erro("caindo no dia 5 com a cachaca, a tela de queda nao diz '%s': %s" % [trecho, texto])
+
+	# Amanheceu na rua de mao vazia, com a missao ja fechada, na vespera do prazo.
+	Travessia.fim_do_dia = Travessia.FimDoDia.AMANHECEU_NA_RUA
+	Travessia.ficou_na_rua.clear()
+	Travessia.missao_feita = true
+	Travessia.dia = Travessia.PRAZO_DA_CURA - 1
+	texto = _o_texto_da_queda(queda)
+	if queda.titulo() != Queda.TITULO_NA_RUA or queda.relato() != Queda.RELATO_NA_RUA:
+		_erro("amanhecendo na rua, a tela de queda abre com: %s" % queda.titulo())
+	for trecho in [Queda.NADA_NA_MOCHILA, Queda.A_MISSAO_VALE, Queda.FALTA_UM_DIA]:
+		if not trecho in texto:
+			_erro("amanhecendo na rua na vespera do prazo, a tela de queda nao diz '%s': %s" % [trecho, texto])
+	Travessia.dia = Travessia.PRAZO_DA_CURA
+	if not Queda.ERA_O_ULTIMO_DIA in _o_texto_da_queda(queda):
+		_erro("no ultimo dia a tela de queda nao diz que era o ultimo")
+
+	# Sem campanha (o dia 1, o tutorial) nao ha missao para repetir.
+	_limpar()
+	Travessia.fim_do_dia = Travessia.FimDoDia.SEM_VIDA
+	texto = _o_texto_da_queda(queda)
+	if Queda.A_MISSAO_REPETE in texto or Queda.A_MISSAO_VALE in texto:
+		_erro("sem campanha a tela de queda fala de missao: %s" % texto)
+	if _tem_colchete(texto) or _tem_colchete(queda.relato()):
+		_erro("a tela de queda tem texto entre colchetes")
+	queda.free()
+	_limpar()
+	print("  caindo ou amanhecendo na rua, a tela diz o dia gasto, o que ficou, o que continua, a missao e o prazo")
+
+func _o_texto_da_queda(queda: Control) -> String:
+	var linhas := PackedStringArray()
+	for linha in queda.custos():
+		if String(linha[1]).strip_edges().is_empty():
+			_erro("a tela de queda tem uma linha vazia")
+		linhas.append(String(linha[1]))
+	return " | ".join(linhas)
 
 ## As falas de radio dentro de uma constante: ela mesma, se ja e uma lista de
 ## [quem, linha], ou cada uma das de dentro (as que tem uma por noite).
