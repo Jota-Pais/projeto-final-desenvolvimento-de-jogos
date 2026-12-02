@@ -17,6 +17,18 @@ extends Node
 ##     ganhas e os moveis vazios - senao a segunda partida comeca num bairro ja
 ##     saqueado e no meio da historia.
 ##
+## E, desde 01/12/2026 (Joao: "quero que o jogo tenha save, pra continuar
+## partidas em mais de um dia"), a partida gravada (salvamento.gd):
+##
+##  6. **o que se grava volta igual**: uma partida adiantada, gravada, zerada e
+##     carregada, variavel por variavel do travessia.gd - e nenhuma variavel
+##     fica de fora da gravacao (se alguem puser um objeto numa, reprova aqui);
+##     grava so com a gravacao ligada, na casa e na rua, e apaga no fim;
+##  7. **arquivo ruim nao trava nem continua**: vazio, lixo, cortado, de outra
+##     versao, com estado impossivel;
+##  8. **o titulo conhece a partida**: sem ela, "Jogar"; com ela, "Continuar"
+##     dizendo o dia, "Nova partida", e a pergunta antes de apagar.
+##
 ## **Eram seis ate 16/09/2026.** A que saiu conferia que morrer custava o dia e
 ## nao a partida - e nao ha mais como morrer: a vida do jogador saiu do jogo.
 ## Os dois desfechos que o High Concept declara continuam sendo os dois unicos,
@@ -41,6 +53,11 @@ const Cenario := preload("res://rua/cenario.gd")
 const CENA_DA_RUA := preload("res://rua/rua.tscn")
 const CENA_DA_CASA := preload("res://casa/casa.tscn")
 const CENA_DO_FIM := preload("res://fim_de_jogo.tscn")
+const CENA_DO_TITULO := preload("res://titulo.tscn")
+const Salvamento := preload("res://salvamento.gd")
+
+## A partida das ferramentas: nunca o arquivo de quem joga.
+const ARQUIVO_DE_TESTE := "user://conferir_partida.save"
 
 ## Os dias em que a escalada e medida: o comeco, o dia leve, o meio, o dia da
 ## entrega (o ultimo do caminho da campanha) e o ultimo do prazo.
@@ -72,6 +89,14 @@ func _process(_delta: float) -> void:
 	_cair_no_hardcore_tambem_e_parodia()
 	_a_rua_piora_com_os_dias()
 	_recomecar_zera_tudo()
+	Salvamento.arquivo = ARQUIVO_DE_TESTE
+	Salvamento.ligado = false
+	_a_partida_gravada_volta_igual()
+	_arquivo_ruim_nao_trava()
+	_o_titulo_conhece_a_partida()
+	Salvamento.apagar()
+	Salvamento.ligado = false
+	Salvamento.arquivo = Salvamento.ARQUIVO
 
 	_limpar()
 	# O cerco volta a ser o de sempre, para quem rodar depois na mesma sessao.
@@ -126,7 +151,7 @@ func _sem_ser_a_cena_atual(chamada: Callable) -> void:
 ## A troca de cena pode ter posto a cena nova na raiz, do lado da ferramenta.
 func _limpar_a_raiz() -> void:
 	for filho in get_tree().root.get_children():
-		if filho.name in ["Rua", "Casa", "FimDeJogo"]:
+		if filho.name in ["Rua", "Casa", "FimDeJogo", "CenaInicial", "Creditos"]:
 			filho.free()
 
 # --- 1. a partida da para ganhar --------------------------------------------
@@ -489,3 +514,259 @@ func _recomecar_zera_tudo() -> void:
 		print("  a partida nova comeca no dia 1, sem campanha, so com a Beretta, de mochila vazia e bairro cheio")
 	else:
 		_erro("sobrou da partida anterior: " + ", ".join(sujo))
+
+# --- 6. a partida gravada volta igual -----------------------------------------
+
+## Uma partida no meio do caminho, com tudo o que atravessa o dia fora do
+## valor de partida nova.
+func _uma_partida_adiantada() -> void:
+	_limpar()
+	Travessia.modo = Travessia.Modo.HARDCORE
+	Travessia.dia = 5
+	Travessia.campanha = "cachaca"
+	Travessia.missao_feita = true
+	Travessia.campanha_avisos["manha:cachaca"] = 5
+	Travessia.campanha_avisos["doze"] = true
+	Travessia.ingredientes.append(Travessia.INGREDIENTES[0])
+	Travessia.chegou_hoje.append(Travessia.INGREDIENTES[1])
+	Travessia.ficou_na_rua.append("antiácido")
+	Travessia.ganhar_arma("Doze 2 canos", 8)
+	Travessia.arma = "Doze 2 canos"
+	Travessia.municao = 3
+	Travessia.balas["9mm"] = 23
+	Travessia.armado = true
+	Travessia.na_mao = "pedra"
+	Travessia.arremessaveis = { "pedra": 2, "garrafa": 1 }
+	Travessia.tutorial = "fim"
+	Travessia.tutorial_avisos["pedras"] = true
+	Travessia.mapa_visto = PackedByteArray([1, 0, 1, 1, 0, 255])
+	Travessia.moveis_vazios["teste/geladeira"] = true
+	Travessia.fim_do_dia = Travessia.FimDoDia.AMANHECEU_NA_RUA
+
+func _a_partida_gravada_volta_igual() -> void:
+	print("\n6. a partida gravada volta igual")
+	Salvamento.apagar()
+	_uma_partida_adiantada()
+
+	# Nenhuma variavel do travessia.gd fica de fora: a que tiver objeto dentro
+	# nao vai para o arquivo, e a partida voltaria sem ela.
+	var variaveis := Salvamento.variaveis_de(Travessia)
+	var antes := Salvamento.estado_de(Travessia).duplicate(true)
+	for nome in variaveis:
+		if not antes.has(nome):
+			_erro("a variavel '%s' do travessia.gd nao entra na gravacao (tem objeto dentro?)" % nome)
+	if variaveis.size() < 15:
+		_erro("so %d variaveis do travessia.gd foram achadas para gravar" % variaveis.size())
+
+	if not Salvamento.gravar(Travessia, Salvamento.NA_CASA):
+		_erro("a gravacao falhou")
+		return
+	if not Travessia.ha_partida_para_continuar():
+		_erro("gravada a partida, o travessia.gd diz que nao ha o que continuar")
+
+	# Zera (o modo nao e zerado pelo recomeco: volta na mao) e carrega.
+	Travessia._zerar()
+	Travessia.modo = Travessia.Modo.CAMPANHA
+	if Travessia.dia != 1 or not Travessia.ingredientes.is_empty():
+		_erro("o zerar nao zerou")
+	var onde := Salvamento.carregar(Travessia)
+	if onde != Salvamento.NA_CASA:
+		_erro("a partida gravada na casa voltou em \"%s\"" % onde)
+	var depois := Salvamento.estado_de(Travessia)
+	var diferentes := []
+	for nome in variaveis:
+		if antes.has(nome) and (not depois.has(nome) or depois[nome] != antes[nome]):
+			diferentes.append("%s (era %s, voltou %s)" % [nome, antes[nome], depois.get(nome)])
+	if not diferentes.is_empty():
+		_erro("voltaram diferentes: " + "; ".join(diferentes))
+	if not Travessia.ingredientes.is_typed() or not Travessia.armas.is_typed():
+		_erro("as listas com tipo do travessia.gd voltaram sem tipo")
+	if Travessia.municao != 3 or int(Travessia.balas.get("9mm", 0)) != 23:
+		_erro("as balas voltaram trocadas: %s com a %s na mao" % [Travessia.balas, Travessia.arma])
+	if diferentes.is_empty():
+		print("  %d variaveis gravadas e de volta iguais (dia %d, missao \"%s\", %s, cinto %s)"
+			% [variaveis.size(), Travessia.dia, Travessia.campanha, Travessia.arma, Travessia.balas])
+
+	# Quando grava: so com a gravacao ligada; a casa e a noite, a rua e a manha,
+	# e o fim de jogo apaga. A cena "atual" e uma de mentira, com o caminho da
+	# de verdade - abrir as tres aqui so para isto custaria a rua inteira.
+	Salvamento.apagar()
+	var falsa := Node.new()
+	falsa.name = "CenaDeMentira"
+	get_tree().root.add_child(falsa)
+	var cena_atual := get_tree().current_scene
+	get_tree().current_scene = falsa
+	falsa.scene_file_path = Travessia.CENA_DA_RUA
+	Salvamento.ligado = false
+	Travessia._ao_trocar_de_cena()
+	if Salvamento.ha_partida():
+		_erro("gravou com a gravacao desligada: ferramenta escreveria em cima da partida de quem joga")
+	Salvamento.ligado = true
+	Travessia._ao_trocar_de_cena()
+	if Salvamento.resumo().get("onde", "") != Salvamento.NA_RUA:
+		_erro("a rua abriu e a partida nao foi gravada como manha na rua")
+	falsa.scene_file_path = Travessia.CENA_DA_CASA
+	Travessia._ao_trocar_de_cena()
+	if Salvamento.resumo().get("onde", "") != Salvamento.NA_CASA:
+		_erro("a casa abriu e a partida nao foi gravada como noite em casa")
+	falsa.scene_file_path = Travessia.CENA_DO_TITULO
+	Travessia._ao_trocar_de_cena()
+	if not Salvamento.ha_partida():
+		_erro("voltar ao titulo apagou a partida gravada")
+	falsa.scene_file_path = Travessia.CENA_DO_FIM
+	Travessia._ao_trocar_de_cena()
+	if Salvamento.ha_partida():
+		_erro("o fim de jogo nao apagou a partida gravada")
+	Salvamento.ligado = false
+	get_tree().current_scene = cena_atual
+	falsa.free()
+	if not get_tree().scene_changed.is_connected(Travessia._ao_trocar_de_cena):
+		_erro("o travessia.gd nao esta escutando a troca de cena: nada grava sozinho")
+	else:
+		print("  grava so ligada: a rua e a manha, a casa e a noite, o titulo nao mexe, o fim de jogo apaga")
+
+# --- 7. arquivo ruim nao trava ------------------------------------------------
+
+func _escrever(bytes: PackedByteArray) -> void:
+	var f := FileAccess.open(ARQUIVO_DE_TESTE, FileAccess.WRITE)
+	f.store_buffer(bytes)
+	f.close()
+
+## Um arquivo com a assinatura certa e `dados` dentro.
+func _escrever_dados(dados: Dictionary) -> void:
+	var f := FileAccess.open(ARQUIVO_DE_TESTE, FileAccess.WRITE)
+	f.store_buffer((Salvamento.ASSINATURA + "\n").to_utf8_buffer())
+	f.store_var(dados)
+	f.close()
+
+func _arquivo_ruim_nao_trava() -> void:
+	print("\n7. arquivo ruim nao trava nem continua")
+	_limpar()
+	var lixo := PackedByteArray()
+	for i in 300:
+		lixo.append((i * 37 + 11) % 256)
+	var cortado := (Salvamento.ASSINATURA + "\n").to_utf8_buffer()
+	cortado.append_array(PackedByteArray([232, 3, 0, 0, 1, 2, 3, 4, 5, 6]))
+	var ruins := {
+		"vazio": PackedByteArray(),
+		"cinco bytes": "lixo!".to_utf8_buffer(),
+		"lixo comprido": lixo,
+		"cortado depois da assinatura": cortado,
+	}
+	var passou := true
+	for nome in ruins:
+		_escrever(ruins[nome])
+		if Salvamento.ha_partida() or Travessia.ha_partida_para_continuar():
+			_erro("o arquivo %s foi aceito como partida" % nome)
+			passou = false
+
+	var bom := { "dia": 3, "modo": 0, "campanha": "hospital", "arma": Travessia.ARMA_DE_COMECO, "armas": [Travessia.ARMA_DE_COMECO] }
+	_escrever_dados({ "versao": Salvamento.VERSAO + 998, "onde": Salvamento.NA_CASA, "quando": "", "estado": bom })
+	if Salvamento.ha_partida():
+		_erro("a gravacao de outra versao foi aceita")
+		passou = false
+	var impossiveis := {
+		"missao que nao existe": { "campanha": "missao_que_saiu" },
+		"dia fora do prazo": { "dia": Travessia.PRAZO_DA_CURA + 5 },
+		"arma que nao existe": { "arma": "Bazuca" },
+		"arma que nao existe na lista": { "armas": [Travessia.ARMA_DE_COMECO, "Bazuca"] },
+	}
+	for nome in impossiveis:
+		var estado := bom.duplicate(true)
+		estado.merge(impossiveis[nome], true)
+		_escrever_dados({ "versao": Salvamento.VERSAO, "onde": Salvamento.NA_CASA, "quando": "", "estado": estado })
+		Travessia.dia = 4
+		if Travessia.ha_partida_para_continuar():
+			_erro("a gravacao com %s foi aceita" % nome)
+			passou = false
+		# "Continuar" num arquivo assim: nao troca de cena, e a partida fica zerada.
+		if Travessia.continuar_partida() or Travessia.dia != 1:
+			_erro("continuar a gravacao com %s nao deixou a partida zerada (dia %d)" % [nome, Travessia.dia])
+			passou = false
+
+	# Variavel que saiu do jogo e variavel que a gravacao nao tem: a primeira e
+	# ignorada, a segunda fica como na partida nova.
+	var antiga := bom.duplicate(true)
+	antiga["variavel_que_saiu"] = 7
+	_escrever_dados({ "versao": Salvamento.VERSAO, "onde": Salvamento.NA_RUA, "quando": "", "estado": antiga })
+	Travessia._zerar()
+	Travessia.tutorial = "favor"
+	Travessia._zerar()
+	var onde := Salvamento.carregar(Travessia)
+	if onde != Salvamento.NA_RUA or Travessia.dia != 3 or Travessia.campanha != "hospital" or Travessia.tutorial != "":
+		_erro("a gravacao antiga voltou errada: \"%s\", dia %d, missao \"%s\", tutorial \"%s\""
+			% [onde, Travessia.dia, Travessia.campanha, Travessia.tutorial])
+		passou = false
+	if passou:
+		print("  vazio, lixo, cortado, de outra versao e com estado impossivel: nenhum vira \"Continuar\"; variavel a mais e a menos nao atrapalham")
+	Salvamento.apagar()
+	_limpar()
+
+# --- 8. o titulo conhece a partida --------------------------------------------
+
+func _apertar(titulo: Node, caminho: String) -> void:
+	(titulo.get_node(caminho) as Button).pressed.emit()
+
+func _o_titulo_conhece_a_partida() -> void:
+	print("\n8. o titulo conhece a partida")
+	Salvamento.apagar()
+	_limpar()
+	var titulo := CENA_DO_TITULO.instantiate()
+	add_child(titulo)
+	var continuar := titulo.get_node("Conteudo/Principal/Continuar") as Button
+	var jogar := titulo.get_node("Conteudo/Principal/Jogar") as Button
+	if continuar.visible or jogar.text != "Jogar":
+		_erro("sem partida gravada o titulo mostra \"Continuar\" (%s) ou chama o jogar de \"%s\"" % [continuar.visible, jogar.text])
+	if titulo.get_node_or_null("Conteudo/Principal/Creditos") == null:
+		_erro("o titulo nao tem o botao dos creditos")
+	titulo.free()
+
+	_uma_partida_adiantada()
+	Salvamento.gravar(Travessia, Salvamento.NA_CASA)
+	_limpar()
+	titulo = CENA_DO_TITULO.instantiate()
+	add_child(titulo)
+	continuar = titulo.get_node("Conteudo/Principal/Continuar") as Button
+	jogar = titulo.get_node("Conteudo/Principal/Jogar") as Button
+	if not continuar.visible:
+		_erro("com partida gravada o titulo nao mostra \"Continuar\"")
+	for trecho in ["dia 5", "em casa", "hardcore"]:
+		if not continuar.text.contains(trecho):
+			_erro("o \"Continuar\" nao diz \"%s\": \"%s\"" % [trecho, continuar.text.replace("\n", " / ")])
+	if jogar.text != "Nova partida":
+		_erro("com partida gravada o jogar devia se chamar \"Nova partida\" e se chama \"%s\"" % jogar.text)
+
+	# Nova partida: escolhido o modo, a pergunta - e nada apagado ainda.
+	_apertar(titulo, "Conteudo/Modos/Botoes/Campanha")
+	var confirma := titulo.get_node("Conteudo/Confirma") as Control
+	if not confirma.visible:
+		_erro("escolher o modo com partida gravada nao abriu a pergunta")
+	if not (titulo.get_node("Conteudo/Confirma/Pergunta") as Label).text.contains("dia 5"):
+		_erro("a pergunta de apagar nao diz qual partida vai embora")
+	if not Salvamento.ha_partida():
+		_erro("a partida gravada foi apagada antes da resposta")
+	_apertar(titulo, "Conteudo/Confirma/Botoes/Voltar")
+	if confirma.visible or not Salvamento.ha_partida():
+		_erro("\"Voltar\" na pergunta nao voltou, ou apagou a partida")
+
+	# Continuar: a partida volta e a gravacao fica ligada.
+	_sem_ser_a_cena_atual(_apertar.bind(titulo, "Conteudo/Principal/Continuar"))
+	if Travessia.dia != 5 or Travessia.modo != Travessia.Modo.HARDCORE or Travessia.campanha != "cachaca":
+		_erro("\"Continuar\" nao trouxe a partida (dia %d, missao \"%s\")" % [Travessia.dia, Travessia.campanha])
+	if not Salvamento.ligado:
+		_erro("\"Continuar\" nao ligou a gravacao: a partida continuada nao gravaria mais")
+	Salvamento.ligado = false
+
+	# Apagar e comecar outra: a gravada some e a nova nasce no tutorial.
+	_apertar(titulo, "Conteudo/Modos/Botoes/Campanha")
+	_sem_ser_a_cena_atual(_apertar.bind(titulo, "Conteudo/Confirma/Botoes/Apagar"))
+	if Salvamento.ha_partida():
+		_erro("\"Apagar e comecar outra\" nao apagou a partida gravada")
+	if Travessia.dia != 1 or Travessia.tutorial != "abertura" or not Salvamento.ligado:
+		_erro("a partida nova nao comecou do zero com a gravacao ligada (dia %d, tutorial \"%s\", ligada %s)"
+			% [Travessia.dia, Travessia.tutorial, Salvamento.ligado])
+	else:
+		print("  sem partida: \"Jogar\"; com partida: \"%s\", \"Nova partida\" e a pergunta antes de apagar" % continuar.text.replace("\n", " / "))
+	Salvamento.ligado = false
+	titulo.free()
+	_limpar()

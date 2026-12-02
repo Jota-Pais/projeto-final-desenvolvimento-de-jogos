@@ -478,3 +478,72 @@ func recomecar() -> void:
 	_zerar()
 	_acertar_o_cerco()
 	get_tree().change_scene_to_file(CENA_DO_TITULO)
+
+# --- gravar e continuar a partida ---------------------------------------------
+
+## **A partida se grava sozinha** (01/12/2026, Joao: "quero que o jogo tenha
+## save, pra continuar partidas em mais de um dia"). Quem grava e le o arquivo
+## e o salvamento.gd, que percorre as variaveis deste script: **o que tem que
+## durar de um dia para o outro mora aqui, em tipo simples**, e variavel nova
+## entra na gravacao sozinha.
+##
+## Aqui fica so o quando: a cena da casa que abre e a noite daquele dia, com o
+## que entrou pela porta ja entregue; a cena da rua que abre e a manha. O fim
+## de jogo apaga a gravacao. E so em partida de verdade (`Salvamento.ligado`,
+## que a tela de titulo liga): ferramenta de conferencia nao escreve em cima
+## da partida de ninguem.
+const Salvamento := preload("res://salvamento.gd")
+
+func _ready() -> void:
+	get_tree().scene_changed.connect(_ao_trocar_de_cena)
+
+func _ao_trocar_de_cena() -> void:
+	if not Salvamento.ligado:
+		return
+	var cena := get_tree().current_scene
+	match cena.scene_file_path if cena != null else "":
+		CENA_DA_CASA:
+			Salvamento.gravar(self, Salvamento.NA_CASA)
+		CENA_DA_RUA:
+			Salvamento.gravar(self, Salvamento.NA_RUA)
+		CENA_DO_FIM:
+			Salvamento.apagar()
+
+## Se ha partida gravada que da para continuar: o arquivo existe, e deste
+## jogo, e o que esta nele ainda faz sentido. Quem pergunta e o titulo.
+func ha_partida_para_continuar() -> bool:
+	var dados := Salvamento.ler()
+	return not dados.is_empty() and _o_estado_faz_sentido(dados["estado"])
+
+## Chamado pelo titulo, em "Continuar": carrega a partida gravada e abre a
+## cena em que ela parou - a casa, na noite; a rua, na manha. Devolve false, e
+## deixa tudo zerado, se nao havia o que continuar.
+func continuar_partida() -> bool:
+	_zerar()
+	if not ha_partida_para_continuar():
+		_acertar_o_cerco()
+		return false
+	var onde := Salvamento.carregar(self)
+	_acertar_o_cerco()
+	get_tree().change_scene_to_file(CENA_DA_CASA if onde == Salvamento.NA_CASA else CENA_DA_RUA)
+	return true
+
+## O minimo que uma gravacao tem que ter para nao abrir uma partida
+## impossivel: dia dentro do prazo, missao que existe, armas que existem.
+## Gravacao de uma versao em que isto mudou e ignorada, e nao consertada.
+func _o_estado_faz_sentido(estado: Dictionary) -> bool:
+	var dia_gravado := int(estado.get("dia", 0))
+	if dia_gravado < 1 or dia_gravado > PRAZO_DA_CURA:
+		return false
+	if not int(estado.get("modo", -1)) in Modo.values():
+		return false
+	var missao := String(estado.get("campanha", ""))
+	if missao != "" and not missao in MISSOES:
+		return false
+	var as_armas: Variant = estado.get("armas", [])
+	if not (as_armas is Array) or not Arma.ARMAS.has(estado.get("arma", "")):
+		return false
+	for nome in (as_armas as Array):
+		if not Arma.ARMAS.has(nome):
+			return false
+	return true

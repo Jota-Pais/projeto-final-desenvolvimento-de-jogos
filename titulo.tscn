@@ -129,25 +129,41 @@ alignment = 1
 
 [node name="Principal" type="VBoxContainer" parent="Conteudo"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 alignment = 1
 
+[node name="Continuar" type="Button" parent="Conteudo/Principal"]
+visible = false
+custom_minimum_size = Vector2(360, 62)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 18
+text = "Continuar
+dia 1  ·  manhã, na rua  ·  campanha"
+
 [node name="Jogar" type="Button" parent="Conteudo/Principal"]
-custom_minimum_size = Vector2(320, 46)
+custom_minimum_size = Vector2(320, 42)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 20
 text = "Jogar"
 
 [node name="ComoSeJoga" type="Button" parent="Conteudo/Principal"]
-custom_minimum_size = Vector2(320, 46)
+custom_minimum_size = Vector2(320, 42)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 20
 text = "Como se joga"
 
+[node name="Creditos" type="Button" parent="Conteudo/Principal"]
+custom_minimum_size = Vector2(320, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 20
+text = "Créditos"
+
 [node name="Sair" type="Button" parent="Conteudo/Principal"]
-custom_minimum_size = Vector2(320, 46)
+custom_minimum_size = Vector2(320, 42)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 20
@@ -214,7 +230,8 @@ Vasculhar gasta luz em dobro. Pelo rádio vem a missão do dia: uma coisa para b
 Volte à porta antes de anoitecer e segure E nela: só entra em casa o que passou por ali.
 A cura sai de três ingredientes, um por dia, e o prazo é de 10 dias.
 Dentro de casa é só mouse: o que dá para usar acende quando o mouse passa.
-O sofá encerra a noite."
+O sofá encerra a noite.
+A partida se grava sozinha a cada manhã e a cada noite: \"Continuar\", no título, volta para a última."
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -223,6 +240,38 @@ custom_minimum_size = Vector2(200, 38)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 16
+text = "Voltar"
+
+[node name="Confirma" type="VBoxContainer" parent="Conteudo"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Pergunta" type="Label" parent="Conteudo/Confirma"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.847059, 0.796078, 0.713725, 1)
+theme_override_font_sizes/font_size = 18
+text = "Já existe uma partida gravada.
+Começar outra apaga essa."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Botoes" type="HBoxContainer" parent="Conteudo/Confirma"]
+layout_mode = 2
+theme_override_constants/separation = 40
+alignment = 1
+
+[node name="Apagar" type="Button" parent="Conteudo/Confirma/Botoes"]
+custom_minimum_size = Vector2(300, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Apagar e começar outra"
+
+[node name="Voltar" type="Button" parent="Conteudo/Confirma/Botoes"]
+custom_minimum_size = Vector2(300, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
 text = "Voltar"
 
 [node name="Rodape" type="Label" parent="Conteudo"]
