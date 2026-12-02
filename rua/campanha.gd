@@ -99,7 +99,7 @@ const HORA_DE_AVISAR := 16.0
 const AVISO_NA_TELA := 3.5
 const ALTURA_DA_TARJA := 0.1
 const RAPIDEZ_DO_QUADRO := 4.0
-const DESCE_NA_CONVERSA := 21.0
+const DESCE_NA_CONVERSA := 10.0
 
 ## O hospital: onde ficam a maca da esposa e o doutor, medidos da recepcao (o
 ## comodo da porta). A maca encosta na primeira parede ao longo da fachada, a

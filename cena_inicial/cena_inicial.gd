@@ -206,23 +206,23 @@ func _montar_a_tela() -> void:
 		tarja.anchor_bottom = ALTURA_DA_TARJA if de_cima else 1.0
 		add_child(tarja)
 
-	# A caixa: o mesmo desenho da caixa de fala do jogo, dentro da tarja de
-	# baixo.
+	# A caixa: o mesmo desenho da caixa de fala do jogo, que desde 01/12/2026 e
+	# uma faixa de borda a borda no pe da tela, com um fio em cima (Joao: "faz
+	# as caixas de fala ocuparem a faixa inteira de parte de baixo da tela").
+	# Aqui ela e a tarja de baixo inteira.
 	var estilo := StyleBoxFlat.new()
 	estilo.bg_color = Color(0.07, 0.06, 0.05)
-	estilo.set_border_width_all(2)
+	estilo.set_border_width_all(0)
+	estilo.border_width_top = 2
 	estilo.border_color = Color(0.909804, 0.886275, 0.839216, 0.45)
 	estilo.set_content_margin_all(12)
+	estilo.content_margin_left = 48
+	estilo.content_margin_right = 48
 	var caixa := PanelContainer.new()
 	caixa.add_theme_stylebox_override("panel", estilo)
-	caixa.anchor_left = 0.5
-	caixa.anchor_right = 0.5
+	caixa.anchor_right = 1.0
 	caixa.anchor_top = 1.0 - ALTURA_DA_TARJA
 	caixa.anchor_bottom = 1.0
-	caixa.offset_left = -440.0
-	caixa.offset_right = 440.0
-	caixa.offset_top = 10.0
-	caixa.offset_bottom = -10.0
 	add_child(caixa)
 
 	# A narracao sai em italico: a fonte do jogo inclinada.

@@ -18,14 +18,17 @@ extends CanvasLayer
 ## mora aqui**: e da equipe de narrativa (design/narrativa.md); quem chama
 ## manda as linhas, e o retrato de quem fala.
 ##
-## A caixa fica no meio de baixo e deixa livres os dois cantos da HUD (vida e
-## balas a esquerda, mochila a direita): pelo radio o jogo segue, e o jogador
-## precisa ver a vida enquanto ouve. Maior desde 21/10/2026 (Joao: "aumenta a
-## caixa de texto e a fonte"): ocupa todo o vao entre os cantos, mais alta, com
-## letra e retrato maiores. Desde 30/11/2026 os cantos da HUD tem 240 px cada
-## e quebram a linha dentro deles (rua/hud.tscn), e a caixa comeca 8 px depois:
-## antes a linha da arma ("Beretta 9mm   15 balas 9mm", 236 px a partir de 20)
-## passava por baixo da borda dela.
+## **A faixa** (01/12/2026, Joao, jogando: "faz as caixas de fala ocuparem a
+## faixa inteira de parte de baixo da tela, mas sendo menos altas"). A caixa
+## vai de uma borda a outra da tela, colada no pe, com 150 px de altura (eram
+## 222, num vao de 744 px entre os cantos da HUD). O retrato tem 128 px, o
+## dobro exato do desenho dele (64 px), e o texto tem a largura inteira: as
+## falas cabem em duas linhas. A moldura virou um fio em cima, da cor de quem
+## fala. Como a faixa passa por onde ficam a vida, a mao e a mochila, **os
+## cantos de baixo da HUD sobem para cima dela** enquanto ela esta na tela
+## (rua/hud.gd le `altura_na_tela`): pelo radio o jogo segue, e o jogador
+## precisa ver a vida enquanto ouve. Antes disto a caixa ficava no meio de
+## baixo, entre os dois cantos (21/10/2026 e 30/11/2026).
 ##
 ## **A voz** (21/10/2026): enquanto a linha e escrita, a voz de quem fala toca
 ## (Som.falar, as gravacoes da pasta "personagens" do Drive) e cala quando a
@@ -79,15 +82,18 @@ const ESPERA_DO_CHIADO := 0.2
 
 const Interface := preload("res://rua/interface.gd")
 
-## Onde a caixa mora (os offsets da cena) e quanto ela sobe ao entrar.
-const TOPO_DA_CAIXA := -236.0
-const PE_DA_CAIXA := -14.0
+## Onde a caixa mora (os offsets da cena: a altura dela e o pe da tela) e
+## quanto ela sobe ao entrar.
+const TOPO_DA_CAIXA := -150.0
+const PE_DA_CAIXA := 0.0
 const SUBIDA_DA_ENTRADA := 44.0
 const SEGUNDOS_DA_ENTRADA := 0.26
 ## Quanto tempo a moldura fica acesa depois que uma chamada entra.
 const SEGUNDOS_DO_BRILHO := 0.9
-## A aba do radio, em cima da caixa.
+## A aba do radio, em cima da caixa, no meio dela (nos cantos ficam os cantos
+## da HUD, que sobem), e o sinal ao lado.
 const ABA := Vector2(236.0, 34.0)
+const LARGURA_DO_SINAL := 46.0
 const BARRAS_DO_EQUALIZADOR := 11
 
 @onready var _caixa: Control = $Caixa
@@ -310,6 +316,11 @@ func na_tela() -> bool:
 func aberta_na_tela() -> bool:
 	return _caixa.visible
 
+## Quanto do pe da tela a caixa cobre quando esta aberta, em px: a HUD sobe os
+## cantos de baixo isto (rua/hud.gd).
+func altura_na_tela() -> float:
+	return PE_DA_CAIXA - TOPO_DA_CAIXA if _caixa.visible else 0.0
+
 func _montar_o_desenho() -> void:
 	_moldura = Control.new()
 	_moldura.name = "Moldura"
@@ -324,22 +335,25 @@ func _montar_o_desenho() -> void:
 	_moldura.draw.connect(_desenhar_a_moldura)
 	_frente.draw.connect(_desenhar_a_frente)
 	_caixa_de_perto = _caixa.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	# Uma faixa de borda a borda: sem cantos, e de moldura so o fio de cima.
 	_caixa_de_perto.bg_color = Color(0.07, 0.06, 0.05, 0.97)
 	_caixa_de_perto.border_color = Color(Interface.AMBAR, 0.75)
-	_caixa_de_perto.set_corner_radius_all(6)
+	_caixa_de_perto.set_corner_radius_all(0)
+	_caixa_de_perto.set_border_width_all(0)
+	_caixa_de_perto.border_width_top = 2
 	_caixa_do_radio = _caixa_de_perto.duplicate() as StyleBoxFlat
 	_caixa_do_radio.bg_color = Color(0.03, 0.06, 0.057, 0.97)
 	_caixa_do_radio.border_color = Interface.RADIO
-	_caixa_do_radio.set_border_width_all(3)
-	# A dica do E e desenhada (a tecla); o Label fica so segurando o lugar.
-	_dica.text = " "
-	_nome.add_theme_font_size_override("font_size", 24)
+	_caixa_do_radio.border_width_top = 3
+	# A dica do E e desenhada (a tecla), no canto de baixo: o Label sai da
+	# coluna, que a altura e do texto.
+	_dica.visible = false
+	_nome.add_theme_font_size_override("font_size", 22)
 
 ## A roupa da caixa: a do radio ou a de perto.
 func _vestir(radio: bool) -> void:
 	_caixa.add_theme_stylebox_override("panel", _caixa_do_radio if radio else _caixa_de_perto)
 	_nome.add_theme_color_override("font_color", Interface.RADIO if radio else Interface.AMBAR)
-	_dica.visible = not radio
 
 func _animar(delta: float) -> void:
 	if not _caixa.visible:
@@ -351,9 +365,10 @@ func _animar(delta: float) -> void:
 	_tempo += delta
 	_entrada = minf(1.0, _entrada + delta / SEGUNDOS_DA_ENTRADA)
 	_brilho = maxf(0.0, _brilho - delta / SEGUNDOS_DO_BRILHO)
-	# Sobe e para um nada acima antes de assentar.
+	# Sobe e assenta. Sem passar do lugar: a faixa e colada no pe da tela, e
+	# acima dele abriria uma fresta.
 	var falta := 1.0 - _entrada
-	var desce := SUBIDA_DA_ENTRADA * falta * falta - 6.0 * sin(_entrada * PI) * falta
+	var desce := SUBIDA_DA_ENTRADA * falta * falta
 	_caixa.offset_top = TOPO_DA_CAIXA + desce
 	_caixa.offset_bottom = PE_DA_CAIXA + desce
 	_caixa.modulate.a = 0.25 + 0.75 * _entrada
@@ -385,13 +400,14 @@ func _desenhar_a_moldura() -> void:
 	t.draw_polygon([Vector2(0.0, topo), Vector2(tela.x, topo), tela, Vector2(0.0, tela.y)], [nada, nada, escuro, escuro])
 	if not _vestida_de_radio:
 		return
-	# O halo: a moldura acesa por fora quando a chamada entra, e respirando
+	# O halo: o fio de cima aceso por fora quando a chamada entra, e respirando
 	# depois.
 	var halo := 0.28 + 0.14 * sin(_tempo * 3.0) + 0.5 * _brilho
 	for i in 3:
-		Interface.painel(t, r.grow(3.0 + i * 3.0), Color(0, 0, 0, 0), Color(Interface.RADIO, halo / float(i + 1)), 2, 9 + i * 3)
-	# A aba: "RADIO", o icone e o equalizador, de cor cheia, em cima da caixa.
-	var aba := Rect2(r.position.x + 18.0, r.position.y - ABA.y + 4.0, ABA.x, ABA.y)
+		t.draw_rect(Rect2(r.position.x, r.position.y - 3.0 - i * 3.0, r.size.x, 3.0), Color(Interface.RADIO, halo / float(i + 1)))
+	# A aba: "RADIO", o icone e o equalizador, de cor cheia, em cima da caixa e
+	# no meio dela, com o sinal do lado.
+	var aba := Rect2(roundf(r.get_center().x - (ABA.x + LARGURA_DO_SINAL) / 2.0), r.position.y - ABA.y + 4.0, ABA.x, ABA.y)
 	Interface.painel(t, aba, Interface.RADIO.lerp(Color.WHITE, 0.6 * _brilho), Color(0.02, 0.05, 0.05, 0.9), 2, 7, 6)
 	var tinta := Color("06231f")
 	Interface.icone(t, "radio", aba.position + Vector2(6.0, 0.0), 2.0)
@@ -405,8 +421,8 @@ func _desenhar_a_moldura() -> void:
 		if falando:
 			altura = 4.0 + 14.0 * absf(sin(_tempo * (7.0 + i * 1.3) + i * 1.7)) * (0.55 + 0.45 * sin(_tempo * 2.3 + i))
 		t.draw_rect(Rect2(x + i * 10.0, base - altura, 6.0, altura), tinta)
-	# No canto de cima, do outro lado: o sinal.
-	var sinal := Vector2(r.end.x - 20.0, r.position.y - 8.0)
+	# Ao lado da aba: o sinal.
+	var sinal := Vector2(aba.end.x + LARGURA_DO_SINAL, r.position.y - 8.0)
 	for i in 4:
 		var altura := 6.0 + i * 5.0
 		var acesa := float(i) < 2.0 + 2.0 * absf(sin(_tempo * 1.3))
@@ -437,14 +453,16 @@ func _desenhar_a_frente() -> void:
 	if linhas.size() > 1:
 		var conta := "%d/%d" % [_linha + 1, linhas.size()]
 		Interface.texto(t, Vector2(r.position.x, r.position.y + 12.0), conta, 13, Color(cor, 0.75), 0,
-			HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 18.0)
+			HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22.0)
 	if _vestida_de_radio:
 		# Quanto falta para a linha passar sozinha.
 		var linha: String = linhas[_linha]
 		var total := LEITURA_MINIMA + LEITURA_POR_LETRA * linha.length()
 		var escrita := clampf(_letras / maxf(1.0, float(linha.length())), 0.0, 1.0)
 		var lida := clampf(_lendo / total, 0.0, 1.0)
-		var trilho := Rect2(r.position.x + 18.0, r.end.y - 12.0, r.size.x - 36.0, 4.0)
+		# Debaixo do texto, na largura dele (o retrato vai ate o pe da caixa).
+		var coluna := _texto.get_global_rect()
+		var trilho := Rect2(coluna.position.x, r.end.y - 8.0, coluna.size.x, 3.0)
 		t.draw_rect(trilho, Color(Interface.RADIO, 0.16))
 		# Enquanto escreve, a barra enche; depois, esvazia ate a linha passar.
 		var cheia := escrita if escrita < 1.0 else 1.0 - lida
@@ -455,6 +473,6 @@ func _desenhar_a_frente() -> void:
 		var pisca := 1.0 if not inteira else 0.65 + 0.35 * sin(_tempo * 6.0)
 		var rotulo := "continuar" if _linha + 1 < linhas.size() else "fechar"
 		var largura := Interface.largura_do_texto(rotulo, 14)
-		var x := r.end.x - 20.0 - largura
-		Interface.texto(t, Vector2(x, r.end.y - 35.0), rotulo, 14, Color(Interface.CREME, 0.6 + 0.4 * pisca), 0)
-		Interface.tecla(t, Vector2(x - 30.0, r.end.y - 37.0), "E", 13, Color(Interface.AMBAR_CLARO, pisca))
+		var x := r.end.x - 22.0 - largura
+		Interface.texto(t, Vector2(x, r.end.y - 31.0), rotulo, 14, Color(Interface.CREME, 0.6 + 0.4 * pisca), 0)
+		Interface.tecla(t, Vector2(x - 30.0, r.end.y - 33.0), "E", 13, Color(Interface.AMBAR_CLARO, pisca))

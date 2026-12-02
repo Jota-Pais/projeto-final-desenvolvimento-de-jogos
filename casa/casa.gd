@@ -85,10 +85,14 @@ const TOPO_Y := 10.0
 const ALTURA_DO_TOPO := 56.0
 const LARGURA_DA_NOITE := 204.0
 const SLOT_DA_CURA := 34.0
-## Onde a caixa de fala comeca (px da janela de 1280 x 720), e quanto ela
-## fica longe do pe da tela quando precisa subir para caber.
-const TOPO_DA_CAIXA := 414.0
-const FOLGA_DA_CAIXA := 16.0
+## **A caixa de fala e uma faixa** (01/12/2026, Joao: "faz as caixas de fala
+## ocuparem a faixa inteira de parte de baixo da tela, mas sendo menos
+## altas"): de uma borda a outra, colada no pe, com a altura que o texto
+## pedir - e, com a largura inteira, o texto pede uma ou duas linhas. As
+## escolhas vao lado a lado embaixo dele, e nao mais empilhadas. Antes era uma
+## caixa de 484 px no canto de baixo a direita, que crescia para cima.
+const MARGEM_DA_CAIXA := 22.0
+const APERTO_DO_PARAGRAFO := -6
 
 var comodo := "entrada"
 
@@ -97,7 +101,7 @@ var _tela: TextureRect
 var _escuro: ColorRect
 var _caixa: PanelContainer
 var _fala: Label
-var _escolhas: VBoxContainer
+var _escolhas: HFlowContainer
 var _legenda: Label
 ## Onde a interface e desenhada por cima da foto: o marcador da noite, a placa
 ## do nome e a aba de voltar (`_desenhar_a_interface`).
@@ -214,42 +218,50 @@ func _montar() -> void:
 	_camada.draw.connect(_desenhar_a_interface)
 	add_child(_camada)
 
-	# A caixa de fala: o painel escuro da rua, de canto arredondado, com a
-	# barra ambar do lado - e ela que diz "isto e a casa falando com voce".
+	# A caixa de fala: o painel escuro da rua, numa faixa de borda a borda no
+	# pe da tela, com o fio ambar em cima - e ele que diz "isto e a casa
+	# falando com voce".
+	var largura := Comodos.TELA.x * 4.0
 	_caixa = PanelContainer.new()
 	_caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_caixa.position = Vector2(756, TOPO_DA_CAIXA)
-	_caixa.custom_minimum_size = Vector2(484, 0)
+	_caixa.custom_minimum_size = Vector2(largura, 0)
 	var fundo := StyleBoxFlat.new()
 	fundo.bg_color = COR_CAIXA
 	fundo.border_color = Color(Interface.AMBAR, 0.75)
-	fundo.set_border_width_all(1)
-	fundo.border_width_left = 4
-	fundo.set_corner_radius_all(6)
+	fundo.set_border_width_all(0)
+	fundo.border_width_top = 2
 	fundo.shadow_size = 10
 	fundo.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
-	fundo.anti_aliasing = true
-	fundo.set_content_margin_all(16)
-	fundo.content_margin_left = 20
+	fundo.content_margin_left = MARGEM_DA_CAIXA
+	fundo.content_margin_right = MARGEM_DA_CAIXA
+	fundo.content_margin_top = 14
+	fundo.content_margin_bottom = 12
 	_caixa.add_theme_stylebox_override("panel", fundo)
 	add_child(_caixa)
 	var coluna := VBoxContainer.new()
 	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coluna.add_theme_constant_override("separation", 12)
+	coluna.add_theme_constant_override("separation", 10)
 	_caixa.add_child(coluna)
-	_fala = _rotulo(17, COR_TEXTO)
+	_fala = _rotulo(18, COR_TEXTO)
 	_fala.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_fala.custom_minimum_size = Vector2(448, 0)
+	# As falas da casa separam os paragrafos com uma linha em branco, que na
+	# caixa estreita de antes dava ar ao texto e na faixa so da altura: cada
+	# quebra de paragrafo perde isto, e a linha em branco vira meia linha.
+	_fala.add_theme_constant_override("paragraph_spacing", APERTO_DO_PARAGRAFO)
+	_fala.custom_minimum_size = Vector2(largura - MARGEM_DA_CAIXA * 2.0, 0)
 	coluna.add_child(_fala)
-	_escolhas = VBoxContainer.new()
+	_escolhas = HFlowContainer.new()
 	_escolhas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_escolhas.add_theme_constant_override("separation", 6)
+	_escolhas.add_theme_constant_override("h_separation", 10)
+	_escolhas.add_theme_constant_override("v_separation", 6)
 	coluna.add_child(_escolhas)
-	# Sem escolha, a fala fecha num clique: a caixa diz isso, apagado.
+	# Sem escolha, a fala fecha num clique: a caixa diz isso, apagado, no canto
+	# de baixo a direita - por cima da coluna, sem gastar uma linha dela.
 	_dica = _rotulo(12, Interface.APAGADO)
 	_dica.text = "clique para continuar"
-	_dica.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	coluna.add_child(_dica)
+	_dica.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_dica.size_flags_vertical = Control.SIZE_SHRINK_END
+	_caixa.add_child(_dica)
 
 	# O radio, por cima de tudo.
 	_radio = PainelDoRadio.new(_fonte)
@@ -410,12 +422,17 @@ func _falar(texto: String, opcoes: Array = [], ao_fechar := Callable()) -> void:
 	_dica.visible = opcoes.is_empty()
 	_ao_fechar = ao_fechar
 	_caixa.visible = true
-	_caixa.reset_size()
-	# A caixa sobe quando nao cabe embaixo (o texto da primeira visita ao
-	# quarto, ou o estado dela com tres escolhas).
-	_caixa.position.y = minf(TOPO_DA_CAIXA, Comodos.TELA.y * 4.0 - FOLGA_DA_CAIXA - _caixa.size.y)
+	# Agora e de novo depois do quadro: a altura das escolhas, que quebram de
+	# linha quando nao cabem lado a lado, so se acerta com a caixa na tela.
+	_assentar_a_caixa()
+	_assentar_a_caixa.call_deferred()
 	_legenda.text = ""
 	_desenho.destaque = ""
+
+## A caixa com a altura que o texto e as escolhas pedem, colada no pe da tela.
+func _assentar_a_caixa() -> void:
+	_caixa.reset_size()
+	_caixa.position = Vector2(0.0, Comodos.TELA.y * 4.0 - _caixa.size.y)
 
 func _botao(opcao: Dictionary) -> Button:
 	var botao := Button.new()

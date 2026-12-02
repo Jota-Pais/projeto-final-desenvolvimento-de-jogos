@@ -432,17 +432,38 @@ func _a_hud(caixa: Node, mochila: Node) -> void:
 		mochila.guardar(ingrediente)
 	Travessia.campanha = "entrega"
 	await _quadros(4)
-	# Desde 01/12/2026 a HUD e desenhada: os cantos de baixo tem largura fixa
-	# (a vida e os slots a esquerda, a mochila e o mapa a direita) e a caixa de
-	# fala, que fica entre eles, nao pode passar por cima.
-	var largura_da_tela: float = hud._tamanho().x
+	# Desde 01/12/2026 a caixa de fala e uma faixa de borda a borda no pe da
+	# tela (Joao: "faz as caixas de fala ocuparem a faixa inteira de parte de
+	# baixo da tela, mas sendo menos altas"), e os cantos de baixo da HUD - a
+	# vida e os slots a esquerda, a mochila e o mapa a direita - sobem para cima
+	# dela enquanto ela esta aberta, e descem quando fecha.
+	var altura_da_tela: float = hud._tamanho().y
+	# A fala do passo anterior acabou de fechar e os cantos ainda estao
+	# descendo: a medida de "fechada" e com eles assentados.
+	if not await _esperar(func() -> bool: return is_zero_approx(hud._subida), 2.0):
+		_erro("sem fala na tela, os cantos da HUD nao voltam para o pe (%d px acima)" % roundi(hud._subida))
 	var esquerdo: Rect2 = hud.canto_esquerdo()
 	var direito: Rect2 = hud.canto_direito()
-	if esquerdo.end.x >= painel.offset_left:
-		_erro("a caixa de fala comeca (%d) antes do fim do canto esquerdo da HUD (%d)" % [roundi(painel.offset_left), roundi(esquerdo.end.x)])
-	if direito.position.x <= largura_da_tela + painel.offset_right:
-		_erro("a caixa de fala acaba (%d) depois do comeco do canto direito da HUD (%d)"
-			% [roundi(largura_da_tela + painel.offset_right), roundi(direito.position.x)])
+	if painel.offset_left != 0.0 or painel.offset_right != 0.0:
+		_erro("a caixa de fala nao vai de borda a borda (%d e %d da beira)" % [roundi(painel.offset_left), roundi(-painel.offset_right)])
+	if esquerdo.end.y > altura_da_tela or direito.end.y > altura_da_tela:
+		_erro("com a caixa fechada, um canto da HUD passa do pe da tela")
+	caixa.pelo_radio("Teste", PackedStringArray(["uma linha de radio comprida o bastante para a HUD ter tempo de subir para cima da faixa"]))
+	var topo_da_faixa := func() -> float: return altura_da_tela - float(caixa.altura_na_tela())
+	var acima := func() -> bool:
+		return caixa.aberta_na_tela() and (hud.canto_esquerdo() as Rect2).end.y <= topo_da_faixa.call() \
+			and (hud.canto_direito() as Rect2).end.y <= topo_da_faixa.call()
+	if not await _esperar(acima, 2.0):
+		_erro("com a caixa de fala aberta (ate %d), os cantos da HUD nao subiram para cima dela (pe em %d e %d)"
+			% [roundi(topo_da_faixa.call()), roundi((hud.canto_esquerdo() as Rect2).end.y), roundi((hud.canto_direito() as Rect2).end.y)])
+	var no_alto: Rect2 = hud.canto_esquerdo()
+	if float(caixa.altura_na_tela()) >= altura_da_tela / 3.0:
+		_erro("a caixa de fala cobre %d px do pe da tela: era para ser baixa" % roundi(caixa.altura_na_tela()))
+	caixa.calar_o_radio()
+	var de_volta := func() -> bool: return is_equal_approx((hud.canto_esquerdo() as Rect2).position.y, esquerdo.position.y)
+	if not await _esperar(de_volta, 2.0):
+		_erro("fechada a caixa de fala, os cantos da HUD nao desceram (topo em %d, era %d)"
+			% [roundi((hud.canto_esquerdo() as Rect2).position.y), roundi(esquerdo.position.y)])
 	# Os Labels de antes continuam com o texto (as ferramentas leem) e nao
 	# aparecem por cima do desenho.
 	for nome in ["Topo", "Esquerda", "Direita"]:
@@ -465,8 +486,8 @@ func _a_hud(caixa: Node, mochila: Node) -> void:
 		_erro("a receita da HUD devia dizer casa, mochila, mochila e diz %s" % [slots])
 	Travessia.ingredientes = []
 	Travessia.campanha = "entrega"
-	print("  cantos da HUD: ate %d e a partir de %d; caixa de fala de %d a %d"
-		% [roundi(esquerdo.end.x), roundi(direito.position.x), roundi(painel.offset_left), roundi(largura_da_tela + painel.offset_right)])
+	print("  cantos da HUD: pe em %d; com a caixa de fala aberta, em %d"
+		% [roundi(esquerdo.end.y), roundi(no_alto.end.y)])
 
 # --- 7. a seta de saida e a mochila cheia --------------------------------------
 

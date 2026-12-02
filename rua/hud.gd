@@ -86,9 +86,15 @@ const COR_DO_AVISO_GRAVE := Color("c0463c")
 ## A margem da tela e a altura da fila de slots de baixo.
 const MARGEM := 16.0
 const ALTURA_DO_SLOT := 60.0
-## Os cantos de baixo tem 244 px cada: a caixa de fala (rua/caixa_de_fala.tscn)
-## comeca a 268 px de cada borda e nao pode passar por cima deles.
+## Os cantos de baixo tem 244 px cada.
 const LARGURA_DO_CANTO := 244.0
+## **A caixa de fala e uma faixa de borda a borda no pe da tela** (01/12/2026,
+## rua/caixa_de_fala.gd) e passa por onde os cantos de baixo ficam. Enquanto
+## ela esta na tela eles sobem para cima dela, com esta folga, e descem quando
+## ela fecha - pelo radio o jogo segue, e a vida tem que continuar a vista.
+const FOLGA_DA_FALA := 10.0
+## Quantos px por segundo os cantos sobem e descem (a faixa entra em 0,26 s).
+const RAPIDEZ_DA_SUBIDA := 700.0
 const LARGURA_DA_ARMA := 128.0
 const LARGURA_DO_SLOT := 52.0
 const ENTRE_SLOTS := 6.0
@@ -110,9 +116,8 @@ const VIDA_NO_FIM := 0.3
 const SAIDA_NA_TELA := 36.0
 const SAIDA_DOS_LADOS := 92.0
 const SAIDA_DO_TOPO := 128.0
+## Com a caixa de fala aberta, o pe da moldura sobe junto com os cantos.
 const SAIDA_DO_PE := 150.0
-## Com a caixa de fala aberta, o pe da moldura sobe para cima dela.
-const SAIDA_DO_PE_COM_FALA := 266.0
 const COR_DA_SAIDA := Color("e8e2d6")
 ## O menor corpo de letra a que o objetivo e o recado encolhem para caber.
 const MENOR_LETRA := 11
@@ -158,6 +163,10 @@ var _predio := -1
 var _porta := Vector2.ZERO
 var _onde_conferi := Vector2.INF
 var _saida_alfa := 0.0
+## Quanto os cantos de baixo estao acima do lugar deles agora (ver
+## FOLGA_DA_FALA), e o relogio do quadro anterior, para andar com o jogo parado.
+var _subida := 0.0
+var _relogio_da_subida := 0
 
 func _ready() -> void:
 	# Os Labels de texto viram dado: continuam com o texto e nao aparecem. E
@@ -177,6 +186,33 @@ func _ready() -> void:
 	_aviso.add_theme_font_size_override("font_size", 19)
 	_aviso.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
 	_aviso.add_theme_constant_override("outline_size", 5)
+	_relogio_da_subida = Time.get_ticks_msec()
+	get_tree().process_frame.connect(_acompanhar_a_fala)
+
+## Os cantos de baixo sobem para cima da caixa de fala e descem quando ela
+## fecha. No sinal de quadro da arvore, e nao no `_process`: a fala de perto
+## para o jogo, e a HUD parada ficaria debaixo da faixa.
+func _acompanhar_a_fala() -> void:
+	var agora := Time.get_ticks_msec()
+	var delta := minf(0.1, (agora - _relogio_da_subida) / 1000.0)
+	_relogio_da_subida = agora
+	var alvo := 0.0
+	var altura := _altura_da_fala()
+	if altura > 0.0:
+		alvo = maxf(0.0, altura + FOLGA_DA_FALA - MARGEM)
+	if is_equal_approx(_subida, alvo):
+		return
+	_subida = move_toward(_subida, alvo, RAPIDEZ_DA_SUBIDA * delta)
+	if _tela != null:
+		_tela.queue_redraw()
+
+## Quanto do pe da tela a caixa de fala cobre agora (0 fechada).
+func _altura_da_fala() -> float:
+	var pai := get_parent()
+	var caixa := pai.get_node_or_null("CaixaDeFala") if pai != null else null
+	if caixa == null or not caixa.has_method("altura_na_tela"):
+		return 0.0
+	return float(caixa.altura_na_tela())
 
 func _process(delta: float) -> void:
 	var relogio := get_tree().get_first_node_in_group("relogio") as Relogio
@@ -415,15 +451,20 @@ func _texto_do_guia(qual: String) -> String:
 # --- o desenho ----------------------------------------------------------------
 
 ## O retangulo do canto de baixo a esquerda (vida e mao) e o da direita
-## (mochila e mapa), na tela. A caixa de fala nao pode passar por cima deles
-## (rua/conferir_retorno.gd confere).
+## (mochila e mapa), na tela, onde estao agora: com a caixa de fala aberta
+## eles ficam acima dela (rua/conferir_retorno.gd confere).
 func canto_esquerdo() -> Rect2:
 	var tela := _tamanho()
-	return Rect2(MARGEM, tela.y - MARGEM - ALTURA_DO_SLOT - 62.0, LARGURA_DO_CANTO, ALTURA_DO_SLOT + 62.0)
+	return Rect2(MARGEM, _pe_dos_cantos(tela) - ALTURA_DO_SLOT - 62.0, LARGURA_DO_CANTO, ALTURA_DO_SLOT + 62.0)
 
 func canto_direito() -> Rect2:
 	var tela := _tamanho()
-	return Rect2(tela.x - MARGEM - LARGURA_DO_CANTO, tela.y - MARGEM - ALTURA_DO_SLOT - 62.0, LARGURA_DO_CANTO, ALTURA_DO_SLOT + 62.0)
+	return Rect2(tela.x - MARGEM - LARGURA_DO_CANTO, _pe_dos_cantos(tela) - ALTURA_DO_SLOT - 62.0, LARGURA_DO_CANTO, ALTURA_DO_SLOT + 62.0)
+
+## A linha de baixo dos cantos de baixo: a margem da tela, ou acima da caixa
+## de fala enquanto ela esta aberta.
+func _pe_dos_cantos(tela: Vector2) -> float:
+	return roundf(tela.y - MARGEM - _subida)
 
 func _tamanho() -> Vector2:
 	if _tela != null and _tela.size.x > 0.0:
@@ -698,7 +739,7 @@ func _desenhar_o_aviso_da_noite(tela: Vector2, y: float) -> void:
 
 func _desenhar_o_corpo(tela: Vector2, jogador: Node) -> void:
 	var x := MARGEM
-	var y := tela.y - MARGEM - ALTURA_DO_SLOT
+	var y := _pe_dos_cantos(tela) - ALTURA_DO_SLOT
 	_desenhar_a_mao(Vector2(x, y))
 	if _maos_ocupadas(jogador):
 		_desenhar_as_maos_ocupadas(Rect2(x, y, LARGURA_DO_CANTO, ALTURA_DO_SLOT))
@@ -926,7 +967,7 @@ func ponta_da_saida() -> Vector2:
 ## [a ponta da seta, para onde ela aponta]: no cruzamento da moldura com a
 ## linha que vai do meio dela ate a porta.
 func _ponta_e_rumo(tela: Vector2) -> Array:
-	var pe := SAIDA_DO_PE_COM_FALA if _a_caixa_de_fala_esta_aberta() else SAIDA_DO_PE
+	var pe := SAIDA_DO_PE + _subida
 	var moldura := Rect2(SAIDA_DOS_LADOS, SAIDA_DO_TOPO, tela.x - SAIDA_DOS_LADOS * 2.0, tela.y - SAIDA_DO_TOPO - pe)
 	var centro := moldura.get_center()
 	var rumo := _porta_na_tela() - centro
@@ -939,11 +980,6 @@ func _ponta_e_rumo(tela: Vector2) -> Array:
 	if absf(rumo.y) > 0.001:
 		alcance = minf(alcance, (moldura.size.y / 2.0) / absf(rumo.y))
 	return [centro + rumo * alcance, rumo]
-
-func _a_caixa_de_fala_esta_aberta() -> bool:
-	var pai := get_parent()
-	var caixa := pai.get_node_or_null("CaixaDeFala") if pai != null else null
-	return caixa != null and caixa.has_method("aberta_na_tela") and caixa.aberta_na_tela()
 
 ## A seta clara e a plaquinha "saida" atras dela.
 func _desenhar_a_saida(tela: Vector2) -> void:
@@ -977,7 +1013,7 @@ func _desenhar_a_saida(tela: Vector2) -> void:
 func _desenhar_a_mochila(tela: Vector2, mochila: Node) -> void:
 	var t := _tela
 	var largura := 56.0
-	var y := tela.y - MARGEM - ALTURA_DO_SLOT
+	var y := _pe_dos_cantos(tela) - ALTURA_DO_SLOT
 	var do_mapa := Rect2(tela.x - MARGEM - largura, y, largura, ALTURA_DO_SLOT)
 	var da_mochila := Rect2(do_mapa.position.x - ENTRE_SLOTS - largura, y, largura, ALTURA_DO_SLOT)
 	_desenhar_o_botao(do_mapa, "mapa", "M")

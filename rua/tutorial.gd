@@ -81,8 +81,9 @@ const SEGUNDOS_DO_PORTAO := 0.7
 ## da caixa de fala, no zoom do jogo.
 const DEPOIS_DO_TIRO := Vector2(1210.8, 625.2)
 ## Quanto a camera desce numa conversa com os dois na tela (px de mundo): poe
-## o par no meio do vao entre a tarja de cima e a caixa de fala, que e alta.
-const DESCE_NA_CONVERSA := 21.0
+## o par no meio do vao entre a tarja de cima e a caixa de fala (10 desde
+## 01/12/2026, com a caixa em faixa de 150 px; eram 21 com a caixa alta).
+const DESCE_NA_CONVERSA := 10.0
 ## O tiro sai quando o zumbi chega a PERTO_DO_TIRO px de mundo do jogador - ou,
 ## se ele encalhar, depois de PERSEGUICAO_MAXIMA segundos assim mesmo.
 const PERTO_DO_TIRO := 110.0

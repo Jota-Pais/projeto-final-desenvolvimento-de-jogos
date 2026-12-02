@@ -12,6 +12,11 @@ extends Control
 ## (`Som.falar`). A narracao (quem "") sai sem retrato - no lugar dele fica o
 ## aparelho - e sem voz.
 ##
+## **Uma faixa** desde 01/12/2026 (Joao: "faz as caixas de fala ocuparem a
+## faixa inteira de parte de baixo da tela, mas sendo menos altas"): o painel
+## vai de uma borda a outra, colado no pe, com 156 px de altura (eram 256, e
+## 1040 de largura). O retrato tem 128 px, o dobro exato do desenho dele.
+##
 ## Uma fala e uma lista de [quem, linha] (casa/falas_da_casa.gd). O clique e
 ## da casa, que o repassa a `clique`: com a linha sendo escrita, completa;
 ## inteira, passa a proxima; na ultima, fecha e chama o que vem depois.
@@ -28,10 +33,11 @@ const VOZES := { "Dr. Farias": "veterano", "Antônio": "vizinho" }
 ## O chiado que abre o painel (o mesmo do radio da rua).
 const SOM_DE_ABRIR := "retorno/radio"
 
-const PAINEL := Rect2(120, 428, 1040, 256)
-const RETRATO := Rect2(142, 450, 212, 212)
-const TEXTO := Rect2(380, 508, 756, 150)
-const ONDA := Rect2(820, 448, 316, 40)
+const PAINEL := Rect2(0, 564, 1280, 156)
+const RETRATO := Rect2(18, 572, 140, 140)
+const SELO := Vector2(178, 574)
+const TEXTO := Rect2(178, 616, 1010, 94)
+const ONDA := Rect2(942, 572, 316, 34)
 const BARRAS_DA_ONDA := 46
 
 const COR_FUNDO := Color(0.035, 0.05, 0.045, 0.97)
@@ -70,8 +76,8 @@ func _ready() -> void:
 	_linha.position = TEXTO.position
 	_linha.size = TEXTO.size
 	_linha.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_linha.add_theme_font_size_override("font_size", 23)
-	_linha.add_theme_constant_override("line_spacing", 6)
+	_linha.add_theme_font_size_override("font_size", 22)
+	_linha.add_theme_constant_override("line_spacing", 4)
 	if _fonte != null:
 		_linha.add_theme_font_override("font", _fonte)
 	add_child(_linha)
@@ -179,17 +185,17 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5 * _entrada))
 
 	var painel := Rect2(PAINEL.position + desce, PAINEL.size)
-	draw_rect(painel.grow(4), Color(0, 0, 0, 0.55 * _entrada))
-	draw_rect(painel, Color(COR_FUNDO, COR_FUNDO.a * _entrada))
-	draw_rect(painel, Color(COR_AMBAR, 0.9 * _entrada), false, 2.0)
-	draw_rect(painel.grow(-5), Color(COR_AMBAR, 0.18 * _entrada), false, 1.0)
+	# A faixa: a sombra por cima dela, o fundo e o fio ambar em cima.
+	draw_rect(Rect2(painel.position - Vector2(0, 6), Vector2(painel.size.x, 6)), Color(0, 0, 0, 0.4 * _entrada))
+	draw_rect(Rect2(painel.position, Vector2(painel.size.x, painel.size.y + 60.0)), Color(COR_FUNDO, COR_FUNDO.a * _entrada))
+	draw_rect(Rect2(painel.position, Vector2(painel.size.x, 2)), Color(COR_AMBAR, 0.9 * _entrada))
 
 	# O retrato de quem fala, atras de um vidro com linhas de varredura; na
 	# narracao, o aparelho.
 	var vidro := Rect2(RETRATO.position + desce, RETRATO.size)
 	draw_rect(vidro, COR_VIDRO)
 	if _retratos.has(quem):
-		draw_texture_rect(_retratos[quem], vidro.grow(-10), false, Color(1, 1, 1, _entrada))
+		draw_texture_rect(_retratos[quem], vidro.grow(-6), false, Color(1, 1, 1, _entrada))
 	else:
 		_o_aparelho(vidro)
 	var y := vidro.position.y + 1.0
@@ -201,7 +207,7 @@ func _draw() -> void:
 	draw_rect(vidro, Color(COR_AMBAR, 0.85 * _entrada), false, 2.0)
 
 	# O selo, a luz de recepcao e o nome.
-	var selo := Rect2(Vector2(380, 448) + desce, Vector2(96, 30))
+	var selo := Rect2(SELO + desce, Vector2(96, 30))
 	draw_rect(selo, Color(COR_AMBAR, _entrada))
 	_escrever("RÁDIO", selo.position + Vector2(11, 23), 21, Color(0.05, 0.05, 0.04, _entrada))
 	var luz := selo.position + Vector2(selo.size.x + 20, 15)
@@ -233,20 +239,20 @@ func _draw() -> void:
 ## O aparelho, no lugar do retrato quando ninguem fala: a caixa, a grade do
 ## alto-falante, o botao e a antena.
 func _o_aparelho(vidro: Rect2) -> void:
-	var c := vidro.get_center() + Vector2(0, 14)
-	var caixa := Rect2(c - Vector2(64, 38), Vector2(128, 76))
+	var c := vidro.get_center() + Vector2(-6, 14)
+	var caixa := Rect2(c - Vector2(56, 34), Vector2(112, 68))
 	draw_rect(caixa, Color("3b3027"))
 	draw_rect(caixa, Color("15110d"), false, 3.0)
 	for i in 6:
 		for j in 5:
-			draw_rect(Rect2(caixa.position + Vector2(14 + i * 10, 16 + j * 10), Vector2(5, 5)), Color("15110d"))
-	draw_circle(caixa.position + Vector2(100, 28), 11.0, Color("8a7a58"))
-	draw_circle(caixa.position + Vector2(100, 28), 4.0, Color("3b3027"))
-	draw_rect(Rect2(caixa.position + Vector2(86, 52), Vector2(28, 8)), Color("15110d"))
+			draw_rect(Rect2(caixa.position + Vector2(10 + i * 9, 12 + j * 9), Vector2(5, 5)), Color("15110d"))
+	draw_circle(caixa.position + Vector2(88, 24), 10.0, Color("8a7a58"))
+	draw_circle(caixa.position + Vector2(88, 24), 4.0, Color("3b3027"))
+	draw_rect(Rect2(caixa.position + Vector2(74, 46), Vector2(28, 8)), Color("15110d"))
 	var luz := Color("7fd08a") if fposmod(_t, 1.2) < 0.7 else Color("2c4a30")
-	draw_rect(Rect2(caixa.position + Vector2(88, 54), Vector2(6, 4)), luz)
-	draw_line(caixa.position + Vector2(112, 0), caixa.position + Vector2(146, -62), Color("7a7a70"), 3.0)
-	draw_circle(caixa.position + Vector2(146, -62), 4.0, Color("7a7a70"))
+	draw_rect(Rect2(caixa.position + Vector2(76, 48), Vector2(6, 4)), luz)
+	draw_line(caixa.position + Vector2(98, 0), caixa.position + Vector2(116, -34), Color("7a7a70"), 3.0)
+	draw_circle(caixa.position + Vector2(116, -34), 4.0, Color("7a7a70"))
 
 func _escrever(texto: String, onde: Vector2, tamanho: int, cor: Color) -> void:
 	var fonte := _fonte if _fonte != null else ThemeDB.fallback_font
