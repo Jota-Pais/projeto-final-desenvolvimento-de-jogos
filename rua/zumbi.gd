@@ -51,7 +51,8 @@ extends CharacterBody2D
 ## VIDA_CHEIA, cada projetil tira o `dano` da arma (a Beretta, 20: cinco tiros
 ## "por enquanto", Joao, 05/10/2026 - vida e dano em unidade de vida, nao em
 ## balas), o tiro que nao mata o faz recuar e mostrar o dano, e o que mata o
-## derruba. O corpo fica no chao SEGUNDOS_NO_CHAO e some - **a nao ser que ele
+## derruba **e o deixa parado, atordoado, enquanto a animacao do dano dura**
+## (01/12/2026, ver SEGUNDOS_ATORDOADO). O corpo fica no chao SEGUNDOS_NO_CHAO e some - **a nao ser que ele
 ## carregue algo** (`inventario`): ai fica ate o fim do dia (regra dele,
 ## 05/10). **O corpo se vasculha** como um movel (segure E): o inventario dele
 ## e o `achados` de um vasculhavel que nasce em cima do corpo - hoje vazio,
@@ -167,6 +168,16 @@ const FORCA_DO_RECUO := 80.0
 const ESPERA_DO_RECUO := 0.2
 const SEGUNDOS_DO_DANO := 0.15
 const COR_DO_DANO := Color(1.0, 0.35, 0.35)
+## **Atordoado pelo tiro** (01/12/2026, Joao: "quando um zumbi leva um tiro ele
+## deve ficar parado meio atordoado enquanto a animacao de levar o tiro
+## durar"). Ate aqui o tiro que nao matava so o empurrava 0,2 s e ele seguia
+## andando por cima da propria animacao de dano. Agora ele fica **parado pelo
+## tempo da animacao `dano` da folha** (6 quadros a 8 por segundo: 0,75 s):
+## nao anda, nao vira a cara e nao bate - e o golpe que estivesse dando e
+## cortado. Outro tiro nesse tempo recomeca a animacao e a conta. Ele continua
+## sabendo onde voce esta: passado o susto, volta a perseguir. Este numero so
+## vale para uma folha sem a animacao (ai o que se ve e o clarao vermelho).
+const SEGUNDOS_ATORDOADO := 0.75
 ## A morte: quanto demora a tombar, quanto tempo o corpo fica no chao (Joao,
 ## 05/10/2026: 60 s; com algo no `inventario`, ate o fim do dia) e quanto
 ## demora a sumir.
@@ -422,6 +433,8 @@ var _memoria_do_toque := 0.0
 var _golpeando := 0.0
 ## Ha quanto tempo ele esta parado olhando em volta onde te viu por ultimo.
 var _olhando_em_volta := 0.0
+## Quanto falta do susto do tiro (ver SEGUNDOS_ATORDOADO): parado, sem bater.
+var _atordoado := 0.0
 
 var _caminho: PackedVector2Array
 var _passo := 0
@@ -461,6 +474,16 @@ func _ready() -> void:
 	# A morte boa e a do oeste, espelhada para o leste (rua/boneco.gd,
 	# acoes_de_um_lado): as outras direcoes sairam com braco sobrando.
 	_boneco.acoes_de_um_lado = { "morrer": "oeste" }
+	# **Sem chao** (01/12/2026, Joao: "o zumbi grudou em mim, ele me atacou de
+	# cima e quando corri ele ficou grudado em cima"). O CharacterBody2D nasce
+	# no modo de plataforma: quem encosta em outro corpo **por cima** esta "no
+	# chao", e o chao que anda carrega quem esta em cima - o zumbi ao norte do
+	# jogador ganhava a velocidade dele e ia junto, a 230 px/s, para onde ele
+	# corresse. Vista de cima nao tem chao: e o modo solto. E nele o corpo so
+	# desliza na parede a partir de um angulo (15 graus de fabrica): zero, para
+	# ele continuar escorregando pela parede como sempre fez.
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0
 	collision_mask = Camadas.ANDAR
 	var forma := RectangleShape2D.new()
 	forma.size = TAMANHO
@@ -493,6 +516,7 @@ func _physics_process(delta: float) -> void:
 	_espera_do_toque = maxf(0.0, _espera_do_toque - delta)
 	_memoria_do_toque = maxf(0.0, _memoria_do_toque - delta)
 	_golpeando = maxf(0.0, _golpeando - delta)
+	_atordoado = maxf(0.0, _atordoado - delta)
 	_decidir(delta)
 
 	var direcao := _direcao_do_estado(delta)
@@ -527,6 +551,9 @@ func _gemer() -> void:
 ## do cone - ele te perdia por ter te alcancado. Quem procura olha para onde
 ## vai, e parado no lugar da volta na cara. Quem vaga olha para onde anda.
 func _virar(delta: float) -> void:
+	if _atordoado > 0.0:
+		# Atordoado, a cara fica onde estava: e a pose do susto.
+		return
 	match _estado:
 		Estado.PERSEGUINDO:
 			_olhando = global_position.direction_to(_jogador.global_position)
@@ -672,14 +699,41 @@ func levar_tiro(quanto: float, direcao_do_tiro := Vector2.ZERO) -> void:
 ## baleado: o estrondo ja chama todo mundo, ele incluido.
 func _sofrer(direcao_do_tiro: Vector2) -> void:
 	_recuo = direcao_do_tiro * FORCA_DO_RECUO
+	# O susto: para, e o golpe que estivesse dando nao sai (ver
+	# SEGUNDOS_ATORDOADO).
+	_golpeando = 0.0
+	_atordoado = SEGUNDOS_ATORDOADO
 	queue_redraw()
 	if _boneco.tocar("dano", _olhando):
+		# Do primeiro quadro, mesmo que o tiro anterior ainda estivesse nela, e
+		# parado pelo tempo que ela dura.
+		_boneco.set_frame_and_progress(0, 0.0)
+		_atordoado = _duracao_do_que_o_boneco_toca()
 		return
 	if _clarao_do_dano != null:
 		_clarao_do_dano.kill()
 	_boneco.modulate = COR_DO_DANO
 	_clarao_do_dano = create_tween()
 	_clarao_do_dano.tween_property(_boneco, "modulate", tinta, SEGUNDOS_DO_DANO)
+
+## Quanto dura, em segundos, a animacao que o boneco esta tocando (a soma dos
+## quadros pela velocidade dela na folha).
+func _duracao_do_que_o_boneco_toca() -> float:
+	var folha := _boneco.sprite_frames
+	var nome := _boneco.animation
+	if folha == null or not folha.has_animation(nome):
+		return SEGUNDOS_ATORDOADO
+	var por_segundo := folha.get_animation_speed(nome)
+	if por_segundo <= 0.0:
+		return SEGUNDOS_ATORDOADO
+	var quadros := 0.0
+	for i in folha.get_frame_count(nome):
+		quadros += folha.get_frame_duration(nome, i)
+	return quadros / por_segundo
+
+## Se ele esta atordoado por um tiro agora (as ferramentas de conferencia leem).
+func atordoado() -> bool:
+	return _atordoado > 0.0
 
 ## O tiro que mata. Ele vira corpo: sai do grupo "zumbi" (ninguem mais o chama,
 ## conta ou acerta), a colisao some (o raio da arma e a linha de visao dos
@@ -787,6 +841,9 @@ func foi_chamado(onde: Vector2) -> void:
 # ------------------------------------------------------------------ movimento
 
 func _direcao_do_estado(delta: float) -> Vector2:
+	if _atordoado > 0.0:
+		# Atordoado pelo tiro: parado (o recuo ainda o empurra um pouco).
+		return Vector2.ZERO
 	if _golpeando > 0.0:
 		# Parado batendo (ver SEGUNDOS_DO_GOLPE).
 		return Vector2.ZERO
@@ -893,7 +950,7 @@ func _seguir(delta: float, destino: Vector2) -> Vector2:
 ## Nao existe atacar de volta. O toque tira vida, empurra e interrompe o
 ## vasculho, e a resposta e sair de perto.
 func _tocar_no_jogador() -> void:
-	if _espera_do_toque > 0.0:
+	if _espera_do_toque > 0.0 or _atordoado > 0.0:
 		return
 	if global_position.distance_to(_jogador.global_position) > DISTANCIA_DO_TOQUE:
 		return
