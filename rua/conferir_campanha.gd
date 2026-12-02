@@ -731,8 +731,13 @@ func _a_melancia() -> void:
 		_erro("a melancia nao esta em movel nenhum da banca")
 		return
 	print("  a melancia esta em '%s' (%s)" % [caixa.rotulo, Mapa.lugar_em(caixa.position)])
+	if _aviso("melancia_chegada"):
+		_erro("o radio falou das melancias da banca antes de ele chegar la")
 	_jogador.global_position = caixa.global_position + Vector2(70.0, 0.0)
 	await get_tree().physics_frame
+	# Chegando, o radio diz por que nao serve nenhuma das que estao a vista
+	# (01/12/2026: "cheio de melancia na rua, por que eu peguei uma la dentro?").
+	await _esperar_aviso("melancia_chegada", "chegar a banca de melancia")
 	if _jogador.carregando_peso():
 		_erro("sem a melancia ele ja esta carregando peso")
 	caixa._esvaziar()

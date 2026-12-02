@@ -1142,10 +1142,15 @@ func _seguir_o_bar(onde: Vector2) -> void:
 
 func _montar_a_banca() -> void:
 	_lugar = _construcao(NOME_DA_BANCA)
-	_movel_do_item = _por_o_item(_lugar, Falas.MELANCIA, ["caixa"], "Caixa de melancias")
+	_movel_do_item = _por_o_item(_lugar, Falas.MELANCIA, ["caixa"], "Caixa fechada de melancias")
 
-func _seguir_a_banca(_onde: Vector2) -> void:
-	pass
+## Chegando a banca, o radio diz por que nao serve nenhuma das melancias que
+## estao a vista (01/12/2026): a inteira esta na caixa fechada, la dentro.
+func _seguir_a_banca(onde: Vector2) -> void:
+	if _lugar.is_empty() or _mochila.tem(Falas.MELANCIA) or _largados.has(Falas.MELANCIA):
+		return
+	if Construcao.contem(_lugar, onde) or onde.distance_to(Construcao.porta_de(_lugar)) < CHEGANDO * 0.5:
+		_radio_uma_vez("melancia_chegada", Falas.MELANCIA_CHEGADA)
 
 # --- a entrega ----------------------------------------------------------------
 

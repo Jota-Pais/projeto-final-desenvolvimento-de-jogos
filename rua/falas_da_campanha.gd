@@ -51,7 +51,7 @@ const OBJETIVOS := {
 	"cachaca_ir": "Buscar a cachaça no Bar do Zé",
 	"cachaca_ze": "Tirar a cachaça do Zé",
 	"cachaca_voltar": "Levar a cachaça para casa",
-	"melancia_ir": "Buscar uma melancia na banca do vendedor",
+	"melancia_ir": "Achar uma melancia inteira no barraco do vendedor",
 	"melancia_voltar": "Levar a melancia para casa, sem correr",
 	"entrega_ir": "Levar os três ingredientes ao doutor",
 	"entrega_de_novo": "Buscar outra dose da cura com o doutor",
@@ -266,8 +266,20 @@ const CACHACA_PEGOU: Array = [
 ## Pelo radio, de manha.
 const MELANCIA_MANHA: Array = [
 	["Dr. Farias", "Por último, o doce! Uma melancia. Inteira, sem rachadura nenhuma."],
-	["Antônio", "Tinha um vendedor de melancia na estrada do posto, depois do hospital. A banca dele ainda tá lá."],
+	["Antônio", "Tinha um vendedor de melancia na estrada do posto, depois do hospital. O barraco dele ainda tá lá."],
 	["Dr. Farias", "Noventa e dois por cento água, oito por cento esperança. É o ingrediente mais importante."],
+]
+
+## Pelo radio, chegando a banca (01/12/2026). Joao, jogando: "nao fez muito
+## sentido a parte de pegar a melancia, cheio de melancia na rua, por que eu
+## peguei uma la dentro na caixa?". As da banca e as que rolaram para a rua
+## estao ao sol desde o surto: racharam e apodreceram (rua/enfeite.gd as
+## desenha assim). O doutor pediu uma inteira, e as inteiras o vendedor
+## guardava na caixa fechada, dentro do barraco.
+const MELANCIA_CHEGADA: Array = [
+	["Você", "Tem melancia pra todo lado aqui. Qual eu levo?"],
+	["Dr. Farias", "Nenhuma dessas! Olha direito: estão no sol desde o surto. Racharam todas."],
+	["Antônio", "O vendedor guardava as boas lá dentro, em caixa fechada. Vasculha o barraco."],
 ]
 
 ## Pelo radio, com a melancia nos bracos: a virada da missao.
@@ -275,7 +287,7 @@ const MELANCIA_PEGOU: Array = [
 	["Você", "Peguei. É pesada."],
 	["Dr. Farias", "Com as duas mãos, rapaz! Se cair, racha, e melancia rachada não cura nem resfriado."],
 	["Antônio", "Tradução: você não corre e não atira até chegar em casa. Vai pelas beiradas, agachado perto deles."],
-	["Antônio", "Se apertar, abre a mochila no Tab e larga ela no chão. Resolve o problema e volta pra buscar."],
+	["Antônio", "Se apertar, larga ela no chão. Resolve o problema e volta pra buscar."],
 ]
 
 ## Pelo radio, a primeira vez que ele larga a melancia.
