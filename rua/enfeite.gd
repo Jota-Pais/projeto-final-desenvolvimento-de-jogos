@@ -1036,28 +1036,66 @@ func _latas() -> void:
 # da entrada, o altar da igreja, as garrafas do bar.
 
 ## Uma melancia inteira: a casca rajada, com o brilho de um lado.
-func _melancia(c: Vector2, raios := Vector2(9.0, 7.0)) -> void:
+##
+## **As da rua estao podres** (02/12/2026). O Joao, jogando: "nao fez muito
+## sentido a parte de pegar a melancia, cheio de melancia na rua, por que eu
+## peguei uma la dentro na caixa?". As da banca e as que rolaram dela ficaram
+## dias no sol: casca parda e murcha, rachada, com a polpa escura aparecendo e
+## mosca em volta. **A inteira e verde so existe no caixote** (a variante 2 de
+## `_melancias`, que e a do deposito), e e por isso que e la que se pega.
+func _melancia(c: Vector2, raios := Vector2(9.0, 7.0), podre := false) -> void:
+	if podre:
+		_melancia_podre(c, raios)
+		return
 	_elipse(c, raios, Color("2f5634"))
 	for k in 3:
 		var x := c.x - raios.x * 0.5 + raios.x * 0.5 * float(k)
 		draw_line(Vector2(x, c.y - raios.y * 0.72), Vector2(x + 1.0, c.y + raios.y * 0.72), Color("56784a"), 1.0)
 	draw_line(c + Vector2(-raios.x * 0.5, -raios.y * 0.45), c + Vector2(-raios.x * 0.1, -raios.y * 0.62), Color(0.8, 0.9, 0.75, 0.45), 1.0)
 
-## A melancia partida: a meia-lua vermelha com a casca e as sementes.
-func _melancia_aberta(c: Vector2, raio := 9.0) -> void:
+## A melancia que apodreceu: mais baixa (murchou), parda, com manchas, uma
+## rachadura de polpa escura e duas moscas. O que muda de uma para a outra sai
+## da posicao dela, para a fileira da banca nao ser um carimbo.
+func _melancia_podre(c: Vector2, raios: Vector2) -> void:
+	var qual := absi(int(c.x * 3.0 + c.y * 7.0))
+	var murcha := Vector2(raios.x, raios.y * 0.88)
+	c.y += raios.y * 0.12
+	_elipse(c, murcha, Color("4d4a2c"))
+	# As manchas escuras do podre.
+	_elipse(c + Vector2(murcha.x * (0.35 if qual % 2 == 0 else -0.3), murcha.y * 0.15), murcha * 0.42, Color("332d1b"), false)
+	_elipse(c + Vector2(-murcha.x * 0.25, -murcha.y * 0.3), murcha * 0.25, Color("5f5a38"), false)
+	# A rachadura, em ziguezague, com a polpa passada dentro.
+	var de := c + Vector2(-murcha.x * 0.45, -murcha.y * 0.55)
+	var pontos := PackedVector2Array([de])
+	for k in 4:
+		de += Vector2(murcha.x * 0.22, murcha.y * (0.42 if (k + qual) % 2 == 0 else 0.12))
+		pontos.append(de)
+	draw_polyline(pontos, Color("5a231c"), 2.0)
+	draw_polyline(pontos, Color("1e1512"), 1.0)
+	# As moscas.
+	draw_rect(Rect2(c + Vector2(murcha.x * 0.7, -murcha.y - 3.0 - float(qual % 3)), Vector2(1, 1)), Color("15110d"))
+	draw_rect(Rect2(c + Vector2(-murcha.x * 0.2, -murcha.y - 5.0 + float(qual % 2)), Vector2(1, 1)), Color("15110d"))
+
+## A melancia partida: a meia-lua vermelha com a casca e as sementes. Podre, a
+## polpa escureceu e a casca amarelou.
+func _melancia_aberta(c: Vector2, raio := 9.0, podre := false) -> void:
 	var casca := PackedVector2Array()
 	var polpa := PackedVector2Array()
 	for k in 9:
 		var a := PI * float(k) / 8.0
 		casca.append(c + Vector2(cos(a) * raio, sin(a) * raio * 0.8))
 		polpa.append(c + Vector2(cos(a) * (raio - 2.0), sin(a) * (raio - 2.0) * 0.8))
-	draw_colored_polygon(casca, Color("c9c79a"))
-	draw_colored_polygon(polpa, Color("a04038"))
+	draw_colored_polygon(casca, Color("a8a070") if podre else Color("c9c79a"))
+	draw_colored_polygon(polpa, Color("5e2a22") if podre else Color("a04038"))
+	if podre:
+		_elipse(c + Vector2(-raio * 0.2, raio * 0.3), Vector2(raio * 0.35, raio * 0.2), Color("33201a"), false)
 	for k in 4:
 		draw_rect(Rect2(c + Vector2(-5.0 + float(k) * 3.2, 1.5 + float(k % 2) * 1.5), Vector2(1, 1)), Color("1e1512"))
 	casca.append(casca[0])
 	draw_polyline(casca, CONTORNO, 1.0)
-	draw_line(c + Vector2(-raio, 0.0), c + Vector2(raio, 0.0), Color("2f5634"), 1.0)
+	draw_line(c + Vector2(-raio, 0.0), c + Vector2(raio, 0.0), Color("4d4a2c") if podre else Color("2f5634"), 1.0)
+	if podre:
+		draw_rect(Rect2(c + Vector2(raio * 0.4, -3.0), Vector2(1, 1)), Color("15110d"))
 
 ## A banca do vendedor de melancia: o tabuleiro de tabua com as melancias
 ## empilhadas, os paus e a lona listrada por cima. E o marco do lugar mais
@@ -1081,13 +1119,14 @@ func _banca_melancia() -> void:
 	draw_string(fonte, Vector2.ZERO, "R$ 5 CADA", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9, 0.88, 0.8, 0.8))
 	draw_set_transform(Vector2(0.0, PE))
 	# As melancias: a fileira de tras, a da frente, e uma partida para mostrar.
+	# Podres: a banca ficou dias no sol (ver _melancia).
 	for k in 5:
-		_melancia(Vector2(-44.0 + float(k) * 21.0, -44.0), Vector2(10.0, 8.0))
+		_melancia(Vector2(-44.0 + float(k) * 21.0, -44.0), Vector2(10.0, 8.0), true)
 	for k in 4:
-		_melancia(Vector2(-34.0 + float(k) * 21.0, -31.0), Vector2(10.0, 8.0))
-	_melancia(Vector2(-23.0, -53.0), Vector2(9.0, 7.0))
-	_melancia(Vector2(19.0, -53.0), Vector2(9.0, 7.0))
-	_melancia_aberta(Vector2(46.0, -30.0), 9.0)
+		_melancia(Vector2(-34.0 + float(k) * 21.0, -31.0), Vector2(10.0, 8.0), true)
+	_melancia(Vector2(-23.0, -53.0), Vector2(9.0, 7.0), true)
+	_melancia(Vector2(19.0, -53.0), Vector2(9.0, 7.0), true)
+	_melancia_aberta(Vector2(46.0, -30.0), 9.0, true)
 	# Os paus da frente e a lona: verde e branca, desbotada, com um rasgo.
 	for x in [-59.0, 56.0]:
 		draw_rect(Rect2(x, -98.0, 3.0, 64.0 - altura), MADEIRA.darkened(0.1))
@@ -1108,7 +1147,8 @@ func _banca_melancia() -> void:
 	draw_rect(lona, CONTORNO, false, 1.0)
 
 ## As melancias soltas no chao, ao lado da banca: as que rolaram, uma partida
-## e, em algumas, o caixote de feira.
+## e, em algumas, o caixote de feira. As soltas estao podres; as do caixote
+## (variante 2, a do deposito) sao as unicas inteiras (ver _melancia).
 func _melancias() -> void:
 	_sombra_redonda(20.0)
 	if variante % 3 == 2:
@@ -1120,13 +1160,13 @@ func _melancias() -> void:
 		_melancia(Vector2(-6.0, -18.0))
 		_melancia(Vector2(8.0, -17.0))
 		return
-	_melancia(Vector2(-12.0, -6.0))
-	_melancia(Vector2(6.0, -9.0))
+	_melancia(Vector2(-12.0, -6.0), Vector2(9.0, 7.0), true)
+	_melancia(Vector2(6.0, -9.0), Vector2(9.0, 7.0), true)
 	if variante % 2 == 0:
-		_melancia(Vector2(-2.0, -17.0))
-		_melancia_aberta(Vector2(22.0, -5.0), 8.0)
+		_melancia(Vector2(-2.0, -17.0), Vector2(9.0, 7.0), true)
+		_melancia_aberta(Vector2(22.0, -5.0), 8.0, true)
 	else:
-		_melancia_aberta(Vector2(-26.0, -3.0), 8.0)
+		_melancia_aberta(Vector2(-26.0, -3.0), 8.0, true)
 		# A polpa esmagada no chao.
 		_elipse(Vector2(20.0, -1.0), Vector2(8.0, 3.0), Color(0.55, 0.2, 0.18, 0.55), false)
 
