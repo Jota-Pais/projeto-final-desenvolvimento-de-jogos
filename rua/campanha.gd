@@ -78,6 +78,9 @@ const ARMA_DO_ZE := "Doze 2 canos"
 const CARTUCHOS_DA_DOZE := 8
 ## O pente que o Antonio da pelo antiacido.
 const BALAS_DO_PENTE := 15
+## O socorro do portao (ver `_olhar_as_balas`): quantas balas, pelo calibre da
+## arma na mao; o que nao esta aqui leva um pente como o do antiacido.
+const BALAS_DE_SOCORRO := { "12": 6, "7,62": 10, "5,56": 10 }
 
 ## O zumbi de posto da avenida, logo depois do bloqueio caido, em px do PNG
 ## (como os do tutorial): olhando para quem sai do bairro, com o carro
@@ -261,6 +264,7 @@ func _process(delta: float) -> void:
 	if _na_manha and not _caixa.ocupada():
 		_na_manha = false
 	var onde := _jogador.global_position
+	_anotar_o_lugar(onde)
 	_olhar_a_hora()
 	match _missao:
 		"farmacia": _seguir_a_farmacia(onde)
@@ -269,6 +273,7 @@ func _process(delta: float) -> void:
 		"cachaca": _seguir_o_bar(onde)
 		"melancia": _seguir_a_banca(onde)
 		"entrega": _seguir_a_entrega(onde)
+	_olhar_as_balas(onde)
 	_atualizar_o_objetivo()
 
 # --- a manha e o que vale para qualquer dia ----------------------------------
@@ -309,6 +314,15 @@ func _manha() -> void:
 func _conhece_o_doutor() -> bool:
 	return Travessia.MISSOES.find(_missao) > Travessia.MISSOES.find("hospital")
 
+## Anota que ele entrou hoje no lugar da missao (Travessia.lugares_de_hoje,
+## 01/12/2026): a casa so fala de "hoje" num lugar se ele pisou la hoje.
+func _anotar_o_lugar(onde: Vector2) -> void:
+	if _lugar.is_empty() or not Construcao.contem(_lugar, onde):
+		return
+	var nome: String = _lugar.get("nome", "")
+	if nome != "" and not nome in Travessia.lugares_de_hoje:
+		Travessia.lugares_de_hoje.append(nome)
+
 ## A tarde vai longe e a missao do dia nao fechou: o radio manda olhar a hora,
 ## uma vez por dia. Quem ja esta levando o item para casa nao precisa ouvir.
 func _olhar_a_hora() -> void:
@@ -325,6 +339,94 @@ func _levando_para_casa() -> bool:
 		return _mochila.tem(Travessia.CURA)
 	var ingrediente := Travessia.ingrediente_de_hoje()
 	return ingrediente != "" and _mochila.tem(ingrediente)
+
+## **Sem bala, o jogo guia** (01/12/2026). Joao, jogando: "e como eu mato o seu
+## ze sem balas na arma? o jogo deveria prever isso e se eu tiver sem bala ele
+## me guia ate mais balas ou uma arma nova". Tres pecas:
+##
+##  - o radio avisa, uma vez por dia, na hora em que a ultima bala sai (ou
+##    depois da fala da manha, se ele ja acorda sem nenhuma), e diz aonde ir;
+##  - **o Antonio da um pente de socorro no portao**, uma vez por dia, so a
+##    quem chega la sem bala nenhuma. E a saida que sempre existe, perto de
+##    casa: e o que impede a partida de travar diante do Ze;
+##  - enquanto a missao pede tiro (`_pede_tiro`) e nao ha bala, o objetivo
+##    deixa de ser a missao e passa a ser a municao, com a seta.
+##
+## Onde ha bala no mundo quem sabe e a frente das armas
+## (`Travessia.sem_como_atirar` e `Travessia.onde_ha_balas`, combinados para a
+## rodada 3); enquanto elas nao existem, vale a conta daqui e o destino e o
+## portao.
+func _olhar_as_balas(onde: Vector2) -> void:
+	if not _sem_como_atirar():
+		return
+	if _na_manha:
+		return
+	var destino := _onde_buscar_balas()
+	if not _hoje.has("socorro"):
+		if not _hoje.has("sem_bala"):
+			_hoje["sem_bala"] = true
+			_radio_urgente(Falas.SEM_BALA_PORTAO if destino[1] else Falas.SEM_BALA_MAPA)
+		if onde.distance_to(_p(Tutorial.CONVERSA_NO_PORTAO)) < PERTO:
+			_dar_o_socorro()
+	elif not _hoje.has("sem_bala_de_novo"):
+		_hoje["sem_bala_de_novo"] = true
+		_radio_urgente(Falas.SEM_BALA_E_SEM_PENTE if destino.is_empty() else Falas.SEM_BALA_DE_NOVO)
+
+## Se ele nao tem bala para nenhuma das armas que carrega. Desarmado (o comeco
+## do tutorial) nao conta: nao ha o que municiar.
+func _sem_como_atirar() -> bool:
+	if not Travessia.armado:
+		return false
+	if Travessia.has_method("sem_como_atirar"):
+		return bool(Travessia.call("sem_como_atirar"))
+	for arma in Travessia.armas:
+		if int(Travessia.balas.get(Travessia.Arma.ARMAS[arma]["municao"], 0)) > 0:
+			return false
+	return true
+
+## Onde buscar bala agora: [onde (mundo), se e o portao do Antonio], ou [] se
+## hoje nao ha aonde ir. O portao so vale enquanto o pente de hoje nao saiu;
+## o lugar que a frente das armas conhece ganha dele se estiver mais perto.
+func _onde_buscar_balas() -> Array:
+	var melhor := []
+	if not _hoje.has("socorro"):
+		melhor = [_p(Tutorial.CONVERSA_NO_PORTAO), true]
+	if Travessia.has_method("onde_ha_balas") and _jogador != null:
+		var de: Vector2 = _jogador.global_position
+		var onde: Variant = Travessia.call("onde_ha_balas", de)
+		if onde is Vector2 and (onde as Vector2).is_finite():
+			if melhor.is_empty() or de.distance_to(onde) < de.distance_to(melhor[0]):
+				melhor = [onde, false]
+	return melhor
+
+## Se o passo de agora da missao so se fecha atirando: o Ze de pe, com a
+## cachaca ainda com ele.
+func _pede_tiro() -> bool:
+	if _missao == "cachaca":
+		return is_instance_valid(_ze) and not _ze.get("morto") \
+			and not _mochila.tem(Falas.CACHACA) and not _largados.has(Falas.CACHACA)
+	return false
+
+## No portao do Antonio sem bala nenhuma: o pente de socorro, uma vez por dia,
+## do calibre da arma que esta na mao.
+func _dar_o_socorro() -> void:
+	if _no_roteiro or _hoje.has("socorro"):
+		return
+	_hoje["socorro"] = true
+	_no_roteiro = true
+	_jogador.no_roteiro = true
+	_jogador.direcao_do_roteiro = Vector2.ZERO
+	_jogador.olhar_para(Vector2.DOWN)
+	_antonio.olhar_para(_jogador.global_position)
+	await _conversa(Falas.SOCORRO_DO_ANTONIO)
+	if _saiu(): return
+	var calibre := Travessia.calibre_da_arma()
+	var quantas: int = BALAS_DE_SOCORRO.get(calibre, BALAS_DO_PENTE)
+	Travessia.guardar_balas(calibre, quantas)
+	Som.tocar("armas/engatilhando_pistola", 1.0, 1)
+	_avisar(Falas.AVISOS["socorro"] % [quantas, Construcao.MUNICOES.get(calibre, "balas")])
+	_jogador.no_roteiro = false
+	_no_roteiro = false
 
 ## O primeiro tiro da campanha: o radio diz o que ele custa.
 func _ao_atirar(_direcao: Vector2) -> void:
@@ -459,6 +561,12 @@ func _atualizar_o_objetivo() -> void:
 	if Travessia.missao_feita:
 		_mostrar_objetivo("voltar", _casa())
 		return
+	# Sem bala num passo que so se fecha atirando: primeiro a municao (01/12/2026).
+	if _pede_tiro() and _sem_como_atirar():
+		var destino := _onde_buscar_balas()
+		if not destino.is_empty():
+			_mostrar_objetivo("sem_balas_portao" if destino[1] else "sem_balas", destino[0])
+			return
 	match _missao:
 		"farmacia":
 			if _mochila.tem(Falas.ANTIACIDO):
@@ -1034,10 +1142,15 @@ func _seguir_o_bar(onde: Vector2) -> void:
 
 func _montar_a_banca() -> void:
 	_lugar = _construcao(NOME_DA_BANCA)
-	_movel_do_item = _por_o_item(_lugar, Falas.MELANCIA, ["caixa"], "Caixa de melancias")
+	_movel_do_item = _por_o_item(_lugar, Falas.MELANCIA, ["caixa"], "Caixa fechada de melancias")
 
-func _seguir_a_banca(_onde: Vector2) -> void:
-	pass
+## Chegando a banca, o radio diz por que nao serve nenhuma das melancias que
+## estao a vista (01/12/2026): a inteira esta na caixa fechada, la dentro.
+func _seguir_a_banca(onde: Vector2) -> void:
+	if _lugar.is_empty() or _mochila.tem(Falas.MELANCIA) or _largados.has(Falas.MELANCIA):
+		return
+	if Construcao.contem(_lugar, onde) or onde.distance_to(Construcao.porta_de(_lugar)) < CHEGANDO * 0.5:
+		_radio_uma_vez("melancia_chegada", Falas.MELANCIA_CHEGADA)
 
 # --- a entrega ----------------------------------------------------------------
 

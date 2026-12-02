@@ -100,6 +100,13 @@ const RADIO_COM_A_CURA := [
 
 ## O boletim da noite, um por dia (o do dia 1 e o primeiro). A emissora roda
 ## sozinha: o que sobrou foi a programacao gravada. O ultimo fica.
+##
+## **Nenhum boletim fala de "hoje"** (01/12/2026): a lista anda pelo numero do
+## dia, e o dia em que cada missao cai muda com cada dia perdido. O da missa
+## dizia "voce reconhece alguns dos que estavam la hoje" na noite do dia 7,
+## fosse ele aonde fosse - o Joao ouviu isso tendo ido ao bar. A frase que
+## depende do dia dele esta em `TV_DA_MISSA`, que so sai se ele entrou na
+## igreja hoje (Travessia.lugares_de_hoje).
 const TV := [
 	"\"As autoridades pedem calma e recomendam que a população permaneça em casa.\"\n\nO apresentador sorri para a câmera um segundo a mais do que devia.",
 	"\"As autoridades continuam pedindo calma.\"\n\nÉ o boletim de ontem. Mudaram só a data no canto da tela.",
@@ -107,11 +114,17 @@ const TV := [
 	"O comercial de colchão, de novo. \"Durma como se não houvesse amanhã.\"",
 	"\"As autoridades...\"\n\nA imagem trava no rosto do apresentador. Fica assim até você desligar.",
 	"Barras coloridas e um apito comprido.\n\nEmbaixo, em letra branca: VOLTAMOS JÁ.",
-	"Uma missa gravada. A igreja da praça, cheia.\n\nVocê reconhece alguns dos que estavam lá hoje. Estão mais magros agora.",
+	"Uma missa gravada. A igreja da praça, cheia, num domingo de antes de tudo.\n\nNinguém ali olha para trás.",
 	"O comercial de colchão. Você já sabe de cor.",
 	"A emissora está fora do ar. Na tela preta dá para ver a sala refletida, e você nela.",
 	"Fora do ar.",
 ]
+
+## O boletim da noite em que ele entrou na igreja (no lugar do do dia): e o
+## unico que fala de hoje, e por isso so sai nesse dia. `LUGAR_DA_MISSA` e o
+## nome que o mapa da a igreja (rua/campanha.gd, NOME_DA_IGREJA).
+const LUGAR_DA_MISSA := "Igreja"
+const TV_DA_MISSA := "Uma missa gravada. A igreja da praça, cheia.\n\nVocê reconhece alguns dos que estavam lá hoje. Estão mais magros agora."
 
 # --- os objetos ---------------------------------------------------------------
 

@@ -106,6 +106,7 @@ func _zerar_o_travessia() -> void:
 	Travessia.tem_a_cura = false
 	Travessia.chegou_hoje.clear()
 	Travessia.ficou_na_rua.clear()
+	Travessia.lugares_de_hoje.clear()
 	Travessia.tutorial = ""
 	Travessia.tutorial_avisos.clear()
 	Travessia.armado = true
@@ -228,6 +229,54 @@ func _conferir() -> void:
 	_a_ordem()
 	print("\n8. a ameaca no caminho de cada missao")
 	_a_tabela_de_ameaca()
+	print("\n9. quem fala de hoje")
+	_o_hoje()
+
+# --- 9. quem fala de hoje -----------------------------------------------------
+
+## Todo texto dentro de um valor de constante (as falas sao listas de
+## [quem, linha], as vezes uma lista delas).
+func _os_textos_de(valor: Variant, saida: Array) -> void:
+	if valor is String:
+		saida.append(valor)
+	elif valor is Array:
+		for v in valor:
+			_os_textos_de(v, saida)
+	elif valor is Dictionary:
+		for v in (valor as Dictionary).values():
+			_os_textos_de(v, saida)
+
+## **Nenhuma fala da rua diz "hoje" fora da manha da missao dela** (01/12/2026,
+## Joao: "a fala do radio sobre a igreja tocou num dia que fui no bar e nao na
+## igreja, mas falou de 'hoje' como se fosse no mesmo dia"). A manha de uma
+## missao so toca no primeiro dia dela, entao o "hoje" dela e sempre verdade;
+## o "de novo" e o "por hoje chega" valem para qualquer dia. Fala de hoje em
+## qualquer outro lugar depende de em que dia ela cai, e o dia muda com cada
+## dia perdido.
+func _o_hoje() -> void:
+	var podem := []
+	for manha in Campanha.MANHAS.values():
+		_os_textos_de(manha, podem)
+	_os_textos_de(Falas.DE_NOVO, podem)
+	_os_textos_de(Falas.VOLTAR, podem)
+	# O pente de socorro e um por dia, seja o dia que for: o "hoje" dele e
+	# sempre o de agora.
+	for socorro in [Falas.SEM_BALA_PORTAO, Falas.SEM_BALA_DE_NOVO, Falas.SEM_BALA_E_SEM_PENTE, Falas.SOCORRO_DO_ANTONIO]:
+		_os_textos_de(socorro, podem)
+	var todas := []
+	var constantes: Dictionary = (Falas as Script).get_script_constant_map()
+	for nome in constantes:
+		_os_textos_de(constantes[nome], todas)
+	var de_hoje := 0
+	for linha in todas:
+		if not "hoje" in (linha as String).to_lower():
+			continue
+		de_hoje += 1
+		if not linha in podem:
+			_erro("uma fala da rua diz 'hoje' fora da manha da missao dela: %s" % linha)
+	if de_hoje == 0:
+		_erro("nenhuma fala da rua diz 'hoje': a conferencia nao esta lendo as falas")
+	print("  %d linhas da rua falam de hoje, todas na manha da missao delas ou validas em qualquer dia" % de_hoje)
 
 # --- 0. o orcamento -----------------------------------------------------------
 
@@ -486,7 +535,14 @@ func _a_agua_benta() -> void:
 	_caixa.calar_o_radio()
 	_jogador.global_position = Construcao.porta_de(igreja) + Construcao.normal_de(igreja) * 120.0
 	await _esperar_aviso("agua_benta_porta", "chegar a porta da igreja")
+	# Da porta para fora ele ainda nao entrou: a casa nao pode falar da igreja
+	# como se ele tivesse estado la hoje (01/12/2026, o boletim da missa).
+	if Campanha.NOME_DA_IGREJA in Travessia.lugares_de_hoje:
+		_erro("ele esta na calcada e a igreja ja consta como visitada hoje")
 	await _o_corredor_da_igreja(igreja, fileiras, pia)
+	_jogador.global_position = pia.global_position + Construcao.normal_de(igreja) * 60.0
+	if not await _esperar(func() -> bool: return Campanha.NOME_DA_IGREJA in Travessia.lugares_de_hoje, 3.0):
+		_erro("ele entrou na igreja e ela nao consta em Travessia.lugares_de_hoje (%s)" % [Travessia.lugares_de_hoje])
 	# A pia.
 	pia._esvaziar()
 	if not _mochila.tem(Falas.AGUA_BENTA):
@@ -588,6 +644,7 @@ func _a_cachaca() -> void:
 	if garrafas < mini(Campanha.GARRAFAS_DO_BAR, moveis.size()):
 		_erro("so %d movel(is) do bar com garrafa" % garrafas)
 	print("  o %s de posto no bar, com a cachaca; %d moveis com garrafa" % [ze.nome_proprio, garrafas])
+	await _sem_bala_diante_do_ze()
 	# Vasculhar o bar nao da a cachaca, e e a virada: o radio manda atras do Ze.
 	_caixa.calar_o_radio()
 	moveis[0]._esvaziar()
@@ -612,6 +669,53 @@ func _a_cachaca() -> void:
 	else:
 		print("  morto e vasculhado, o Ze entregou; a cachaca entrou em casa e fechou a missao")
 
+## **Sem bala, o jogo guia** (01/12/2026, Joao: "e como eu mato o seu ze sem
+## balas na arma? o jogo deveria prever isso"). No dia do Ze, zerada a municao:
+## o radio avisa, o objetivo passa a ser a municao (com a seta num lugar de
+## verdade), o portao do Antonio da um pente - uma vez por dia - e o objetivo
+## volta para a missao. No fim devolve as balas que a manha tinha dado.
+func _sem_bala_diante_do_ze() -> void:
+	var antes: Dictionary = Travessia.balas.duplicate()
+	var onde_estava: Vector2 = _jogador.global_position
+	_caixa.calar_o_radio()
+	await _esperar(func() -> bool: return not _campanha._na_manha, 3.0)
+	if _campanha._hoje.has("sem_bala"):
+		_erro("com bala no cinto o radio ja avisou que ela acabou")
+	for calibre in Travessia.balas:
+		Travessia.balas[calibre] = 0
+	if not await _esperar(func() -> bool: return _campanha._hoje.has("sem_bala"), 3.0):
+		_erro("sem bala nenhuma no dia do Ze, o radio nao avisou")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var objetivo: String = _campanha._objetivo.text
+	if not objetivo in [Falas.OBJETIVOS["sem_balas_portao"], Falas.OBJETIVOS["sem_balas"]]:
+		_erro("sem bala diante do Ze o objetivo devia mandar buscar municao e e '%s'" % objetivo)
+	var alvo: Vector2 = _campanha.alvo_do_objetivo()
+	if not alvo.is_finite():
+		_erro("sem bala, a seta do objetivo nao aponta para lugar nenhum")
+	# O portao do Antonio: o pente de socorro, e o objetivo volta para a missao.
+	_caixa.calar_o_radio()
+	_jogador.global_position = Mapa.ponto_do_png(Tutorial.CONVERSA_NO_PORTAO) + Vector2(0.0, -20.0)
+	if not await _conversar_ate(func() -> bool: return Travessia.municao > 0, 20.0):
+		_erro("no portao do Antonio sem bala, ele nao deu o pente de socorro")
+	await _esperar(func() -> bool: return not _jogador.no_roteiro and not get_tree().paused, 5.0)
+	var dadas: int = Travessia.municao
+	await _objetivo_e("cachaca_ir", "com o pente de socorro")
+	# Uma vez por dia: zerando de novo, o portao nao da outro.
+	for calibre in Travessia.balas:
+		Travessia.balas[calibre] = 0
+	if not await _esperar(func() -> bool: return _campanha._hoje.has("sem_bala_de_novo"), 3.0):
+		_erro("zerando de novo no mesmo dia, o radio nao disse que hoje nao tem mais pente")
+	await get_tree().create_timer(0.6).timeout
+	if Travessia.municao > 0 and not Travessia.has_method("onde_ha_balas"):
+		_erro("o portao do Antonio deu um segundo pente no mesmo dia")
+	_caixa.calar_o_radio()
+	Travessia.balas = antes
+	_jogador.global_position = onde_estava
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("  sem bala diante do Ze: o radio avisa, o objetivo manda a '%s', o portao da %d balas uma vez no dia" % [objetivo, dadas])
+
 # --- 5. a melancia ------------------------------------------------------------
 
 func _a_melancia() -> void:
@@ -627,8 +731,13 @@ func _a_melancia() -> void:
 		_erro("a melancia nao esta em movel nenhum da banca")
 		return
 	print("  a melancia esta em '%s' (%s)" % [caixa.rotulo, Mapa.lugar_em(caixa.position)])
+	if _aviso("melancia_chegada"):
+		_erro("o radio falou das melancias da banca antes de ele chegar la")
 	_jogador.global_position = caixa.global_position + Vector2(70.0, 0.0)
 	await get_tree().physics_frame
+	# Chegando, o radio diz por que nao serve nenhuma das que estao a vista
+	# (01/12/2026: "cheio de melancia na rua, por que eu peguei uma la dentro?").
+	await _esperar_aviso("melancia_chegada", "chegar a banca de melancia")
 	if _jogador.carregando_peso():
 		_erro("sem a melancia ele ja esta carregando peso")
 	caixa._esvaziar()

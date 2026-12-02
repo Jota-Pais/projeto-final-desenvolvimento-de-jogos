@@ -598,6 +598,10 @@ func _televisao() -> void:
 	_falar(a_tv_diz())
 
 func a_tv_diz() -> String:
+	# O boletim da missa fala de quem estava na igreja "hoje": so sai na noite
+	# do dia em que ele entrou la (01/12/2026).
+	if Falas.LUGAR_DA_MISSA in Travessia.lugares_de_hoje:
+		return Falas.TV_DA_MISSA
 	return Falas.TV[clampi(Travessia.dia - 1, 0, Falas.TV.size() - 1)]
 
 ## Se ele ja conhece o doutor: a missao do hospital fechou (hoje ou antes).

@@ -24,6 +24,8 @@ signal saiu_para_a_rua
 const CENA_DO_TITULO := "res://titulo.tscn"
 const CENA_DA_RUA := "res://rua/rua.tscn"
 const CENA_DA_CASA := "res://casa/casa.tscn"
+## A tela de queda (queda.gd): entre a rua e a casa, quando o dia acaba a forca.
+const CENA_DA_QUEDA := "res://queda.tscn"
 const CENA_DO_FIM := "res://fim_de_jogo.tscn"
 const CENA_INICIAL := "res://cena_inicial/cena_inicial.tscn"
 
@@ -126,6 +128,14 @@ var tem_a_cura := false
 ## seguinte a missao repete e o item esta de novo no lugar dele.
 var chegou_hoje: Array[String] = []
 var ficou_na_rua: Array[String] = []
+
+## Os lugares de missao em que ele entrou hoje, pelo nome do mapa (01/12/2026).
+## A casa le para nao falar de "hoje" num lugar em que ele nao pisou: o boletim
+## da missa na TV dizia "os que estavam la hoje" pelo numero do dia, e saiu para
+## o Joao numa noite em que ele tinha ido ao bar ("a fala [...] sobre a igreja
+## tocou num dia que fui no bar e nao na igreja, mas falou de 'hoje' como se
+## fosse no mesmo dia"). Quem anota e rua/campanha.gd; nasce limpo toda manha.
+var lugares_de_hoje: Array[String] = []
 
 func em_campanha() -> bool:
 	return campanha != ""
@@ -381,7 +391,13 @@ var fim_do_dia := FimDoDia.PELA_PORTA
 func entrar_em_casa(motivo := FimDoDia.PELA_PORTA) -> void:
 	fim_do_dia = motivo
 	chegou_em_casa.emit()
-	get_tree().change_scene_to_file(CENA_DA_CASA)
+	get_tree().change_scene_to_file(cena_do_fim_do_dia(motivo))
+
+## A cena que abre quando o dia acaba: a casa, para quem entrou pela porta; a
+## tela de queda (01/12/2026, queda.gd), para quem caiu ou amanheceu na rua -
+## ela conta o que aconteceu e o que se perdeu, e dai segue para a casa.
+func cena_do_fim_do_dia(motivo: FimDoDia) -> String:
+	return CENA_DA_CASA if motivo == FimDoDia.PELA_PORTA else CENA_DA_QUEDA
 
 ## Quantos dias sobram depois de hoje.
 func dias_restantes() -> int:
@@ -404,6 +420,7 @@ func sair_para_a_rua() -> void:
 	# O que chegou e o que ficou ja foram mostrados; o dia novo nasce limpo.
 	chegou_hoje.clear()
 	ficou_na_rua.clear()
+	lugares_de_hoje.clear()
 	_acertar_o_cerco()
 	saiu_para_a_rua.emit()
 	get_tree().change_scene_to_file(CENA_DA_RUA)
@@ -441,6 +458,7 @@ func _zerar() -> void:
 	tem_a_cura = false
 	chegou_hoje.clear()
 	ficou_na_rua.clear()
+	lugares_de_hoje.clear()
 	arma = ARMA_DE_COMECO
 	armas = [ARMA_DE_COMECO]
 	armado = true
