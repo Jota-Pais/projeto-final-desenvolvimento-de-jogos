@@ -613,6 +613,7 @@ func _conferir_a_postura() -> void:
 		_erro("agachado a mao erguida so desce %.1f px: a pistola fica na cara dele" % (agachado - de_pe))
 	else:
 		print("  ao norte a mao fica a %.0f px do meio; agachado desce %.0f px" % [absf(ao_norte.x), agachado - de_pe])
+	_as_duas_maos_e_nenhum_braco_a_mais(bracos)
 
 	_arma.trocar("Doze 2 canos")
 	Travessia.balas["12"] = 9
@@ -650,6 +651,54 @@ func _conferir_a_postura() -> void:
 	_arma.erguer = false
 	_arma.trocar(Travessia.ARMA_DE_COMECO)
 	Travessia.balas = Travessia.balas_de_comeco()
+
+## As duas maos na arma curta e nenhum braco a mais (02/12/2026, frente MIRA.
+## O Joao: "mirar tambem ta deixando ele com 3 bracos, e ele ta segurando a
+## arma com uma mao so"). Com a curta erguida as duas maos estao na arma; de
+## lado e na diagonal a mao do desenho, que ficava pendurada no quadril, e
+## coberta pelo shader do boneco; de frente e de costas os dois bracos do
+## desenho somem pela mascara; e com a arma baixa nada disso acontece - ela
+## fica na mao que o desenho ja tem.
+func _as_duas_maos_e_nenhum_braco_a_mais(bracos: Node) -> void:
+	var boneco := _jogador.get_node("Boneco")
+	for arquivo in ["res://rua/arte/jogador/bracos.png", "res://rua/arte/jogador/remendos.png"]:
+		if not ResourceLoader.exists(arquivo):
+			_erro("falta %s (design/apagar_bracos.js grava)" % arquivo)
+			return
+	var falhou := false
+	for caso in [[Vector2.RIGHT, "de lado"], [Vector2(1.0, 1.0), "na diagonal de frente"], [Vector2(-1.0, -1.0), "na diagonal de costas"]]:
+		boneco.mostrar("parado", (caso[0] as Vector2).normalized())
+		_mirar_parado(bracos, caso[0])
+		bracos._apagar()
+		bracos._cobrir()
+		if bracos.maos_na_arma() != 2:
+			_erro("%s, a curta erguida esta em %d mao(s), e nao nas duas" % [caso[1], bracos.maos_na_arma()])
+			falhou = true
+		if bracos.maos_cobertas() < 1:
+			_erro("%s, com a arma erguida a mao do desenho continua pendurada (nenhuma coberta)" % caso[1])
+			falhou = true
+	for caso in [[Vector2.DOWN, "de frente"], [Vector2.UP, "de costas"]]:
+		boneco.mostrar("parado", caso[0])
+		_mirar_parado(bracos, caso[0])
+		bracos._apagar()
+		bracos._cobrir()
+		if bracos.bracos_apagados() != Vector2.ONE:
+			_erro("%s, com a curta erguida nas duas maos os bracos do desenho nao somem os dois (%s)" % [caso[1], bracos.bracos_apagados()])
+			falhou = true
+	# A arma baixa: uma mao, a do desenho, e o desenho inteiro.
+	boneco.mostrar("parado", Vector2.RIGHT)
+	_mirar_parado(bracos, Vector2.RIGHT)
+	_arma.erguer = false
+	_arma._erguida = 0.0
+	bracos.posar()
+	bracos._apagar()
+	bracos._cobrir()
+	if bracos.maos_na_arma() != 1 or bracos.maos_cobertas() != 0 or bracos.bracos_apagados() != Vector2.ZERO:
+		_erro("com a curta baixa era para ser uma mao, sem cobrir nem apagar nada (%d mao(s), %d coberta(s), %s)" % [
+			bracos.maos_na_arma(), bracos.maos_cobertas(), bracos.bracos_apagados()])
+		falhou = true
+	if not falhou:
+		print("  a curta erguida fica nas duas maos; a mao do desenho e coberta de lado e os bracos somem de frente e de costas")
 
 ## `Q` (30/11/2026): com uma arma so nao troca; com duas, vai e volta; com as
 ## oito, da a volta inteira na ordem em que foram ganhas. E `ganhar_arma` poe

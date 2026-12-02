@@ -28,9 +28,10 @@ extends Node2D
 ##  - o braco e desenhado em dois ossos, do ombro ao cotovelo e dele a mao, com
 ##    o cotovelo para baixo, **ate onde o sprite da arma esta de verdade** -
 ##    entao ele acompanha o coice e o gesto da troca sem conta a parte;
-##  - a mao desenhada do boneco que ficou sem funcao some debaixo de um remendo
-##    da cor da manga, senao sao tres ou quatro maos na tela (o defeito que o
-##    Joao achou no morto do zumbi: "ficando com 3 bracos").
+##  - a mao desenhada do boneco que ficou sem funcao some, senao sao tres ou
+##    quatro maos na tela (o defeito que o Joao achou no morto do zumbi:
+##    "ficando com 3 bracos"). Como some esta em "Mirando, as duas maos na
+##    arma", abaixo.
 ##
 ## As mangas vao por baixo da arma e os punhos por cima (os nos `Mangas` e
 ## `Punhos`, filhos dela); olhando para longe da camera a arma inteira passa
@@ -65,6 +66,26 @@ extends Node2D
 ##    capuz na diagonal. O desenho nao e tocado: o braco de ca fica caido, como
 ##    o de qualquer um que joga com o outro.
 ##
+## ## Mirando, as duas maos na arma (02/12/2026)
+##
+## O Joao, jogando: "mirar tambem ta deixando ele com 3 bracos, e ele ta
+## segurando a arma com uma mao so". Duas mudancas:
+##
+##  - **a arma curta erguida e empunhada com as duas maos**: o segundo braco
+##    sai do outro ombro e a mao de apoio fecha por baixo da mao da arma. Entao,
+##    de frente e de costas, a curta erguida apaga os dois bracos do desenho,
+##    como a longa;
+##  - **de lado e na diagonal a mao do desenho e coberta de verdade.** Ali o
+##    braco caido fica por cima do tronco, da cor do casaco, e o que o denuncia
+##    como braco e a mao pendurada; o remendo antigo era um quadrado da cor da
+##    manga em cima dela, que se via. Agora o design/apagar_bracos.js decide,
+##    para cada mao de cada quadro, o que fica no lugar - a barra do casaco na
+##    linha do punho, a perna embaixo, nada onde a mao passa da silhueta - e
+##    grava isso no canal azul da mascara e em rua/arte/jogador/remendos.png. O
+##    shader pinta as maos que este no manda cobrir (`maos`: o centro de ate
+##    duas, em px da folha): as duas com a longa ou com a curta erguida; a que
+##    joga, no arremesso de frente em que a mascara nao tem o braco.
+##
 ## Filho do boneco: herda a escala, o agachar e o passo do recuo do tiro, e
 ## desenha logo depois dele. Coordenadas em px do desenho, como as do boneco.
 
@@ -74,22 +95,45 @@ const MAOS := "res://rua/arte/jogador/maos.json"
 ## (design/apagar_bracos.js grava as duas).
 const MASCARA := "res://rua/arte/jogador/bracos.png"
 const APAGAVEIS := "res://rua/arte/jogador/bracos.json"
+## As cores que entram no lugar das maos cobertas (o azul da mascara diz onde).
+const REMENDOS := "res://rua/arte/jogador/remendos.png"
 ## Para onde o desenho olha na tela, pelo fim do nome da animacao.
 const SETORES := {
 	"sul": Vector2(0, 1), "sudeste": Vector2(1, 1), "leste": Vector2(1, 0), "nordeste": Vector2(1, -1),
 	"norte": Vector2(0, -1), "noroeste": Vector2(-1, -1), "oeste": Vector2(-1, 0), "sudoeste": Vector2(-1, 1),
 }
-## O shader do boneco: some com os pixels do braco pedido em `apagar`.
+## O shader do boneco: some com os pixels do braco pedido em `apagar`, e
+## cobre as maos pedidas em `maos` (o centro de ate duas, em px da folha) - o
+## azul da mascara diz o que cada pixel delas vira: 255 pinta com a cor de
+## `remendos`, 128 some.
 const APAGA_O_BRACO := """shader_type canvas_item;
 uniform sampler2D mascara : filter_nearest;
+uniform sampler2D remendos : filter_nearest;
 uniform vec2 apagar = vec2(0.0);
+uniform vec4 maos = vec4(-999.0);
+uniform float alcance = 12.0;
+varying vec4 cor_do_no;
+void vertex() {
+	cor_do_no = COLOR;
+}
 void fragment() {
 	vec4 m = texture(mascara, UV);
 	if (m.r * apagar.x + m.g * apagar.y > 0.5) {
 		COLOR.a = 0.0;
+	} else if (m.b > 0.25) {
+		vec2 p = UV / TEXTURE_PIXEL_SIZE;
+		if (distance(p, maos.xy) < alcance || distance(p, maos.zw) < alcance) {
+			if (m.b > 0.75) {
+				COLOR = vec4(texture(remendos, UV).rgb, 1.0) * cor_do_no;
+			} else {
+				COLOR.a = 0.0;
+			}
+		}
 	}
 }
 """
+## Nenhuma mao a cobrir.
+const SEM_MAOS := Vector4(-999.0, -999.0, -999.0, -999.0)
 
 ## As cores, tiradas da folha do jogador: o contorno, a manga do casaco (e a
 ## luz dela) e a pele da mao.
@@ -173,6 +217,14 @@ const BALANCO := 0.24
 ## cheia - e o botao segurado que se ve no braco.
 const SOBE_ATE := 0.3
 const PUXA_MAIS := 4.0
+## A mao de apoio na arma curta (ver "Mirando, as duas maos na arma"): quanto
+## ela fica abaixo da mao da arma e quanto para tras, na direcao da mira.
+const APOIO_DA_CURTA := Vector2(1.5, 2.5)
+## Com a arma por tras do corpo, quanto o ombro do apoio vai para o meio das
+## costas (0 a 1).
+const APOIO_POR_TRAS := 0.5
+## Agachado na diagonal, onde o braco de apoio nasce a partir do ombro da arma.
+const APOIO_JUNTO := Vector2(0.0, -2.0)
 ## Ao soltar, ate onde a mao chega a partir do ombro (x de lado, y de frente).
 const ALCANCE_DO_ARREMESSO := Vector2(20.0, 9.0)
 ## **O braco de tras** (ver o cabecalho), em px do desenho: o ombro do lado de
@@ -206,6 +258,10 @@ var _celula := Vector2(116.0, 116.0)
 var _maos: Array[Vector2] = []
 var _maos_paradas: Array[Vector2] = []
 var _desenhadas := true
+## As mesmas maos como a tabela as da, em px da celula (o shader as quer
+## assim), e as que estao cobertas neste quadro (ver `_cobrir`).
+var _maos_na_celula: Array[Vector2] = []
+var _cobertas: Array[Vector2] = []
 ## O lado da arma (ver o cabecalho), os dois ombros e a mao dela, neste
 ## espaco: o `posar` acha, o desenho usa. `_lado` e para onde a arma vai
 ## (1 ou -1) e `_lado_suave` onde ela esta no caminho da troca de mao.
@@ -250,6 +306,9 @@ func montar(jogador: Node2D, boneco: AnimatedSprite2D, arma: Node2D, mao: Node2D
 		_material = ShaderMaterial.new()
 		_material.shader = shader
 		_material.set_shader_parameter("mascara", load(MASCARA))
+		if ResourceLoader.exists(REMENDOS):
+			_material.set_shader_parameter("remendos", load(REMENDOS))
+		_material.set_shader_parameter("maos", SEM_MAOS)
 		_boneco.material = _material
 	if _apagaveis.is_empty() and FileAccess.file_exists(APAGAVEIS):
 		var lidos = JSON.parse_string(FileAccess.get_file_as_string(APAGAVEIS))
@@ -271,6 +330,7 @@ func _process(delta: float) -> void:
 	_lado_suave = move_toward(_lado_suave, _lado, 2.0 * delta / SEGUNDOS_DA_TROCA_DE_MAO)
 	posar()
 	_apagar()
+	_cobrir()
 	queue_redraw()
 	_atras.queue_redraw()
 	_mangas.queue_redraw()
@@ -298,6 +358,9 @@ func _ler_as_maos() -> void:
 		lista = parado[0]
 	_maos = _na_folha(lista)
 	_maos_paradas = _na_folha(parado[0])
+	_maos_na_celula.clear()
+	for m in lista:
+		_maos_na_celula.append(Vector2(float(m[0]), float(m[1])))
 
 func _na_folha(lista: Array) -> Array[Vector2]:
 	var maos: Array[Vector2] = []
@@ -312,11 +375,15 @@ func _na_folha(lista: Array) -> Array[Vector2]:
 ## para `olhando` (y para baixo: a direita de quem olha para o sul fica a
 ## esquerda da tela). De lado so uma mao aparece, e e ela.
 func _mao_do_lado(maos: Array[Vector2], olhando: Vector2, lado: float) -> Vector2:
+	return maos[_qual_mao(maos, olhando, lado)]
+
+## O indice, em `maos`, da mao do lado `lado`.
+func _qual_mao(maos: Array[Vector2], olhando: Vector2, lado: float) -> int:
 	var para_la := olhando.rotated(PI / 2.0) * lado
-	var melhor := maos[0]
-	for m in maos:
-		if (m - PEITO).dot(para_la) > (melhor - PEITO).dot(para_la):
-			melhor = m
+	var melhor := 0
+	for i in maos.size():
+		if (maos[i] - PEITO).dot(para_la) > (maos[melhor] - PEITO).dot(para_la):
+			melhor = i
 	return melhor
 
 func _mao_direita(olhando: Vector2) -> Vector2:
@@ -354,12 +421,9 @@ func _apagar() -> void:
 		var de_costas := setor.y < 0.0
 		var quer := Vector2.ZERO
 		if _com_a_arma():
-			if _arma.ficha().has("apoio"):
+			# As duas maos estao na arma: na longa sempre, na curta erguida.
+			if _as_duas_na_arma():
 				quer = Vector2.ONE
-			elif _arma.erguida() > MOSTRA_O_BRACO:
-				# A direita dele fica a esquerda da tela de frente, e a direita de costas.
-				var lado := signf(_lado_suave) if absf(_lado_suave) > 0.001 else _lado
-				quer = Vector2(0.0, 1.0) if (lado > 0.0) == de_costas else Vector2(1.0, 0.0)
 		elif _arremessando():
 			quer = Vector2(0.0, 1.0) if de_costas else Vector2(1.0, 0.0)
 		var quadros: Array = _apagaveis.get(String(_boneco.animation), [])
@@ -375,6 +439,52 @@ func _apagar() -> void:
 ## Se a mao desenhada em `mao` ja saiu do desenho com o braco dela.
 func _saiu(mao: Vector2) -> bool:
 	return (_apagado.x if mao.x < PEITO.x else _apagado.y) > 0.0
+
+## Com a arma, se o codigo esta desenhando os dois bracos nela: a longa sempre,
+## a curta quando erguida.
+func _as_duas_na_arma() -> bool:
+	return _com_a_arma() and (_arma.ficha().has("apoio") or _arma.erguida() > MOSTRA_O_BRACO)
+
+## Diz ao shader que maos do desenho cobrir neste quadro (ver "Mirando, as
+## duas maos na arma"): as que estao na arma, ou a que joga de frente e de
+## costas. So mao que o quadro desenha: a que esta atras do corpo nao tem o
+## que cobrir.
+func _cobrir() -> void:
+	_cobertas.clear()
+	if _material == null:
+		return
+	if _desenhadas and not _maos.is_empty():
+		var olhando: Vector2 = _jogador.para_onde_olha()
+		if _as_duas_na_arma():
+			var uma := _qual_mao(_maos, olhando, 1.0)
+			var outra := _qual_mao(_maos, olhando, -1.0)
+			_cobertas.append(_maos_na_celula[uma])
+			if outra != uma:
+				_cobertas.append(_maos_na_celula[outra])
+		elif _arremessando() and _setor().x == 0.0:
+			_cobertas.append(_maos_na_celula[_qual_mao(_maos, olhando, 1.0)])
+	var maos := SEM_MAOS
+	if not _cobertas.is_empty():
+		# Da celula para a folha: o canto do quadro de agora, e o meio do pixel.
+		var quadro := _boneco.sprite_frames.get_frame_texture(_boneco.animation, _boneco.frame) as AtlasTexture
+		var canto := (quadro.region.position if quadro != null else Vector2.ZERO) + Vector2(0.5, 0.5)
+		var a := _cobertas[0] + canto
+		var b := (_cobertas[1] + canto) if _cobertas.size() > 1 else a
+		maos = Vector4(a.x, a.y, b.x, b.y)
+	_material.set_shader_parameter("maos", maos)
+
+## Quantas maos do desenho estao cobertas, que bracos dele sairam e quantas
+## maos estao na arma neste quadro (as ferramentas de conferencia leem).
+func maos_cobertas() -> int:
+	return _cobertas.size()
+
+func bracos_apagados() -> Vector2:
+	return _apagado
+
+func maos_na_arma() -> int:
+	if not _com_a_arma():
+		return 0
+	return 2 if _as_duas_na_arma() else 1
 
 # --- a arma ---------------------------------------------------------------------
 
@@ -399,6 +509,11 @@ func posar() -> void:
 	var mira := Vector2.from_angle(_arma.angulo_da_mira())
 	_ombro_da_arma = _ombro(olhando, lado)
 	_ombro_do_apoio = _ombro(olhando, -lado)
+	# Agachado ele abaixa a cabeca para a frente, e na diagonal o ombro de la
+	# cai em cima do rosto: o braco de apoio da curta cobria a cara. Ali ele sai
+	# junto do braco da arma, como de lado, onde um fica atras do outro.
+	var junto := (_agachou / OMBRO_AGACHADO) * clampf(absf(olhando.x) * 2.0, 0.0, 1.0)
+	_ombro_do_apoio = _ombro_do_apoio.lerp(_ombro_da_arma + APOIO_JUNTO, junto)
 	var peso_do_lado := (lado + 1.0) / 2.0
 	var da_folha := _mao_do_lado(_maos, olhando, -1.0).lerp(_mao_do_lado(_maos, olhando, 1.0), peso_do_lado)
 	var passo := Vector2.ZERO
@@ -431,26 +546,37 @@ func posar() -> void:
 func _para_a_arma() -> Transform2D:
 	return _arma.get_global_transform().affine_inverse() * get_global_transform()
 
-## As mangas, por baixo da arma: o braco da arma e, na longa, o do apoio.
-func _desenhar_as_mangas() -> void:
-	if _boneco == null or _maos.is_empty() or not _com_a_arma():
-		return
+## Onde a mao de apoio fecha na arma, no espaco dela: no guarda-mao da longa
+## (`apoio` da ficha); na curta, por baixo da mao da arma e um nada para tras.
+func _mao_de_apoio() -> Vector2:
 	var ficha: Dictionary = _arma.ficha()
-	var para_ca := _para_a_arma()
 	if ficha.has("apoio"):
-		_braco(_mangas, para_ca * _ombro_do_apoio, _arma.ponto_do_desenho(ficha["apoio"]))
-		_braco(_mangas, para_ca * _ombro_da_arma, _arma.ponto_do_desenho(ficha["mao"]))
-	elif _arma.erguida() > MOSTRA_O_BRACO:
-		_braco(_mangas, para_ca * _ombro_da_arma, _arma.ponto_do_desenho(ficha["mao"]))
+		return _arma.ponto_do_desenho(ficha["apoio"])
+	var mira := Vector2.from_angle(_arma.angulo_da_mira())
+	return _arma.ponto_do_desenho(ficha["mao"]) - mira * APOIO_DA_CURTA.x + Vector2(0.0, APOIO_DA_CURTA.y)
+
+## As mangas, por baixo da arma: o braco da arma e o do apoio (a longa sempre
+## nas duas maos; a curta, quando erguida).
+func _desenhar_as_mangas() -> void:
+	if _boneco == null or _maos.is_empty() or not _as_duas_na_arma():
+		return
+	var para_ca := _para_a_arma()
+	var apoio := _ombro_do_apoio
+	# Mirando para longe da camera a arma e os bracos vao por tras do corpo
+	# (rua/jogador.gd): o braco de apoio sai de tras das costas, e nao da beira
+	# do ombro, onde sobrava um toco para fora da silhueta.
+	if _arma.get_index() < _boneco.get_index():
+		apoio.x = lerpf(apoio.x, OMBRO.x, APOIO_POR_TRAS)
+	_braco(_mangas, para_ca * apoio, _mao_de_apoio())
+	_braco(_mangas, para_ca * _ombro_da_arma, _arma.ponto_do_desenho(_arma.ficha()["mao"]))
 
 ## Os punhos, por cima da arma: no cabo e, na longa, no guarda-mao.
 func _desenhar_os_punhos() -> void:
 	if _boneco == null or _maos.is_empty() or not _com_a_arma():
 		return
-	var ficha: Dictionary = _arma.ficha()
-	if ficha.has("apoio"):
-		_punho(_punhos, _arma.ponto_do_desenho(ficha["apoio"]))
-	_punho(_punhos, _arma.ponto_do_desenho(ficha["mao"]))
+	if _as_duas_na_arma():
+		_punho(_punhos, _mao_de_apoio())
+	_punho(_punhos, _arma.ponto_do_desenho(_arma.ficha()["mao"]))
 
 ## Um braco em dois ossos, do ombro ate a mao, com o cotovelo para baixo. Se a
 ## mao esta alem do alcance, o antebraco estica ate ela: mao solta da arma e
@@ -530,7 +656,9 @@ func _draw() -> void:
 		return
 	var olhando: Vector2 = _jogador.para_onde_olha()
 	if _com_a_arma():
-		_esconder_as_maos_da_folha(olhando)
+		# Sem a mascara (o shader cobre as maos), fica o remendo de antes.
+		if _material == null:
+			_esconder_as_maos_da_folha(olhando)
 		return
 	var qual := Travessia.na_mao if Travessia.na_mao in Travessia.ARREMESSAVEIS else ""
 	var mao := _mao_direita(olhando)
@@ -538,9 +666,9 @@ func _draw() -> void:
 		# De lado e na diagonal quem joga e o braco de tras (`_desenhar_atras`),
 		# e o desenho fica como esta.
 		if _setor().x == 0.0:
-			# O braco do desenho saiu com a mascara; sem ela, a mao some debaixo
-			# do remendo.
-			if _desenhadas and not _saiu(mao):
+			# O braco do desenho saiu com a mascara, ou a mao foi coberta pelo
+			# shader (`_cobrir`); sem nenhum dos dois, fica o remendo de antes.
+			if _material == null and _desenhadas:
 				var c := mao.round()
 				draw_rect(Rect2(c - Vector2(2.0, 2.0), Vector2(5.0, 4.0)), MANGA)
 			_arremesso(self, qual, olhando, mao, _ombro_direito(olhando), ALCANCE_DO_ARREMESSO)
@@ -579,19 +707,15 @@ func _arremesso(no: CanvasItem, qual: String, olhando: Vector2, repouso: Vector2
 	if qual != "":
 		_coisa(no, qual, armada + Vector2(0.0, -4.0))
 
-## Com a arma na mao, as maos desenhadas do boneco que estao segurando a arma
-## em outro lugar somem debaixo de um remendo da cor da manga: a da arma,
-## quando o braco dela ja e o desenhado aqui; e, na longa, as duas.
+## O remendo de antes da mascara, para quando ela nao existe: as maos
+## desenhadas do boneco que estao na arma somem debaixo de um quadrado da cor
+## da manga.
 func _esconder_as_maos_da_folha(olhando: Vector2) -> void:
-	if not _desenhadas:
+	if not _desenhadas or not _as_duas_na_arma():
 		return
-	var longa: bool = _arma.ficha().has("apoio")
-	if not longa and _arma.erguida() <= MOSTRA_O_BRACO:
-		return
-	var lado := signf(_lado_suave) if absf(_lado_suave) > 0.001 else _lado
-	_remendo(_mao_do_lado(_maos, olhando, lado))
-	if longa and _maos.size() > 1:
-		_remendo(_mao_do_lado(_maos, olhando, -lado))
+	_remendo(_mao_do_lado(_maos, olhando, 1.0))
+	if _maos.size() > 1:
+		_remendo(_mao_do_lado(_maos, olhando, -1.0))
 
 func _remendo(mao_da_folha: Vector2) -> void:
 	# De frente e de costas o braco inteiro ja saiu do desenho (`_apagar`).
