@@ -116,7 +116,10 @@ static func classe_em(ponto: Vector2) -> String:
 	return "" if melhor in ["pavimento", "asfalto"] else melhor
 
 ## O lugar do poste: na calcada, do lado da rua em que o guia esta, a
-## BEIRA_DO_POSTE px do meio-fio.
+## BEIRA_DO_POSTE px do meio-fio. Numa esquina esse lugar pode cair no asfalto
+## da outra rua ou na curva do meio-fio (02/12/2026, Joao: "tem um poste no
+## meio da rua"): ai ele vai para a calcada mais perto, como o resto do que
+## fica solto nela. O rua/conferir_detalhes.gd confere os postes todos.
 const BEIRA_DO_POSTE := 22.0
 static func _na_calcada(guia: Vector2) -> Vector2:
 	var perto := eixo_mais_perto(guia)
@@ -127,7 +130,7 @@ static func _na_calcada(guia: Vector2) -> Vector2:
 	if lado == Vector2.ZERO:
 		var d: Vector2 = perto["direcao"]
 		lado = Vector2(-d.y, d.x)
-	return (ponto + lado * (float(perto["largura"]) / 2.0 + BEIRA_DO_POSTE)).round()
+	return fora_do_asfalto((ponto + lado * (float(perto["largura"]) / 2.0 + BEIRA_DO_POSTE)).round())
 
 ## O que foi posto a mao na calcada antiga (a placa, o orelhao, a lixeira) e
 ## caiu no asfalto da rua refeita (21/10/2026) vai para a calcada mais perto,
