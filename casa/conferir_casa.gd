@@ -48,6 +48,7 @@ const Ela := preload("res://casa/ela.gd")
 const Desenho := preload("res://casa/desenho.gd")
 const Falas := preload("res://casa/falas_da_casa.gd")
 const CENA_DA_CASA := preload("res://casa/casa.tscn")
+const Campanha := preload("res://rua/campanha.gd")
 
 const AGUA_BENTA := "água benta"
 const CACHACA := "cachaça"
@@ -88,6 +89,7 @@ func _limpar() -> void:
 	Travessia.tem_a_cura = false
 	Travessia.chegou_hoje.clear()
 	Travessia.ficou_na_rua.clear()
+	Travessia.lugares_de_hoje.clear()
 	Travessia.fim_do_dia = Travessia.FimDoDia.PELA_PORTA
 	Travessia.desfecho = Travessia.Desfecho.VITORIA
 
@@ -560,6 +562,24 @@ func _a_noite_da_campanha() -> void:
 		_erro("depois do ultimo boletim a TV nao fica no ultimo")
 	if Falas.TV.size() < Travessia.PRAZO_DA_CURA:
 		_erro("a TV tem %d boletins para %d dias de prazo" % [Falas.TV.size(), Travessia.PRAZO_DA_CURA])
+	# Nenhum boletim fala de "hoje" pelo numero do dia (01/12/2026: o da missa
+	# dizia "os que estavam la hoje" na noite do dia 7, e o Joao tinha ido ao
+	# bar). O que fala de hoje so sai se ele entrou na igreja hoje.
+	Travessia.lugares_de_hoje.clear()
+	for dia in range(1, Travessia.PRAZO_DA_CURA + 3):
+		Travessia.dia = dia
+		if "hoje" in casa.a_tv_diz().to_lower():
+			_erro("no dia %d, sem ele ter ido a lugar nenhum, a TV fala de hoje: %s" % [dia, casa.a_tv_diz()])
+	Travessia.lugares_de_hoje.append("Bar do Zé")
+	Travessia.dia = 7
+	if "hoje" in casa.a_tv_diz().to_lower():
+		_erro("na noite em que ele foi ao bar a TV fala de hoje: %s" % casa.a_tv_diz())
+	Travessia.lugares_de_hoje.append(Campanha.NOME_DA_IGREJA)
+	if casa.a_tv_diz() != Falas.TV_DA_MISSA:
+		_erro("na noite em que ele entrou na igreja a TV nao da o boletim da missa: %s" % casa.a_tv_diz())
+	if Falas.LUGAR_DA_MISSA != Campanha.NOME_DA_IGREJA:
+		_erro("o lugar da missa na casa ('%s') nao e o nome da igreja no mapa ('%s')" % [Falas.LUGAR_DA_MISSA, Campanha.NOME_DA_IGREJA])
+	Travessia.lugares_de_hoje.clear()
 	casa.free()
 
 	# --- a abertura: o que entrou pela porta, ou o que ficou na rua.

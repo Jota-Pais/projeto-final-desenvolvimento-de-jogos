@@ -261,6 +261,7 @@ func _process(delta: float) -> void:
 	if _na_manha and not _caixa.ocupada():
 		_na_manha = false
 	var onde := _jogador.global_position
+	_anotar_o_lugar(onde)
 	_olhar_a_hora()
 	match _missao:
 		"farmacia": _seguir_a_farmacia(onde)
@@ -308,6 +309,15 @@ func _manha() -> void:
 ## Ele ja conversou com o doutor: a missao de hoje vem depois da do hospital.
 func _conhece_o_doutor() -> bool:
 	return Travessia.MISSOES.find(_missao) > Travessia.MISSOES.find("hospital")
+
+## Anota que ele entrou hoje no lugar da missao (Travessia.lugares_de_hoje,
+## 01/12/2026): a casa so fala de "hoje" num lugar se ele pisou la hoje.
+func _anotar_o_lugar(onde: Vector2) -> void:
+	if _lugar.is_empty() or not Construcao.contem(_lugar, onde):
+		return
+	var nome: String = _lugar.get("nome", "")
+	if nome != "" and not nome in Travessia.lugares_de_hoje:
+		Travessia.lugares_de_hoje.append(nome)
 
 ## A tarde vai longe e a missao do dia nao fechou: o radio manda olhar a hora,
 ## uma vez por dia. Quem ja esta levando o item para casa nao precisa ouvir.

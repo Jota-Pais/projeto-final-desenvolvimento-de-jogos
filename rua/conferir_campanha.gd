@@ -106,6 +106,7 @@ func _zerar_o_travessia() -> void:
 	Travessia.tem_a_cura = false
 	Travessia.chegou_hoje.clear()
 	Travessia.ficou_na_rua.clear()
+	Travessia.lugares_de_hoje.clear()
 	Travessia.tutorial = ""
 	Travessia.tutorial_avisos.clear()
 	Travessia.armado = true
@@ -228,6 +229,50 @@ func _conferir() -> void:
 	_a_ordem()
 	print("\n8. a ameaca no caminho de cada missao")
 	_a_tabela_de_ameaca()
+	print("\n9. quem fala de hoje")
+	_o_hoje()
+
+# --- 9. quem fala de hoje -----------------------------------------------------
+
+## Todo texto dentro de um valor de constante (as falas sao listas de
+## [quem, linha], as vezes uma lista delas).
+func _os_textos_de(valor: Variant, saida: Array) -> void:
+	if valor is String:
+		saida.append(valor)
+	elif valor is Array:
+		for v in valor:
+			_os_textos_de(v, saida)
+	elif valor is Dictionary:
+		for v in (valor as Dictionary).values():
+			_os_textos_de(v, saida)
+
+## **Nenhuma fala da rua diz "hoje" fora da manha da missao dela** (01/12/2026,
+## Joao: "a fala do radio sobre a igreja tocou num dia que fui no bar e nao na
+## igreja, mas falou de 'hoje' como se fosse no mesmo dia"). A manha de uma
+## missao so toca no primeiro dia dela, entao o "hoje" dela e sempre verdade;
+## o "de novo" e o "por hoje chega" valem para qualquer dia. Fala de hoje em
+## qualquer outro lugar depende de em que dia ela cai, e o dia muda com cada
+## dia perdido.
+func _o_hoje() -> void:
+	var podem := []
+	for manha in Campanha.MANHAS.values():
+		_os_textos_de(manha, podem)
+	_os_textos_de(Falas.DE_NOVO, podem)
+	_os_textos_de(Falas.VOLTAR, podem)
+	var todas := []
+	var constantes: Dictionary = (Falas as Script).get_script_constant_map()
+	for nome in constantes:
+		_os_textos_de(constantes[nome], todas)
+	var de_hoje := 0
+	for linha in todas:
+		if not "hoje" in (linha as String).to_lower():
+			continue
+		de_hoje += 1
+		if not linha in podem:
+			_erro("uma fala da rua diz 'hoje' fora da manha da missao dela: %s" % linha)
+	if de_hoje == 0:
+		_erro("nenhuma fala da rua diz 'hoje': a conferencia nao esta lendo as falas")
+	print("  %d linhas da rua falam de hoje, todas na manha da missao delas ou validas em qualquer dia" % de_hoje)
 
 # --- 0. o orcamento -----------------------------------------------------------
 
@@ -486,7 +531,14 @@ func _a_agua_benta() -> void:
 	_caixa.calar_o_radio()
 	_jogador.global_position = Construcao.porta_de(igreja) + Construcao.normal_de(igreja) * 120.0
 	await _esperar_aviso("agua_benta_porta", "chegar a porta da igreja")
+	# Da porta para fora ele ainda nao entrou: a casa nao pode falar da igreja
+	# como se ele tivesse estado la hoje (01/12/2026, o boletim da missa).
+	if Campanha.NOME_DA_IGREJA in Travessia.lugares_de_hoje:
+		_erro("ele esta na calcada e a igreja ja consta como visitada hoje")
 	await _o_corredor_da_igreja(igreja, fileiras, pia)
+	_jogador.global_position = pia.global_position + Construcao.normal_de(igreja) * 60.0
+	if not await _esperar(func() -> bool: return Campanha.NOME_DA_IGREJA in Travessia.lugares_de_hoje, 3.0):
+		_erro("ele entrou na igreja e ela nao consta em Travessia.lugares_de_hoje (%s)" % [Travessia.lugares_de_hoje])
 	# A pia.
 	pia._esvaziar()
 	if not _mochila.tem(Falas.AGUA_BENTA):

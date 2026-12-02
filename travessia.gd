@@ -127,6 +127,14 @@ var tem_a_cura := false
 var chegou_hoje: Array[String] = []
 var ficou_na_rua: Array[String] = []
 
+## Os lugares de missao em que ele entrou hoje, pelo nome do mapa (01/12/2026).
+## A casa le para nao falar de "hoje" num lugar em que ele nao pisou: o boletim
+## da missa na TV dizia "os que estavam la hoje" pelo numero do dia, e saiu para
+## o Joao numa noite em que ele tinha ido ao bar ("a fala [...] sobre a igreja
+## tocou num dia que fui no bar e nao na igreja, mas falou de 'hoje' como se
+## fosse no mesmo dia"). Quem anota e rua/campanha.gd; nasce limpo toda manha.
+var lugares_de_hoje: Array[String] = []
+
 func em_campanha() -> bool:
 	return campanha != ""
 
@@ -404,6 +412,7 @@ func sair_para_a_rua() -> void:
 	# O que chegou e o que ficou ja foram mostrados; o dia novo nasce limpo.
 	chegou_hoje.clear()
 	ficou_na_rua.clear()
+	lugares_de_hoje.clear()
 	_acertar_o_cerco()
 	saiu_para_a_rua.emit()
 	get_tree().change_scene_to_file(CENA_DA_RUA)
@@ -441,6 +450,7 @@ func _zerar() -> void:
 	tem_a_cura = false
 	chegou_hoje.clear()
 	ficou_na_rua.clear()
+	lugares_de_hoje.clear()
 	arma = ARMA_DE_COMECO
 	armas = [ARMA_DE_COMECO]
 	armado = true
