@@ -34,6 +34,10 @@ const Camadas := preload("res://rua/camadas.gd")
 const CENA_DA_RUA := preload("res://rua/rua.tscn")
 const CENA_DA_HUD := preload("res://rua/hud.tscn")
 
+## Quanto dura, no maximo, a gravacao de UM tiro (o revolver, o mais comprido,
+## tem 1,5 s com a cauda).
+const MAIOR_SOM_DE_TIRO := 1.6
+
 var _falhas := 0
 
 var _quadros := 0
@@ -528,6 +532,14 @@ func _conferir_as_armas() -> void:
 			_erro("%s: arma longa sem o ponto de apoio da outra mao" % nome)
 		if ficha["estojo"] and not ficha.has("janela"):
 			_erro("%s: cospe estojo e a ficha nao diz por onde" % nome)
+		# O som do disparo existe e e **um tiro so** (01/12/2026, Joao: "a doze
+		# 2 canos ta fazendo 3 sons de tiro quando deveria ser de 1 tiro so" - a
+		# gravacao do Drive tinha tres tiros em 3,7 s).
+		var disparo := Som.carregar("armas/" + String(ficha["som"]))
+		if disparo == null:
+			_erro("%s: nao ha som/armas/%s" % [nome, ficha["som"]])
+		elif disparo.get_length() > MAIOR_SOM_DE_TIRO:
+			_erro("%s: o som do tiro (armas/%s) dura %.1f s - e mais de um tiro na gravacao" % [nome, ficha["som"], disparo.get_length()])
 		var antes: float = _alvo_das_armas.vida
 		var calibre: String = ficha["municao"]
 		var balas_antes: int = Travessia.balas[calibre]
