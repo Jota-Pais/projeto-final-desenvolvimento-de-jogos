@@ -195,8 +195,12 @@ function desenhar(s, q) {
     if (y < 105) n = -1; // a sombra da barra da camisola
     return [tom(pele, n), PELE];
   });
-  coxa(32, 1); coxa(56, -1);
-  for (let y = 103; y < 124; y++) pinta(im, 44, y, tom(pele, -2), PELE);
+  // As coxas encostam uma na outra, e a sombra entre elas e curta, so no alto
+  // (02/12/2026, Joao: "tem um risco entre as pernas dela"): com um vao de
+  // 2 px o contorno descia preto ate o chao, e a sombra ia ate abaixo dos
+  // joelhos, para fora do desenho.
+  coxa(33, 1); coxa(55, -1);
+  for (let y = 103; y < 111; y++) if (mat_em(im, 44, y) === PELE) pinta(im, 44, y, tom(pele, -1), PELE);
   if (s <= 3) {
     // O curativo: a faixa em volta da coxa (a mordida foi na perna, na cena
     // inicial). Limpo, manchado, encardido, e por fim solto.
