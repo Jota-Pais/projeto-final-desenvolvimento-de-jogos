@@ -461,6 +461,16 @@ func _ready() -> void:
 	# A morte boa e a do oeste, espelhada para o leste (rua/boneco.gd,
 	# acoes_de_um_lado): as outras direcoes sairam com braco sobrando.
 	_boneco.acoes_de_um_lado = { "morrer": "oeste" }
+	# **Sem chao** (01/12/2026, Joao: "o zumbi grudou em mim, ele me atacou de
+	# cima e quando corri ele ficou grudado em cima"). O CharacterBody2D nasce
+	# no modo de plataforma: quem encosta em outro corpo **por cima** esta "no
+	# chao", e o chao que anda carrega quem esta em cima - o zumbi ao norte do
+	# jogador ganhava a velocidade dele e ia junto, a 230 px/s, para onde ele
+	# corresse. Vista de cima nao tem chao: e o modo solto. E nele o corpo so
+	# desliza na parede a partir de um angulo (15 graus de fabrica): zero, para
+	# ele continuar escorregando pela parede como sempre fez.
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0
 	collision_mask = Camadas.ANDAR
 	var forma := RectangleShape2D.new()
 	forma.size = TAMANHO

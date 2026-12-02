@@ -18,7 +18,11 @@ extends Node
 ##     mais e mais lento, o vigia vendo mais longe), da para distinguir um do
 ##     outro pelo tamanho e pela tinta, a mistura de cada dia soma 1, o dia 1 e
 ##     so comum, o sorteio do tipo e o mesmo para o mesmo ponto e dia, e a
-##     ameaca cresce do dia 2 ao 7.
+##     ameaca cresce do dia 2 ao 7;
+##  8. **ele nao gruda em voce** (01/12/2026, Joao: "o zumbi grudou em mim, ele
+##     me atacou de cima e quando corri ele ficou grudado em cima"): encostado
+##     vindo do norte e depois de bater, quando o jogador corre ele fica para
+##     tras, andando so o que a perna dele da.
 ##
 ## Existe porque essa classe de bug nao aparece lendo o codigo. Na primeira
 ## rodada achou tres, todos de comportamento e nao de erro em tela:
@@ -105,7 +109,8 @@ func _physics_process(_delta: float) -> void:
 		7: _preparar_horda()
 		8: _conferir_horda()
 		9: _os_tipos(); _passar()
-		10:
+		10: _o_grude()
+		11:
 			print("\n%s" % ("SEM PROBLEMAS" if _falhas == 0 else "%d PROBLEMA(S)" % _falhas))
 			get_tree().quit(0 if _falhas == 0 else 1)
 
@@ -609,6 +614,87 @@ func _conferir_horda() -> void:
 	else:
 		print("  1 enxergou e %d de 3 vizinhos vieram atras" % _horda_acordados.size())
 	_passar()
+
+# --- 8. ele nao gruda em voce (01/12/2026) -------------------------------------
+
+## Para onde o jogador corre em cada rodada, com o zumbi em cima dele (ao
+## norte). Para o norte nao: ai o zumbi esta no caminho, e parar nele e o certo.
+const FUGAS_DO_GRUDE := [["leste", "andar_direita"], ["oeste", "andar_esquerda"], ["sul", "andar_baixo"]]
+## Depois do golpe o jogador fica parado isto (0,67 s): e o tempo de o zumbi
+## sair do golpe, andar o que o empurrao afastou e encostar o corpo no dele.
+const QUADROS_PARADO_NO_GRUDE := 40
+const QUADROS_FUGINDO_NO_GRUDE := 60
+var _rodada_do_grude := -1
+var _tocado_no_grude := -1
+var _zumbi_antes_da_fuga := Vector2.ZERO
+var _jogador_antes_da_fuga := Vector2.ZERO
+
+## Do jeito que o Joao contou: o zumbi vem do norte perseguindo, bate, o
+## jogador fica um instante parado e sai correndo. Um segundo depois o zumbi
+## tem que ter ficado para tras, andando so o que a perna dele da. Ate
+## 01/12/2026 ele ia junto, a 230 px/s: depois do golpe ele volta a andar para
+## cima do jogador, o corpo dele encosta por cima no do jogador e, no modo de
+## plataforma do Godot, quem encosta por cima esta "no chao" e e carregado.
+func _o_grude() -> void:
+	var zumbi = _zumbis[0]
+	if _quadros == 1:
+		_rodada_do_grude += 1
+		if _rodada_do_grude == 0:
+			print("\n8. ele nao gruda em voce")
+			_longe_do_teste(1)
+		if _rodada_do_grude >= FUGAS_DO_GRUDE.size():
+			_passar()
+			return
+		var meio: Vector2 = (Mapa.lugar("Praça")["rect"] as Rect2).get_center()
+		_jogador.global_position = meio
+		_jogador.vida = _jogador.VIDA_CHEIA
+		_jogador._empurrao = Vector2.ZERO
+		_foi_tocado = false
+		_tocado_no_grude = -1
+		zumbi.global_position = meio + Vector2(0.0, -70.0)
+		zumbi.vida = zumbi.vida_cheia
+		zumbi._estado = VAGANDO
+		zumbi._espera_do_toque = 0.0
+		zumbi._golpeando = 0.0
+		zumbi._memoria_do_toque = 0.0
+		zumbi._recuo = Vector2.ZERO
+		zumbi._caminho = PackedVector2Array()
+		zumbi._recalcular = 0.0
+		zumbi.foi_chamado(meio)
+		return
+	var fuga: Array = FUGAS_DO_GRUDE[_rodada_do_grude]
+	if _tocado_no_grude < 0:
+		if _foi_tocado:
+			_tocado_no_grude = _quadros
+		elif _quadros > 600:
+			_erro("o zumbi vindo do norte nao chegou a bater em 600 quadros")
+			_quadros = 0
+		return
+	if _quadros == _tocado_no_grude + QUADROS_PARADO_NO_GRUDE:
+		_zumbi_antes_da_fuga = zumbi.global_position
+		_jogador_antes_da_fuga = _jogador.global_position
+		Input.action_press(fuga[1])
+		Input.action_press("correr")
+	elif _quadros == _tocado_no_grude + QUADROS_PARADO_NO_GRUDE + QUADROS_FUGINDO_NO_GRUDE:
+		Input.action_release(fuga[1])
+		Input.action_release("correr")
+		var distancia: float = zumbi.global_position.distance_to(_jogador.global_position)
+		var o_zumbi_andou: float = zumbi.global_position.distance_to(_zumbi_antes_da_fuga)
+		var o_jogador_andou: float = _jogador.global_position.distance_to(_jogador_antes_da_fuga)
+		# Em um segundo a perna dele da a velocidade de perseguir, e um pouco
+		# de folga para o empurrao entre os dois corpos.
+		var a_perna_da: float = zumbi.velocidade_perseguindo * 1.0 + 15.0
+		if o_jogador_andou < 150.0:
+			_erro("correndo para o %s o jogador so andou %.0f px em 1 s: o teste nao mediu a fuga" % [fuga[0], o_jogador_andou])
+		elif o_zumbi_andou > a_perna_da:
+			_erro("zumbi por cima, jogador correndo para o %s: o zumbi andou %.0f px em 1 s (a perna dele da %.0f) - foi carregado" % [
+				fuga[0], o_zumbi_andou, a_perna_da])
+		elif distancia < 110.0:
+			_erro("zumbi por cima, jogador correndo para o %s: 1 s depois ele esta a %.0f px - grudado" % [fuga[0], distancia])
+		else:
+			print("  jogador correndo para o %s: 1 s depois o zumbi ficou %.0f px para tras (andou %.0f, o jogador %.0f)" % [
+				fuga[0], distancia, o_zumbi_andou, o_jogador_andou])
+		_quadros = 0
 
 # --- 7. os tipos e a mistura de cada dia (30/11/2026) ------------------------
 
