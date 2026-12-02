@@ -94,16 +94,22 @@ func relato() -> String:
 func custos() -> Array:
 	var linhas := []
 	linhas.append(["sol", O_DIA_FOI_GASTO % Travessia.dia, Interface.CREME])
-	if Travessia.ficou_na_rua.is_empty():
+	# Ingrediente que ja era da bancada (o dia da entrega) nao se perde: ver
+	# Travessia.perdido_na_rua.
+	var perdido := Travessia.perdido_na_rua()
+	var a_salvo := Travessia.ingredientes_a_salvo()
+	if perdido.is_empty() and not a_salvo:
 		linhas.append(["mochila", NADA_NA_MOCHILA, Interface.APAGADO])
-	else:
+	if a_salvo:
+		linhas.append(["mochila", Falas.INGREDIENTES_A_SALVO, Interface.CREME])
+	if not perdido.is_empty():
 		var nomes := PackedStringArray()
-		for item in Travessia.ficou_na_rua:
+		for item in perdido:
 			nomes.append(Falas.NOME_NA_FRASE.get(item, item))
 		var lista := nomes[0]
 		if nomes.size() > 1:
 			lista = ", ".join(nomes.slice(0, nomes.size() - 1)) + " e " + nomes[nomes.size() - 1]
-		linhas.append([Interface.ICONE_DO_ITEM.get(Travessia.ficou_na_rua[0], "mochila"), Falas.FICOU_NA_RUA % lista, Interface.AMBAR_CLARO])
+		linhas.append([Interface.ICONE_DO_ITEM.get(perdido[0], "mochila"), Falas.FICOU_NA_RUA % lista, Interface.AMBAR_CLARO])
 	linhas.append(["bala", O_QUE_CONTINUA, Interface.CREME])
 	if Travessia.em_campanha():
 		linhas.append(["alvo", A_MISSAO_VALE if Travessia.missao_feita else A_MISSAO_REPETE, Interface.CREME])

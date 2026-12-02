@@ -40,7 +40,7 @@ sendo editada no Godot.
 | `Q` | trocar de arma, entre as que você tem. Com uma só, não faz nada |
 | `Tab` | abrir a mochila: o item da missão que você carrega e o cinto (armas e balas). `W`/`S` escolhem a linha, `E` larga no chão. O jogo não para |
 | `M` | abrir o mapa: só o que você já viu, o resto debaixo da neblina, com o objetivo marcado; o scroll aproxima, `M` ou `Esc` fecha. O jogo não para |
-| `Esc` | **a pausa**, na rua e na casa: Continuar, Volume, Como se joga, Voltar ao título e Sair do jogo. Setas e `Enter`, ou o mouse. Com a mochila ou o mapa abertos, o `Esc` fecha a tela e não pausa |
+| `Esc` | **a pausa**, na rua e na casa: Continuar, Volume, Como se joga, Voltar ao título e Sair do jogo. Setas e `Enter`, ou o mouse. Voltar ao título pede confirmação e não perde a partida: o "Continuar" volta à manhã do dia (ou ao começo da noite, na casa). Com a mochila ou o mapa abertos, o `Esc` fecha a tela e não pausa |
 | `E` / `Esc` na cena inicial | `E` completa o texto que está sendo escrito, ou passa para o próximo; `Esc` pula a cena e vai direto para a rua |
 | `F9` | **só em teste**: a tecla de anotação do playtest. Grava a tela e uma linha de contexto (dia, hora, missão, posição) na pasta `anotacoes-zumbi` da Área de Trabalho — ver `anotacao.gd` |
 
@@ -444,7 +444,10 @@ Letícia no quarto antes de dormir. O sofá encerra a noite.
   que o jogador nasce na calçada, e é a única construção do mapa assim.
 - **Só entra em casa o que passou por essa porta.** Amanhecer na rua ou cair
   sem vida custa o dia e o que estava na mochila não entra: a casa diz o que
-  ficou na rua, e é preciso buscar de novo. São os três únicos jeitos de um
+  ficou na rua, e é preciso buscar de novo. Menos os ingredientes que já
+  estavam na bancada (o dia da entrega): esses não se perdem, saem de novo na
+  mochila no dia seguinte, e a queda e a casa dizem isso
+  (`Travessia.perdido_na_rua`). São os três únicos jeitos de um
   dia acabar (no hardcore, cair acaba a partida em vez do dia).
 - **A mochila carrega o item da missão** (30/11/2026): o antiácido, a água
   benta, a cachaça, a melancia, a cura. Tudo o que o vasculho rende e não é

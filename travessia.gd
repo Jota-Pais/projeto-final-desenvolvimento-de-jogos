@@ -372,6 +372,27 @@ func perder_na_rua(itens: Array[String]) -> void:
 	chegou_hoje.clear()
 	ficou_na_rua = itens.duplicate()
 
+## O que ficou na rua e se perdeu de verdade. Ingrediente que ja estava na
+## bancada nao se perde: no dia da entrega ele sai de casa na mochila e, se o
+## dia der errado, a campanha poe de novo na mochila no dia seguinte
+## (rua/campanha.gd, `_montar_a_entrega`). Sem esta conta a queda e a casa
+## diziam "amanha vai ser preciso buscar de novo" dos tres, com o prazo no
+## fim (02/12/2026).
+func perdido_na_rua() -> Array[String]:
+	var perdido: Array[String] = []
+	for item in ficou_na_rua:
+		if not item in ingredientes:
+			perdido.append(item)
+	return perdido
+
+## Se o dia que deu errado levava ingrediente que ja estava na bancada (ver
+## `perdido_na_rua`).
+func ingredientes_a_salvo() -> bool:
+	for item in ficou_na_rua:
+		if item in ingredientes:
+			return true
+	return false
+
 ## Como o dia na rua acabou. Sao tres jeitos, e eles NAO valem o mesmo:
 ##
 ##  - PELA_PORTA - voce trancou a porta por vontade propria. E o unico bom;

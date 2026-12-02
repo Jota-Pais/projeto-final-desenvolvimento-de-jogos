@@ -38,6 +38,7 @@ extends CanvasLayer
 
 const TelaDaMochila := preload("res://rua/tela_da_mochila.gd")
 const TelaDoMapa := preload("res://rua/tela_do_mapa.gd")
+const Salvamento := preload("res://salvamento.gd")
 
 ## As cenas em que o Esc pausa.
 const CENAS := ["res://rua/rua.tscn", "res://casa/casa.tscn"]
@@ -74,6 +75,7 @@ var _principal: VBoxContainer
 var _como_se_joga: VBoxContainer
 var _confirma: VBoxContainer
 var _nivel: Label
+var _pergunta: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -255,10 +257,12 @@ func _montar() -> void:
 	_como_se_joga.add_child(regras)
 	_botao(_como_se_joga, "Voltar", func() -> void: _mostrar(_principal), Vector2(200, 38), 16)
 
-	# Voltar ao titulo perde a partida: pede confirmacao.
+	# Voltar ao titulo perde o que nao foi gravado: pede confirmacao. O texto
+	# se acerta ao mostrar (texto_de_voltar).
 	_confirma = _painel(coluna)
 	var pergunta := Label.new()
-	pergunta.text = "Voltar ao título?\nA partida em andamento se perde."
+	_pergunta = pergunta
+	pergunta.text = texto_de_voltar()
 	pergunta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pergunta.add_theme_font_size_override("font_size", 20)
 	pergunta.add_theme_color_override("font_color", COR_DO_TEXTO)
@@ -298,6 +302,8 @@ func _botao(dentro_de: Node, texto: String, ao_apertar: Callable,
 ## Mostra um painel e esconde os outros; o foco vai para o primeiro botao
 ## dele, para o teclado ja funcionar.
 func _mostrar(painel: VBoxContainer) -> void:
+	if painel == _confirma:
+		_pergunta.text = texto_de_voltar()
 	for p in [_principal, _como_se_joga, _confirma]:
 		p.visible = p == painel
 	var primeiro := _primeiro_botao(painel)
@@ -313,8 +319,21 @@ func _primeiro_botao(no: Node) -> Button:
 			return dentro
 	return null
 
-## De volta ao titulo: a partida se perde (Travessia.recomecar zera tudo). O
-## jogo volta a rodar antes de a cena trocar - o titulo nao pode nascer parado.
+## A pergunta antes de voltar ao titulo. Com a partida gravando (salvamento.gd)
+## ela nao se perde: o "Continuar" do titulo volta a manha deste dia, na rua,
+## ou o comeco desta noite, na casa. Perde-se so o que foi feito desde entao
+## (02/12/2026: o texto dizia que a partida inteira se perdia).
+func texto_de_voltar() -> String:
+	if not Salvamento.ligado:
+		return "Voltar ao título?\nA partida em andamento se perde."
+	var cena := get_tree().current_scene
+	if cena != null and cena.scene_file_path == "res://casa/casa.tscn":
+		return "Voltar ao título?\nA partida continua do começo desta noite."
+	return "Voltar ao título?\nO que você fez hoje se perde:\na partida continua da manhã deste dia."
+
+## De volta ao titulo: Travessia.recomecar zera a memoria, e o "Continuar" le
+## a gravacao de volta. O jogo volta a rodar antes de a cena trocar - o titulo
+## nao pode nascer parado.
 func _voltar_ao_titulo() -> void:
 	fechar()
 	get_tree().paused = false

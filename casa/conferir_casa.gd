@@ -660,6 +660,23 @@ func _a_queda() -> void:
 		if not trecho in texto:
 			_erro("caindo no dia 5 com a cachaca, a tela de queda nao diz '%s': %s" % [trecho, texto])
 
+	# Caiu no dia da entrega com os tres na mochila: eles ja eram da bancada, e
+	# amanha a campanha poe de novo na mochila. Nem a queda nem a casa podem
+	# mandar buscar de novo (02/12/2026).
+	_campanha("entrega", [AGUA_BENTA, CACHACA, MELANCIA])
+	Travessia.dia = 8
+	Travessia.fim_do_dia = Travessia.FimDoDia.SEM_VIDA
+	Travessia.ficou_na_rua.clear()
+	Travessia.ficou_na_rua.append_array([AGUA_BENTA, CACHACA, MELANCIA])
+	texto = _o_texto_da_queda(queda)
+	if not Falas.INGREDIENTES_A_SALVO in texto or "buscar de novo" in texto:
+		_erro("caindo no dia da entrega, a tela de queda manda buscar os ingredientes de novo: %s" % texto)
+	var casa: Control = CENA_DA_CASA.instantiate()
+	if casa.o_que_voltou() != Falas.INGREDIENTES_A_SALVO:
+		_erro("caindo no dia da entrega, a casa diz: %s" % casa.o_que_voltou())
+	casa.free()
+	Travessia.ficou_na_rua.clear()
+
 	# Amanheceu na rua de mao vazia, com a missao ja fechada, na vespera do prazo.
 	Travessia.fim_do_dia = Travessia.FimDoDia.AMANHECEU_NA_RUA
 	Travessia.ficou_na_rua.clear()

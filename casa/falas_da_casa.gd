@@ -178,6 +178,10 @@ const VOLTOU_DO_HOSPITAL := "Água benta, cachaça e melancia. Você repete a re
 ## frase.
 const FICOU_NA_RUA := "Ficou na rua: %s. Amanhã vai ser preciso buscar de novo."
 const FICOU_NA_RUA_NADA := "Você não carregava nada. Não havia o que perder, a não ser o dia."
+## O dia da entrega deu errado com os ingredientes na mochila: eles ja eram
+## da bancada, e amanha a campanha poe de novo na mochila (Travessia.ingredientes_a_salvo).
+## Texto **proposta** (Claude, 02/12/2026): a equipe decide a frase.
+const INGREDIENTES_A_SALVO := "Os ingredientes não se perderam: amanhã eles saem da bancada de novo."
 
 # --- ela ----------------------------------------------------------------------
 

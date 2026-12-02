@@ -199,8 +199,10 @@ const ZUMBIS_NA_RUA := [
 	# Antonio diz que "a avenida ta um formigueiro". Seis pontos a uns 250 px
 	# do caminho, de um lado e do outro: a vista deles cruza o caminho, sem
 	# nenhum parado em cima dele. Todos fora do cerco do tutorial.
+	# Dois andaram uns pixels em 02/12/2026: em (922, 510) o motorhome e em
+	# (890, 485) o muro do Campo tapavam o lugar, e o _zumbis pulava os dois.
 	Vector2(1060.0, 572.0), Vector2(1012.0, 536.0), Vector2(975.0, 552.0),
-	Vector2(922.0, 510.0), Vector2(890.0, 485.0), Vector2(848.0, 480.0),
+	Vector2(930.0, 510.0), Vector2(880.0, 485.0), Vector2(848.0, 480.0),
 ]
 
 ## As barreiras: muros, cercas e barricadas em linha (21/10/2026; as regras de

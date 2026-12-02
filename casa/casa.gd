@@ -775,9 +775,18 @@ func _linha_do_dia() -> String:
 ## avisa, para o dia perdido nao parecer partida perdida.
 func o_que_voltou() -> String:
 	if Travessia.fim_do_dia != Travessia.FimDoDia.PELA_PORTA:
-		if Travessia.ficou_na_rua.is_empty():
+		# Ingrediente que ja era da bancada (o dia da entrega) nao se perde.
+		var linhas := PackedStringArray()
+		var perdido := Travessia.perdido_na_rua()
+		if not perdido.is_empty():
+			linhas.append(Falas.FICOU_NA_RUA % _lista(perdido))
+		if Travessia.ingredientes_a_salvo():
+			linhas.append(Falas.INGREDIENTES_A_SALVO)
+		if linhas.is_empty():
 			return Falas.FICOU_NA_RUA_NADA
-		return Falas.FICOU_NA_RUA % _lista(Travessia.ficou_na_rua)
+		return "
+
+".join(linhas)
 	if Travessia.CURA in Travessia.chegou_hoje:
 		return Falas.VOLTOU_COM_A_CURA
 	var trouxe: Array[String] = []
