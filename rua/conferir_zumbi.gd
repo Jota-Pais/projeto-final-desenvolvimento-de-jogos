@@ -22,7 +22,12 @@ extends Node
 ##  8. **ele nao gruda em voce** (01/12/2026, Joao: "o zumbi grudou em mim, ele
 ##     me atacou de cima e quando corri ele ficou grudado em cima"): encostado
 ##     vindo do norte e depois de bater, quando o jogador corre ele fica para
-##     tras, andando so o que a perna dele da.
+##     tras, andando so o que a perna dele da;
+##  9. **o tiro que nao mata o deixa atordoado** (01/12/2026, Joao: "quando um
+##     zumbi leva um tiro ele deve ficar parado meio atordoado enquanto a
+##     animacao de levar o tiro durar"): parado pelo tempo da animacao `dano`,
+##     sem bater mesmo encostado; outro tiro recomeca a conta; depois ele volta
+##     a perseguir.
 ##
 ## Existe porque essa classe de bug nao aparece lendo o codigo. Na primeira
 ## rodada achou tres, todos de comportamento e nao de erro em tela:
@@ -110,7 +115,8 @@ func _physics_process(_delta: float) -> void:
 		8: _conferir_horda()
 		9: _os_tipos(); _passar()
 		10: _o_grude()
-		11:
+		11: _o_atordoado()
+		12:
 			print("\n%s" % ("SEM PROBLEMAS" if _falhas == 0 else "%d PROBLEMA(S)" % _falhas))
 			get_tree().quit(0 if _falhas == 0 else 1)
 
@@ -695,6 +701,104 @@ func _o_grude() -> void:
 			print("  jogador correndo para o %s: 1 s depois o zumbi ficou %.0f px para tras (andou %.0f, o jogador %.0f)" % [
 				fuga[0], distancia, o_zumbi_andou, o_jogador_andou])
 		_quadros = 0
+
+# --- 9. o tiro que nao mata o deixa atordoado (01/12/2026) ---------------------
+
+## O recuo do tiro dura 0,2 s (12 quadros): a partir daqui ele tem que estar
+## parado de verdade.
+const QUADROS_DO_RECUO := 14
+var _atordoado_em := Vector2.ZERO
+## Enorme ate o tiro sair: as contas de quadro abaixo partem dele.
+var _quadros_do_susto := 100000
+var _mexeu_atordoado := 0.0
+
+## Tres medidas, uma depois da outra, com o mesmo zumbi no meio da praca:
+##  a) vindo atras do jogador, leva um tiro: depois do recuo nao sai do lugar
+##     ate a animacao acabar, e ai volta a andar para o jogador;
+##  b) leva o segundo tiro no meio do susto: a conta recomeca;
+##  c) encostado no jogador e atordoado, nao bate; passado o susto, bate.
+func _o_atordoado() -> void:
+	var zumbi = _zumbis[0]
+	var meio: Vector2 = (Mapa.lugar("Praça")["rect"] as Rect2).get_center()
+	if _quadros == 1:
+		print("\n9. o tiro que nao mata o deixa atordoado")
+		_longe_do_teste(1)
+		_jogador.global_position = meio
+		_jogador.vida = _jogador.VIDA_CHEIA
+		_jogador._empurrao = Vector2.ZERO
+		zumbi.global_position = meio + Vector2(0.0, 170.0)
+		zumbi.vida = zumbi.vida_cheia
+		zumbi._estado = VAGANDO
+		zumbi._espera_do_toque = 0.0
+		zumbi._golpeando = 0.0
+		zumbi._memoria_do_toque = 0.0
+		zumbi._recuo = Vector2.ZERO
+		zumbi._caminho = PackedVector2Array()
+		zumbi._recalcular = 0.0
+		zumbi.foi_chamado(meio)
+		return
+	if _quadros == 30:
+		# a) Ja vem andando: o tiro (20 de vida, a Beretta) nao mata.
+		if zumbi.velocity.length() < 20.0:
+			_erro("o zumbi chamado nao estava andando para o jogador (%.0f px/s)" % zumbi.velocity.length())
+		zumbi.levar_tiro(20.0, Vector2.DOWN)
+		_quadros_do_susto = roundi(zumbi._atordoado * 60.0) if "_atordoado" in zumbi else 0
+		if _quadros_do_susto < 20:
+			_erro("o tiro que nao mata nao deixou o zumbi atordoado (%d quadros de susto)" % _quadros_do_susto)
+			_quadros_do_susto = 45
+		_mexeu_atordoado = 0.0
+	elif _quadros == 30 + QUADROS_DO_RECUO:
+		_atordoado_em = zumbi.global_position
+	elif _quadros > 30 + QUADROS_DO_RECUO and _quadros < 30 + _quadros_do_susto - 1:
+		_mexeu_atordoado = maxf(_mexeu_atordoado, zumbi.global_position.distance_to(_atordoado_em))
+	elif _quadros == 30 + _quadros_do_susto - 1:
+		if _mexeu_atordoado > 1.5:
+			_erro("atordoado pelo tiro, o zumbi andou %.1f px (devia ficar parado %d quadros)" % [_mexeu_atordoado, _quadros_do_susto])
+		else:
+			print("  levou o tiro e ficou parado %d quadros (%.2f s), andando %.1f px depois do recuo" % [
+				_quadros_do_susto, _quadros_do_susto / 60.0, _mexeu_atordoado])
+	elif _quadros == 30 + _quadros_do_susto + 30:
+		var voltou: float = _atordoado_em.distance_to(_jogador.global_position) - zumbi.global_position.distance_to(_jogador.global_position)
+		if voltou < 15.0:
+			_erro("passado o susto o zumbi nao voltou a perseguir (chegou %.0f px mais perto em 0,5 s)" % voltou)
+		else:
+			print("  passado o susto, voltou a perseguir (%.0f px mais perto em 0,5 s)" % voltou)
+		# b) Dois tiros: o segundo, no meio do susto, recomeca a conta.
+		zumbi.levar_tiro(20.0, Vector2.DOWN)
+	elif _quadros == 30 + _quadros_do_susto + 30 + 30:
+		zumbi.levar_tiro(20.0, Vector2.DOWN)
+	elif _quadros == 30 + _quadros_do_susto + 30 + 30 + QUADROS_DO_RECUO:
+		_atordoado_em = zumbi.global_position
+	elif _quadros == 30 + _quadros_do_susto + 30 + 30 + _quadros_do_susto - 2:
+		# 30 quadros depois do primeiro destes dois o susto dele ja teria acabado.
+		var andou: float = zumbi.global_position.distance_to(_atordoado_em)
+		if andou > 1.5 or not (zumbi.has_method("atordoado") and zumbi.atordoado()):
+			_erro("o segundo tiro, no meio do susto, nao recomecou a conta (andou %.1f px)" % andou)
+		else:
+			print("  o segundo tiro no meio do susto recomecou a conta")
+		# c) Encostado e atordoado: nao bate.
+		_jogador.global_position = meio
+		_jogador._empurrao = Vector2.ZERO
+		zumbi.global_position = meio + Vector2(0.0, 22.0)
+		zumbi.vida = zumbi.vida_cheia
+		zumbi._espera_do_toque = 0.0
+		zumbi._recuo = Vector2.ZERO
+		zumbi.levar_tiro(20.0, Vector2.ZERO)
+		_foi_tocado = false
+	elif _quadros == 30 + _quadros_do_susto + 30 + 30 + _quadros_do_susto - 2 + _quadros_do_susto - 3:
+		if _foi_tocado:
+			_erro("atordoado e encostado no jogador, o zumbi bateu")
+		else:
+			print("  encostado no jogador e atordoado, nao bateu")
+	elif _quadros > 30 + _quadros_do_susto + 30 + 30 + _quadros_do_susto - 2 + _quadros_do_susto - 3:
+		if _foi_tocado:
+			print("  passado o susto, bateu")
+			zumbi.vida = zumbi.vida_cheia
+			_jogador.vida = _jogador.VIDA_CHEIA
+			_passar()
+		elif _quadros > 30 + _quadros_do_susto * 3 + 200:
+			_erro("passado o susto, o zumbi encostado nao bateu em 2 s")
+			_passar()
 
 # --- 7. os tipos e a mistura de cada dia (30/11/2026) ------------------------
 
