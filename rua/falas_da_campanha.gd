@@ -56,6 +56,8 @@ const OBJETIVOS := {
 	"entrega_ir": "Levar os três ingredientes ao doutor",
 	"entrega_de_novo": "Buscar outra dose da cura com o doutor",
 	"entrega_voltar": "Levar a cura para casa",
+	"sem_balas": "Sem balas: buscar munição",
+	"sem_balas_portao": "Sem balas: pegar um pente no portão do Antônio",
 }
 
 ## Os avisos curtos embaixo do objetivo, que somem sozinhos.
@@ -72,6 +74,7 @@ const AVISOS := {
 	"ingredientes": "Na mochila: água benta, cachaça e melancia",
 	"doze": "Você recebeu: Doze 2 canos. Q troca de arma",
 	"cura": "Você recebeu: a cura",
+	"socorro": "O Antônio te deu: %d %s",
 }
 
 # --- o fim do dia 1 -----------------------------------------------------------
@@ -346,6 +349,39 @@ const DE_NOVO: Array = [
 ## Pelo radio, de manha, quando faltam dois dias ou menos para o prazo.
 const PRAZO_CURTO: Array = [
 	["Dr. Farias", "Rapaz, pelo que você me contou da sua moça, ela não tem muito mais tempo. É agora ou nunca."],
+]
+
+## **Sem bala** (01/12/2026). Joao, jogando: "e como eu mato o seu ze sem balas
+## na arma? o jogo deveria prever isso e se eu tiver sem bala ele me guia ate
+## mais balas ou uma arma nova". Pelo radio, uma vez por dia, na hora em que
+## ele fica sem bala para todas as armas que carrega (rua/campanha.gd,
+## `_olhar_as_balas`). A primeira manda ao portao do Antonio, que e a saida
+## que sempre existe; a segunda, a um lugar com municao que o mapa conhece.
+const SEM_BALA_PORTAO: Array = [
+	["Você", "Antônio, acabou a munição."],
+	["Antônio", "Zerou? Eu avisei: bala é pra emergência."],
+	["Antônio", "Passa no meu portão que eu te jogo um pente. Um só, e é o de hoje."],
+]
+const SEM_BALA_MAPA: Array = [
+	["Você", "Antônio, acabou a munição."],
+	["Antônio", "Zerou? Eu avisei: bala é pra emergência."],
+	["Antônio", "Segue a seta: é o lugar mais perto onde eu sei que sobrou coisa. Se apertar, passa no meu portão que eu te jogo um pente."],
+]
+
+## Pelo radio, quando ele zera de novo no mesmo dia, ja com o pente do portao
+## gasto: com outro lugar para ir, e sem nenhum.
+const SEM_BALA_DE_NOVO: Array = [
+	["Antônio", "De novo zerado? Hoje eu não tenho mais pente. Segue a seta: lá ainda sobrou coisa."],
+]
+const SEM_BALA_E_SEM_PENTE: Array = [
+	["Antônio", "De novo zerado? Hoje eu não tenho mais pente, muleque. Sai daí agachado e volta amanhã."],
+]
+
+## De perto, no portao: o pente de socorro, uma vez por dia, so para quem
+## chega sem bala nenhuma.
+const SOCORRO_DO_ANTONIO: Array = [
+	["Antônio", "Toma. E escuta: cada tiro derruba um e chama dez."],
+	["Antônio", "Hoje não tem mais. Faz valer."],
 ]
 
 ## Pelo radio, na rua, quando a missao do dia ja esta ganha e so falta voltar

@@ -259,6 +259,10 @@ func _o_hoje() -> void:
 		_os_textos_de(manha, podem)
 	_os_textos_de(Falas.DE_NOVO, podem)
 	_os_textos_de(Falas.VOLTAR, podem)
+	# O pente de socorro e um por dia, seja o dia que for: o "hoje" dele e
+	# sempre o de agora.
+	for socorro in [Falas.SEM_BALA_PORTAO, Falas.SEM_BALA_DE_NOVO, Falas.SEM_BALA_E_SEM_PENTE, Falas.SOCORRO_DO_ANTONIO]:
+		_os_textos_de(socorro, podem)
 	var todas := []
 	var constantes: Dictionary = (Falas as Script).get_script_constant_map()
 	for nome in constantes:
@@ -640,6 +644,7 @@ func _a_cachaca() -> void:
 	if garrafas < mini(Campanha.GARRAFAS_DO_BAR, moveis.size()):
 		_erro("so %d movel(is) do bar com garrafa" % garrafas)
 	print("  o %s de posto no bar, com a cachaca; %d moveis com garrafa" % [ze.nome_proprio, garrafas])
+	await _sem_bala_diante_do_ze()
 	# Vasculhar o bar nao da a cachaca, e e a virada: o radio manda atras do Ze.
 	_caixa.calar_o_radio()
 	moveis[0]._esvaziar()
@@ -663,6 +668,53 @@ func _a_cachaca() -> void:
 		_erro("a cachaca entrando em casa nao fechou a missao")
 	else:
 		print("  morto e vasculhado, o Ze entregou; a cachaca entrou em casa e fechou a missao")
+
+## **Sem bala, o jogo guia** (01/12/2026, Joao: "e como eu mato o seu ze sem
+## balas na arma? o jogo deveria prever isso"). No dia do Ze, zerada a municao:
+## o radio avisa, o objetivo passa a ser a municao (com a seta num lugar de
+## verdade), o portao do Antonio da um pente - uma vez por dia - e o objetivo
+## volta para a missao. No fim devolve as balas que a manha tinha dado.
+func _sem_bala_diante_do_ze() -> void:
+	var antes: Dictionary = Travessia.balas.duplicate()
+	var onde_estava: Vector2 = _jogador.global_position
+	_caixa.calar_o_radio()
+	await _esperar(func() -> bool: return not _campanha._na_manha, 3.0)
+	if _campanha._hoje.has("sem_bala"):
+		_erro("com bala no cinto o radio ja avisou que ela acabou")
+	for calibre in Travessia.balas:
+		Travessia.balas[calibre] = 0
+	if not await _esperar(func() -> bool: return _campanha._hoje.has("sem_bala"), 3.0):
+		_erro("sem bala nenhuma no dia do Ze, o radio nao avisou")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var objetivo: String = _campanha._objetivo.text
+	if not objetivo in [Falas.OBJETIVOS["sem_balas_portao"], Falas.OBJETIVOS["sem_balas"]]:
+		_erro("sem bala diante do Ze o objetivo devia mandar buscar municao e e '%s'" % objetivo)
+	var alvo: Vector2 = _campanha.alvo_do_objetivo()
+	if not alvo.is_finite():
+		_erro("sem bala, a seta do objetivo nao aponta para lugar nenhum")
+	# O portao do Antonio: o pente de socorro, e o objetivo volta para a missao.
+	_caixa.calar_o_radio()
+	_jogador.global_position = Mapa.ponto_do_png(Tutorial.CONVERSA_NO_PORTAO) + Vector2(0.0, -20.0)
+	if not await _conversar_ate(func() -> bool: return Travessia.municao > 0, 20.0):
+		_erro("no portao do Antonio sem bala, ele nao deu o pente de socorro")
+	await _esperar(func() -> bool: return not _jogador.no_roteiro and not get_tree().paused, 5.0)
+	var dadas: int = Travessia.municao
+	await _objetivo_e("cachaca_ir", "com o pente de socorro")
+	# Uma vez por dia: zerando de novo, o portao nao da outro.
+	for calibre in Travessia.balas:
+		Travessia.balas[calibre] = 0
+	if not await _esperar(func() -> bool: return _campanha._hoje.has("sem_bala_de_novo"), 3.0):
+		_erro("zerando de novo no mesmo dia, o radio nao disse que hoje nao tem mais pente")
+	await get_tree().create_timer(0.6).timeout
+	if Travessia.municao > 0 and not Travessia.has_method("onde_ha_balas"):
+		_erro("o portao do Antonio deu um segundo pente no mesmo dia")
+	_caixa.calar_o_radio()
+	Travessia.balas = antes
+	_jogador.global_position = onde_estava
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("  sem bala diante do Ze: o radio avisa, o objetivo manda a '%s', o portao da %d balas uma vez no dia" % [objetivo, dadas])
 
 # --- 5. a melancia ------------------------------------------------------------
 
