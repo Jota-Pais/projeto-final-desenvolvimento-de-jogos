@@ -83,6 +83,12 @@ func _process(delta: float) -> void:
 		if _carregando:
 			_carregando = false
 			queue_redraw()
+		# O botao de atirar larga o peso e devolve a mao (rua/jogador.gd,
+		# `largar_o_peso`): e o jeito de reagir sem abrir a mochila. O clique
+		# que larga nao atira - a arma so ve a mao no quadro seguinte.
+		if Input.is_action_just_pressed("atirar") and not TelaDaMochila.aberta and not TelaDoMapa.aberto \
+				and not _jogador.get("no_roteiro"):
+			_jogador.largar_o_peso()
 		return
 	Travessia.conferir_a_mao()
 	var qual := Travessia.na_mao

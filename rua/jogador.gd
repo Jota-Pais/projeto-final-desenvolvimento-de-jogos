@@ -216,7 +216,8 @@ func _physics_process(delta: float) -> void:
 ## dia em que a missao e busca-la, ele vai com as duas maos ocupadas - nao
 ## corre, e a mao nao usa nada: nem arma, nem pedra, nem garrafa (rua/mao.gd,
 ## que pergunta aqui). E a virada da missao: tirar um verbo em vez de por um.
-## Largar a melancia pela tela da mochila (Tab) devolve as maos e as pernas, e
+## Largar a melancia - pela tela da mochila (Tab) ou, desde 01/12/2026, num
+## toque do botao de atirar (`largar_o_peso`) - devolve as maos e as pernas, e
 ## ela fica no chao para pegar de volta. No dia da entrega ela vai amarrada
 ## nas costas e nao pesa - a missao daquele dia e outra.
 const MISSAO_DO_PESO := "melancia"
@@ -228,6 +229,24 @@ func carregando_peso() -> bool:
 	if _mochila == null or not is_instance_valid(_mochila):
 		_mochila = get_tree().get_first_node_in_group("mochila")
 	return _mochila != null and _mochila.tem(Travessia.INGREDIENTE_DA_MISSAO[MISSAO_DO_PESO])
+
+## **Largar o peso num toque** (01/12/2026). O Joao, jogando: "preciso de uma
+## forma de jogar ela no chao e pegar uma arma sem abrir o inventario, ja que
+## o jogo nao me deixa abrir o inventario quando tem zumbi me batendo" - a
+## tela da mochila fecha a cada golpe, e era o unico jeito de largar. Agora o
+## botao de atirar (rua/mao.gd) e o `Q` (rua/arma.gd) largam a melancia aos
+## pes dele e a mao volta para o que ele tiver; o clique seguinte ja atira.
+## Ela fica no chao, numa pilha, e se pega de volta com o `E`. Devolve se
+## havia o que largar.
+func largar_o_peso() -> bool:
+	if not carregando_peso():
+		return false
+	var i: int = _mochila.tudo().find(Travessia.INGREDIENTE_DA_MISSAO[MISSAO_DO_PESO])
+	if i < 0:
+		return false
+	_mochila.largar(i)
+	Travessia.conferir_a_mao()
+	return true
 
 ## Os passos chamam o zumbi perto (ver RAIO_CORRENDO): de tempos em tempos,
 ## e nao a cada quadro, como o chamado do tiro.

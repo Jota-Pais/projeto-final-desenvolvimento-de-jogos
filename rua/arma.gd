@@ -109,7 +109,11 @@ const Camadas := preload("res://rua/camadas.gd")
 ## boca, e `coice` o quanto ela chuta no tiro (a mola, mais abaixo). `som` e o disparo em res://som/armas/ (20/10/2026, os sons do
 ## Drive: a CTT40 e a Fireagle, que nao tem som proprio, usam o `rifle_22`, e
 ## a M4 o da T4, o fuzil da Taurus), e `estojo` se ela cospe o estojo no tiro
-## - o revolver e a de dois canos guardam o deles.
+## - o revolver e a de dois canos guardam o deles. **O som das duas escopetas
+## e o `12_um_tiro`** (01/12/2026, Joao: "a doze 2 canos ta fazendo 3 sons de
+## tiro quando deveria ser de 1 tiro so"): o `12.mp3` do Drive e uma gravacao
+## de tres tiros seguidos (3,7 s), e cada disparo tocava os tres. O
+## `12_um_tiro.wav` e o primeiro deles, recortado por design/ouvir_som.gd.
 ## **Numeros: proposta de 05/10/2026.** `alcance` e `estrondo` cairam
 ## pela metade em 20/10/2026, junto com o boneco e o zoom 2 da camera (decisao
 ## do Joao): na tela o tiro vai e se ouve ate onde ia antes.
@@ -133,14 +137,14 @@ const ARMAS := {
 		"espera": 1.2, "automatica": false, "alcance": 225.0, "estrondo": 1100.0,
 		"municao": "12", "desenho": "doze-2-canos", "mao": Vector2(10.0, 5.0), "cano": 29.0, "coice": 6.0,
 		"apoio": Vector2(19.0, 5.0), "boca": Vector2(39.0, 2.0), "dobra": Vector2(13.0, 5.0),
-		"som": "12", "estojo": false,
+		"som": "12_um_tiro", "estojo": false,
 	},
 	"Benelli semiauto": {
 		"classe": "escopeta", "dano": 10.0, "projeteis": 6, "abertura": 14.0,
 		"espera": 0.6, "automatica": false, "alcance": 225.0, "estrondo": 1100.0,
 		"municao": "12", "desenho": "benelli-semiauto", "mao": Vector2(10.0, 5.0), "cano": 29.0, "coice": 5.0,
 		"apoio": Vector2(19.0, 4.0), "boca": Vector2(39.0, 1.0), "janela": Vector2(16.0, 2.0),
-		"som": "12", "estojo": true,
+		"som": "12_um_tiro", "estojo": true,
 	},
 	"CTT40": {
 		"classe": "submetralhadora", "dano": 14.0, "projeteis": 1, "abertura": 4.0,
@@ -370,6 +374,12 @@ func _process(delta: float) -> void:
 func _unhandled_key_input(evento: InputEvent) -> void:
 	var tecla := evento as InputEventKey
 	if tecla == null or not tecla.pressed or tecla.echo or tecla.keycode != KEY_Q:
+		return
+	# Com as duas maos na melancia, o `Q` a larga e saca a arma (01/12/2026;
+	# rua/jogador.gd, `largar_o_peso`).
+	var dono := get_parent()
+	if not TelaDaMochila.aberta and not TelaDoMapa.aberto and dono != null and dono.has_method("largar_o_peso") \
+			and dono.largar_o_peso():
 		return
 	# Desarmado nao troca; e no tutorial a arma e a 9mm do Antonio, so ela.
 	if TelaDaMochila.aberta or not Travessia.armado or Travessia.na_mao != "arma" or Travessia.no_tutorial():

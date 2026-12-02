@@ -86,6 +86,10 @@ var _voz: AudioStreamPlayer
 var _voz_atual := ""
 var _trechos := {}
 var _calando: Tween
+## A troca em curso de cada loop (a musica, o ambiente): ver `_trocar_loop`.
+var _trocas := {}
+## As copias sem laco dos sons que alguem pos em loop (ver `_de_uma_vez`).
+var _sem_laco := {}
 
 func _ready() -> void:
 	# O som nao para quando a arvore pausa: a fala de perto (rua/caixa_de_fala.gd)
@@ -127,7 +131,7 @@ func tocar(nome: String, tom := 1.0, vozes := 4) -> void:
 		return
 	var player: AudioStreamPlayer = _efeitos.get(nome)
 	if player == null:
-		var stream := carregar(nome)
+		var stream := _de_uma_vez(nome, carregar(nome))
 		if stream == null:
 			return
 		player = _novo_player()
@@ -148,7 +152,7 @@ func tocar_em(nome: String, onde: Vector2, alcance := 700.0, tom := 1.0) -> void
 	var cena := get_tree().current_scene
 	if cena == null:
 		return
-	var stream := carregar(nome)
+	var stream := _de_uma_vez(nome, carregar(nome))
 	if stream == null:
 		return
 	var player := AudioStreamPlayer2D.new()
@@ -160,6 +164,29 @@ func tocar_em(nome: String, onde: Vector2, alcance := 700.0, tom := 1.0) -> void
 	cena.add_child(player)
 	player.global_position = onde
 	player.play()
+
+## Um efeito toca uma vez. O stream e um recurso so para o jogo inteiro: se
+## alguem o pos em loop (os passos do jogador ligam o `loop` do mp3 deles; a
+## musica liga o do WAV), tocar o mesmo arquivo como efeito repetiria para
+## sempre. Ai o efeito toca uma copia sem laco (01/12/2026).
+func _de_uma_vez(nome: String, stream: AudioStream) -> AudioStream:
+	if stream == null:
+		return null
+	var em_laco := false
+	if "loop" in stream:
+		em_laco = stream.loop
+	elif stream is AudioStreamWAV:
+		em_laco = (stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED
+	if not em_laco:
+		return stream
+	if not _sem_laco.has(nome):
+		var copia := stream.duplicate() as AudioStream
+		if "loop" in copia:
+			copia.loop = false
+		elif copia is AudioStreamWAV:
+			(copia as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_DISABLED
+		_sem_laco[nome] = copia
+	return _sem_laco[nome]
 
 ## A caixa de fala chama no comeco de cada linha: a voz `voz` fala (um trecho
 ## sorteado, de um ponto sorteado dele, e outro quando ele acaba) ate
@@ -218,6 +245,16 @@ func musica(nome: String, repetir := true) -> void:
 func ambiente(nome: String) -> void:
 	_trocar_loop(_ambiente, nome, true)
 
+## **Uma troca de cada vez** (01/12/2026). O Joao, jogando: "arremessei uma
+## garrafa e ficou com o som de arremessar em loop, so parou quando entrei em
+## casa". Nenhum som do arremesso repete; o que ficava preso era o som de
+## dentro dos lugares, tocando na rua. Cada pedido criava um tween e nenhum
+## desfazia o anterior: saindo, entrando e saindo de um predio em menos de um
+## segundo, o segundo "sair" chegava com o player parado (o primeiro ja o
+## tinha calado) e ia embora sem fazer nada - e o tween do "entrar", que ainda
+## esperava a vez, ligava o som depois, com ninguem mais pedindo para parar. So
+## saia quando outro lugar pedia outro som: a casa. Agora o pedido novo mata a
+## troca que estava em curso antes de comecar a dele.
 func _trocar_loop(player: AudioStreamPlayer, nome: String, repetir: bool) -> void:
 	if mudo:
 		return
@@ -225,12 +262,16 @@ func _trocar_loop(player: AudioStreamPlayer, nome: String, repetir: bool) -> voi
 	if atual == nome:
 		return
 	player.set_meta("nome", nome)
+	var em_curso: Tween = _trocas.get(player)
+	if em_curso != null and em_curso.is_valid():
+		em_curso.kill()
 	var stream: AudioStream = null
 	if nome != "":
 		stream = carregar(nome)
 	if not player.playing and stream == null:
 		return
 	var fade := create_tween()
+	_trocas[player] = fade
 	if player.playing:
 		fade.tween_property(player, "volume_db", -60.0, SEGUNDOS_DO_FADE / 2.0)
 		fade.tween_callback(player.stop)
